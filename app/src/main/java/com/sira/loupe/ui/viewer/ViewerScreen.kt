@@ -3,6 +3,11 @@ package com.sira.loupe.ui.viewer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,9 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -171,7 +178,7 @@ private fun PhotoPage(
 
 @Composable
 private fun VideoPage(item: MediaItem) {
-    // Phase 3 placeholder: first frame, FIT; play icon lands with playback.
+    // Phase 3 placeholder: first frame, FIT, centered play affordance.
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AsyncImage(
             model = item.contentUri,
@@ -179,5 +186,20 @@ private fun VideoPage(item: MediaItem) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
         )
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = "Play",
+                tint = Color.White,
+                modifier = Modifier.size(32.dp),
+            )
+        }
     }
 }
