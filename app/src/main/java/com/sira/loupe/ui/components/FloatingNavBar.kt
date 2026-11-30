@@ -1,24 +1,31 @@
 package com.sira.loupe.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,12 +33,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sira.loupe.R
 import com.sira.loupe.ui.theme.Accent
-import com.sira.loupe.ui.theme.TextSecondary
 
 data class LoupeTab(
     val route: String,
@@ -51,6 +61,9 @@ private val NavBarBorder = Color.White.copy(alpha = 0.09f)
 private val ShadowOuter = Color(0x73000000) // black @ 0.45
 private val ShadowInner = Color(0x4D000000) // black @ 0.30
 private val PillShape = RoundedCornerShape(percent = 50)
+private val InactiveTint = Color(0xFF9CA3AF)
+private val LensRest = Color(0x337AA7FF) // accent @ 0.20
+private val LensPressed = Color.White.copy(alpha = 0.12f)
 
 @Composable
 fun FloatingNavBar(
@@ -58,6 +71,9 @@ fun FloatingNavBar(
     onTabSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val selectedIndex = LoupeTabs.indexOfFirst { it.route == selectedRoute }
+        .coerceAtLeast(0)
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -68,11 +84,27 @@ fun FloatingNavBar(
         val slot = NavBarMath.slotForScreenWidth(maxWidth.value)
         val barWidth = NavBarMath.barWidthDp(slot)
         val barHeight = NavBarMath.barHeightDp(0f)
+        val slotDp = slot.dp
+        val barHeightDp = barHeight.dp
+
+        // Shared lens: fractional tab position, springs between tabs.
+        val lens = remember { Animatable(selectedIndex.toFloat()) }
+        LaunchedEffect(selectedIndex) {
+            lens.animateTo(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = spring(
+                    dampingRatio = 0.73f,
+                    stiffness = 420f,
+                ),
+            )
+        }
+        val stretch = NavBarMath.stretchForVelocity(kotlin.math.abs(lens.velocity))
+        val press = remember { Animatable(0f) } // Task 4 drives this
 
         Box(
             modifier = Modifier
                 .width(barWidth.dp)
-                .height(barHeight.dp)
+                .height(barHeightDp)
                 .shadow(
                     elevation = 18.dp,
                     shape = PillShape,
@@ -89,13 +121,29 @@ fun FloatingNavBar(
                 .background(NavBarBackground)
                 .border(1.dp, NavBarBorder, PillShape)
                 .padding(NavBarMath.PAD_DP.dp),
-            contentAlignment = Alignment.Center,
         ) {
-            Row {
-                LoupeTabs.forEach { tab ->
-                    NavItem(
+            val lensPos = lens.value
+            val pressValue = press.value
+
+            // Lens pill behind the cells.
+            val lensWidth = NavBarMath.lensWidthDp(slot, stretch, pressValue)
+            val lensHeight = NavBarMath.lensHeightDp(barHeight, pressValue)
+            val lensCenterX = NavBarMath.lensCenterXDp(0f, slot, lensPos)
+            LensPill(
+                width = lensWidth.dp,
+                height = lensHeight.dp,
+                press = pressValue,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = (lensCenterX - lensWidth / 2f).dp),
+            )
+
+            Row(Modifier.fillMaxSize()) {
+                LoupeTabs.forEachIndexed { index, tab ->
+                    NavCell(
                         tab = tab,
-                        selected = tab.route == selectedRoute,
+                        slotWidth = slotDp,
+                        near = NavBarMath.nearFor(lensPos, index),
                         onClick = { onTabSelected(tab.route) },
                     )
                 }
@@ -105,33 +153,70 @@ fun FloatingNavBar(
 }
 
 @Composable
-private fun NavItem(tab: LoupeTab, selected: Boolean, onClick: () -> Unit) {
-    val contentColor = if (selected) Accent else TextSecondary
+private fun LensPill(
+    width: Dp,
+    height: Dp,
+    press: Float,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(height / 2)
+    val fill = lerpColor(LensRest, LensPressed, press)
+    val borderAlpha = 0.06f + 0.25f * press
+    Box(
+        modifier = modifier
+            .width(width)
+            .height(height)
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, Color.White.copy(alpha = borderAlpha), shape),
+    )
+}
+
+@Composable
+private fun NavCell(
+    tab: LoupeTab,
+    slotWidth: Dp,
+    near: Float,
+    onClick: () -> Unit,
+) {
+    val tint = lerpColor(InactiveTint, Accent, near)
+    val weight = if (near > 0.5f) FontWeight.Bold else FontWeight.SemiBold
     Column(
         modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(PillShape)
-            .background(if (selected) Color(0xFF2E2E2E) else Color.Transparent)
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.Tab,
-            )
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .width(slotWidth)
+            .fillMaxSize()
+            .clickable(onClick = onClick, role = Role.Tab),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
         Icon(
             painter = painterResource(tab.icon),
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(20.dp),
+            contentDescription = tab.label,
+            tint = tint,
+            modifier = Modifier.size(21.dp),
         )
-        Text(
+        BasicText(
             text = tab.label,
-            color = contentColor,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            style = TextStyle(
+                color = tint,
+                fontSize = 10.5.sp,
+                fontWeight = weight,
+                textAlign = TextAlign.Center,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(),
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }
 
+private fun lerpColor(from: Color, to: Color, fraction: Float): Color {
+    val f = fraction.coerceIn(0f, 1f)
+    return Color(
+        red = from.red + (to.red - from.red) * f,
+        green = from.green + (to.green - from.green) * f,
+        blue = from.blue + (to.blue - from.blue) * f,
+        alpha = from.alpha + (to.alpha - from.alpha) * f,
+    )
+}
