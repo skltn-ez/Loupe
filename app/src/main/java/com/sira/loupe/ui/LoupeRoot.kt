@@ -11,7 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +61,20 @@ import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
+
+// EdgeBlur gradient: #0E0E0E alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
+// [0,0.2,0.42,0.64,0.84,1] x shade 0.6, applied bottom-up so the scrim is
+// strongest nearest the bar.
+private val NavEdgeFade = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0f to Color(0xFF0E0E0E).copy(alpha = 0f),
+        0.2f to Color(0xFF0E0E0E).copy(alpha = 0.03f),
+        0.42f to Color(0xFF0E0E0E).copy(alpha = 0.102f),
+        0.64f to Color(0xFF0E0E0E).copy(alpha = 0.228f),
+        0.84f to Color(0xFF0E0E0E).copy(alpha = 0.372f),
+        1f to Color(0xFF0E0E0E).copy(alpha = 0.492f),
+    ),
+)
 
 private val mediaPermissions = arrayOf(
     Manifest.permission.READ_MEDIA_IMAGES,
@@ -111,6 +132,17 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
         else -> Box(modifier = modifier.fillMaxSize()) {
             LoupeNavHost(navController = navController, modifier = Modifier.fillMaxSize())
             if (showNavBar) {
+                val bottomInset =
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                // Edge fade: strongest scrim at the bottom (just above the bar),
+                // transparent at the top of the 104dp strip.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(104.dp + bottomInset)
+                        .background(NavEdgeFade),
+                )
                 FloatingNavBar(
                     selectedRoute = currentRoute,
                     onTabSelected = { route -> navigateToTab(navController, route) },
