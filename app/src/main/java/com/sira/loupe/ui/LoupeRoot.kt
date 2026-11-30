@@ -51,7 +51,6 @@ import com.sira.loupe.ui.components.FloatingNavBar
 import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.theme.GridBackground
-import com.sira.loupe.ui.theme.TextSecondary
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
@@ -153,18 +152,6 @@ private fun snapshotPermissions(context: Context): PermissionSnapshot {
 }
 
 @Composable
-private fun TabPlaceholder(title: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(GridBackground),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(title, color = TextSecondary)
-    }
-}
-
-@Composable
 private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
@@ -223,8 +210,19 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 onOpenAlbum = { albumId -> navController.navigate("album/$albumId") },
             )
         }
-        composable("videos") {
-            TabPlaceholder("Videos")
+        composable("videos") { backStackEntry ->
+            val viewModel: TimelineViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry,
+                factory = viewModelFactory {
+                    initializer { TimelineViewModel(repository, videosOnly = true) }
+                },
+            )
+            TimelineScreen(
+                viewModel = viewModel,
+                title = "Videos",
+                showVideoCount = true,
+                onOpenItem = { index -> navController.navigate("viewer/-1/$index") },
+            )
         }
         composable(
             route = "album/{albumId}",
