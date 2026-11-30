@@ -157,7 +157,7 @@ private fun ViewerPager(
     ) { items.size }
     val scope = rememberCoroutineScope()
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
-    var controlsVisible by remember { mutableStateOf(true) }
+    var controlsVisible by rememberSaveable { mutableStateOf(true) }
 
     val view = LocalView.current
     val activity = remember { view.context.findActivity() }
@@ -238,7 +238,7 @@ private fun ViewerPager(
     var durationMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
-    var muted by remember { mutableStateOf(false) }
+    var muted by rememberSaveable { mutableStateOf(false) }
     var rotationMode by rememberSaveable { mutableStateOf(ViewerRotation.Auto) }
     val autoHide = remember { ControlsAutoHide() }
 
