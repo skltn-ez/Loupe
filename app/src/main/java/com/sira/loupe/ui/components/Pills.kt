@@ -105,20 +105,35 @@ fun PillLabel(
     text: String,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+    icon: ImageVector? = null,
+    iconSize: Dp = 10.dp,
+    iconSpacing: Dp = 4.dp,
+    backgroundColor: Color = PillBackground,
 ) {
     Box(
         modifier = modifier
             .clip(PillShape)
-            .background(PillBackground)
+            .background(backgroundColor)
             .padding(contentPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = TextPrimary,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = TextPrimary,
+                    modifier = Modifier.size(iconSize),
+                )
+                Spacer(modifier = Modifier.width(iconSpacing))
+            }
+            Text(
+                text = text,
+                color = TextPrimary,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
