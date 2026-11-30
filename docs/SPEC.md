@@ -72,7 +72,28 @@ minimal text, no heavy app bars, edge-to-edge with correct insets. Shared
 `PillButton`, `PillIconButton`, `PillLabel` in `ui/components`.
 
 Visual reference: `docs/wireframes/` (static mockups; this file is authoritative
-for behaviour).
+for behaviour). Nav bar behaviour reference:
+`docs/reference/NAVBAR-ANIMATION.md` ("Classic" style only).
+
+## Nav bar (Classic port)
+Floating, centred, intrinsic-width pill over tab content; hidden on Album grid and
+Viewer. Loupe values (3 tabs: Pictures | Albums | Videos):
+- slot = clamp((screenWidth − 42) / 3, 52, 78); width = slot*3 + 10; pad 5;
+  height 64 normal / 50 compact; corner radius = height/2.
+- Background #1C1C1C @ 0.85 (no backdrop blur — dark-only simplification), 1dp
+  border white @ 0.09, two stacked shadows (black 0.45 blur 30 y12; black 0.30
+  blur 4 y1).
+- Bottom = navigation-bar inset + 12dp. Edge fade behind bar: #0E0E0E vertical
+  gradient, height 104dp + inset, alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
+  [0,0.2,0.42,0.64,0.84,1].
+- Cells: outline icon 21dp (22 compact) over 10.5sp label; tint lerps
+  #9CA3AF -> accent #7AA7FF by lens proximity; one shared lens pill springs
+  between tabs (dampingRatio ~0.73, stiffness ~420), stretches with velocity,
+  grows on press.
+- Long-press 220ms + drag = slide-to-select (selects on release); plain tap
+  selects immediately. No haptics, no ripple, no tap scale.
+- Compact on scroll: delta > 4 down / < -4 up, near-top always full; 320ms
+  ease-in-out-cubic fold (height, slot x0.8, labels fade).
 
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
 Compose, player resize mode `FIT` for video) — never cropped or stretched. Applies
