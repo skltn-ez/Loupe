@@ -255,7 +255,11 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
             val startIndex = backStackEntry.arguments?.getInt("startIndex") ?: 0
-            ViewerScreen(source = source, startIndex = startIndex)
+            ViewerScreen(
+                source = source,
+                startIndex = startIndex,
+                onBack = { navController.popBackStack() },
+            )
         }
     }
 }

@@ -27,4 +27,10 @@ class LabelsTest {
     fun `large counts use locale grouping`() {
         assertEquals("2,341 items", Labels.items(2341, us))
     }
+
+    @Test
+    fun `counter formats position and total`() {
+        assertEquals("1 / 1", Labels.counter(1, 1, us))
+        assertEquals("3 / 2,341", Labels.counter(3, 2341, us))
+    }
 }

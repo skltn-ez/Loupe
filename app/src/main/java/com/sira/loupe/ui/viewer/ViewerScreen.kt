@@ -1,23 +1,36 @@
 package com.sira.loupe.ui.viewer
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -26,9 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -36,22 +53,27 @@ import coil3.compose.AsyncImage
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.ViewerItems
+import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.PillBackButton
+import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.theme.Accent
 import kotlinx.coroutines.launch
+import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
-import me.saket.telephoto.zoomable.ZoomSpec
 
 private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 6f
 private const val ZOOM_EPSILON = 0.001f
+private val ControlPillColor = Color(0xBF282828)
 
 @Composable
 fun ViewerScreen(
     source: String,
     startIndex: Int,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -80,14 +102,12 @@ fun ViewerScreen(
                 CircularProgressIndicator(color = Accent)
             }
             state.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Text(
-                    "Nothing to show",
-                    color = Color.White.copy(alpha = 0.6f),
-                )
+                Text("Nothing to show", color = Color.White.copy(alpha = 0.6f))
             }
             else -> ViewerPager(
                 items = state.items,
                 startIndex = startIndex,
+                onBack = onBack,
                 onPageChanged = { lastViewedIndex = it },
             )
         }
@@ -98,6 +118,7 @@ fun ViewerScreen(
 private fun ViewerPager(
     items: List<MediaItem>,
     startIndex: Int,
+    onBack: () -> Unit,
     onPageChanged: (Int) -> Unit,
 ) {
     val pagerState = rememberPagerState(
@@ -105,6 +126,21 @@ private fun ViewerPager(
     ) { items.size }
     val scope = rememberCoroutineScope()
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    val view = LocalView.current
+    val activity = remember { view.context.findActivity() }
+    DisposableEffect(controlsVisible, activity) {
+        val controller = activity?.let {
+            WindowCompat.getInsetsController(it.window, view)
+        }
+        if (controlsVisible) {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { onPageChanged(it) }
@@ -122,24 +158,62 @@ private fun ViewerPager(
 
     val currentZoom = zoomStates[pagerState.currentPage]?.zoomFraction ?: 0f
 
-    HorizontalPager(
-        state = pagerState,
-        userScrollEnabled = currentZoom <= ZOOM_EPSILON,
-        beyondViewportPageCount = 1,
-        key = { items[it].id },
-        modifier = Modifier.fillMaxSize(),
-    ) { page ->
-        val item = items[page]
-        if (item.isVideo) {
-            VideoPage(item = item)
-        } else {
-            PhotoPage(
-                item = item,
-                page = page,
-                zoomStates = zoomStates,
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = currentZoom <= ZOOM_EPSILON,
+            beyondViewportPageCount = 1,
+            key = { items[it].id },
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val item = items[page]
+            val onSingleTap = { controlsVisible = !controlsVisible }
+            if (item.isVideo) {
+                VideoPage(item = item, onSingleTap = onSingleTap)
+            } else {
+                PhotoPage(
+                    item = item,
+                    page = page,
+                    zoomStates = zoomStates,
+                    onSingleTap = onSingleTap,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                PillBackButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    size = 44.dp,
+                    containerColor = ControlPillColor,
+                )
+                PillLabel(
+                    text = Labels.counter(pagerState.currentPage + 1, items.size),
+                    modifier = Modifier.align(Alignment.Center),
+                    backgroundColor = ControlPillColor,
+                )
+            }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
@@ -147,6 +221,7 @@ private fun PhotoPage(
     item: MediaItem,
     page: Int,
     zoomStates: MutableMap<Int, ZoomableState>,
+    onSingleTap: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val zoomableState = rememberZoomableState(
@@ -154,7 +229,7 @@ private fun PhotoPage(
     )
     val imageState = rememberZoomableImageState(zoomableState)
 
-    androidx.compose.runtime.SideEffect {
+    SideEffect {
         zoomStates[page] = zoomableState
     }
 
@@ -163,6 +238,7 @@ private fun PhotoPage(
         state = imageState,
         contentDescription = null,
         modifier = Modifier.fillMaxSize(),
+        onClick = { onSingleTap() },
         onDoubleClick = { state, centroid ->
             scope.launch {
                 val zoomed = (state.zoomFraction ?: 0f) > ZOOM_EPSILON
@@ -177,9 +253,19 @@ private fun PhotoPage(
 }
 
 @Composable
-private fun VideoPage(item: MediaItem) {
+private fun VideoPage(item: MediaItem, onSingleTap: () -> Unit) {
     // Phase 3 placeholder: first frame, FIT, centered play affordance.
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onSingleTap() },
+                    onDoubleTap = {},
+                )
+            },
+    ) {
         AsyncImage(
             model = item.contentUri,
             contentDescription = null,

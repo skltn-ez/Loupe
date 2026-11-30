@@ -24,4 +24,10 @@ object Labels {
 
     fun videos(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "video", "videos", locale)
+
+    /** Pager position label, e.g. "3 / 2,341". */
+    fun counter(current: Int, total: Int, locale: Locale = Locale.getDefault()): String {
+        val formatted = NumberFormat.getIntegerInstance(locale)
+        return "${formatted.format(current)} / ${formatted.format(total)}"
+    }
 }
