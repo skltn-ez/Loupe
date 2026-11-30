@@ -8,24 +8,38 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.ui.theme.Accent
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.launch
+import me.saket.telephoto.zoomable.ZoomableState
+import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
+import me.saket.telephoto.zoomable.rememberZoomableImageState
+import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.ZoomSpec
+
+private const val DOUBLE_TAP_ZOOM = 2.5f
+private const val MAX_ZOOM = 6f
+private const val ZOOM_EPSILON = 0.001f
 
 @Composable
 fun ViewerScreen(
@@ -59,34 +73,105 @@ fun ViewerScreen(
                 CircularProgressIndicator(color = Accent)
             }
             state.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                ViewerPlaceholderText("Nothing to show")
+                androidx.compose.material3.Text(
+                    "Nothing to show",
+                    color = Color.White.copy(alpha = 0.6f),
+                )
             }
-            else -> {
-                val pagerState = rememberPagerState(
-                    initialPage = ViewerItems.clampIndex(startIndex, state.items.size),
-                ) { state.items.size }
-
-                androidx.compose.runtime.LaunchedEffect(pagerState, state.items.size) {
-                    androidx.compose.runtime.snapshotFlow { pagerState.currentPage }
-                        .collect { lastViewedIndex = it }
-                }
-
-                HorizontalPager(
-                    state = pagerState,
-                    beyondViewportPageCount = 1,
-                    key = { state.items[it].id },
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                    ViewerPage(item = state.items[page])
-                }
-            }
+            else -> ViewerPager(
+                items = state.items,
+                startIndex = startIndex,
+                onPageChanged = { lastViewedIndex = it },
+            )
         }
     }
 }
 
 @Composable
-private fun ViewerPage(item: MediaItem) {
-    // Phase 2 placeholder page; Task 2 adds zoom for photos, Task 3 video frame.
+private fun ViewerPager(
+    items: List<MediaItem>,
+    startIndex: Int,
+    onPageChanged: (Int) -> Unit,
+) {
+    val pagerState = rememberPagerState(
+        initialPage = ViewerItems.clampIndex(startIndex, items.size),
+    ) { items.size }
+    val scope = rememberCoroutineScope()
+    val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { onPageChanged(it) }
+    }
+
+    // Swiping away resets the previous page's zoom to 1x.
+    LaunchedEffect(pagerState.settledPage, items.size) {
+        val settled = pagerState.settledPage
+        zoomStates.forEach { (page, zoomState) ->
+            if (page != settled) {
+                scope.launch { zoomState.resetZoom() }
+            }
+        }
+    }
+
+    val currentZoom = zoomStates[pagerState.currentPage]?.zoomFraction ?: 0f
+
+    HorizontalPager(
+        state = pagerState,
+        userScrollEnabled = currentZoom <= ZOOM_EPSILON,
+        beyondViewportPageCount = 1,
+        key = { items[it].id },
+        modifier = Modifier.fillMaxSize(),
+    ) { page ->
+        val item = items[page]
+        if (item.isVideo) {
+            VideoPage(item = item)
+        } else {
+            PhotoPage(
+                item = item,
+                page = page,
+                zoomStates = zoomStates,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotoPage(
+    item: MediaItem,
+    page: Int,
+    zoomStates: MutableMap<Int, ZoomableState>,
+) {
+    val scope = rememberCoroutineScope()
+    val zoomableState = rememberZoomableState(
+        zoomSpec = ZoomSpec(maxZoomFactor = MAX_ZOOM),
+    )
+    val imageState = rememberZoomableImageState(zoomableState)
+
+    androidx.compose.runtime.SideEffect {
+        zoomStates[page] = zoomableState
+    }
+
+    ZoomableAsyncImage(
+        model = item.contentUri,
+        state = imageState,
+        contentDescription = null,
+        modifier = Modifier.fillMaxSize(),
+        onDoubleClick = { state, centroid ->
+            scope.launch {
+                val zoomed = (state.zoomFraction ?: 0f) > ZOOM_EPSILON
+                if (zoomed) {
+                    state.resetZoom()
+                } else {
+                    state.zoomTo(DOUBLE_TAP_ZOOM, centroid)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun VideoPage(item: MediaItem) {
+    // Phase 3 placeholder: first frame, FIT; play icon lands with playback.
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AsyncImage(
             model = item.contentUri,
@@ -95,9 +180,4 @@ private fun ViewerPage(item: MediaItem) {
             modifier = Modifier.fillMaxSize(),
         )
     }
-}
-
-@Composable
-private fun ViewerPlaceholderText(text: String) {
-    androidx.compose.material3.Text(text, color = Color.White.copy(alpha = 0.6f))
 }
