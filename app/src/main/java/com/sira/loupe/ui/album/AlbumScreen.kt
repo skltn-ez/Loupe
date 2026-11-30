@@ -2,9 +2,9 @@ package com.sira.loupe.ui.album
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -20,11 +20,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.theme.GridBackground
+import com.sira.loupe.ui.theme.TextSecondary
 
 @Composable
 fun AlbumScreen(
@@ -42,22 +47,34 @@ fun AlbumScreen(
             .background(GridBackground)
             .statusBarsPadding(),
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PillBackButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart))
-            Text(
-                text = album?.name ?: "",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 56.dp),
+            PillBackButton(
+                onClick = onBack,
+                size = 44.dp,
+                containerColor = Color(0xFF222222),
             )
+            Column(modifier = Modifier.padding(start = 12.dp)) {
+                Text(
+                    text = album?.name ?: "",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (album != null) {
+                    Text(
+                        text = Labels.items(album.items.size),
+                        fontSize = 12.sp,
+                        color = TextSecondary,
+                    )
+                }
+            }
         }
         if (album != null) {
             LazyVerticalGrid(

@@ -1,0 +1,30 @@
+package com.sira.loupe.ui
+
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LabelsTest {
+
+    private val us = Locale.US
+
+    @Test
+    fun `singular for one`() {
+        assertEquals("1 item", Labels.items(1, us))
+        assertEquals("1 video", Labels.videos(1, us))
+        assertEquals("1 album", Labels.albums(1, us))
+    }
+
+    @Test
+    fun `plural for zero and many`() {
+        assertEquals("0 items", Labels.items(0, us))
+        assertEquals("0 videos", Labels.videos(0, us))
+        assertEquals("96 videos", Labels.videos(96, us))
+        assertEquals("6 albums", Labels.albums(6, us))
+    }
+
+    @Test
+    fun `large counts use locale grouping`() {
+        assertEquals("2,341 items", Labels.items(2341, us))
+    }
+}

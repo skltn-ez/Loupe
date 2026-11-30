@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +33,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.sira.loupe.ui.Labels
 import com.sira.loupe.data.Album
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GridBackground
@@ -59,12 +63,28 @@ fun AlbumsScreen(
             .background(GridBackground)
             .statusBarsPadding(),
     ) {
-        Text(
-            text = "Albums",
-            style = MaterialTheme.typography.headlineMedium,
-            color = Accent,
-            modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Albums",
+                style = MaterialTheme.typography.headlineMedium,
+                color = Accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (!state.isLoading) {
+                Text(
+                    text = Labels.albums(state.albums.count { !it.isFavorites }),
+                    fontSize = 13.sp,
+                    color = TextSecondary,
+                )
+            }
+        }
         when {
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Accent)

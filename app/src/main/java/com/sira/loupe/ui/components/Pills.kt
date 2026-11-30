@@ -64,12 +64,13 @@ fun PillIconButton(
     modifier: Modifier = Modifier,
     tint: Color = TextPrimary,
     size: Dp = 40.dp,
+    containerColor: Color = PillBackground,
 ) {
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(PillBackground)
+            .background(containerColor)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -83,12 +84,19 @@ fun PillIconButton(
 }
 
 @Composable
-fun PillBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PillBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    containerColor: Color = PillBackground,
+) {
     PillIconButton(
         icon = Icons.AutoMirrored.Filled.ArrowBack,
         contentDescription = "Back",
         onClick = onClick,
         modifier = modifier,
+        size = size,
+        containerColor = containerColor,
     )
 }
 
