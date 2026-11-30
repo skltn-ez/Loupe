@@ -3,22 +3,37 @@ package com.sira.loupe.ui.viewer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.os.SystemClock
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,10 +42,12 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -77,6 +94,7 @@ private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 6f
 private const val ZOOM_EPSILON = 0.001f
 private val ControlPillColor = Color(0xBF282828)
+private val VideoControlColor = Color(0x8C000000) // rgba(0,0,0,0.55)
 
 @Composable
 fun ViewerScreen(
@@ -215,6 +233,62 @@ private fun ViewerPager(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // ---- playback state polling (scrubber + play/pause icon) ----
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var muted by remember { mutableStateOf(false) }
+    var rotationMode by rememberSaveable { mutableStateOf(ViewerRotation.Auto) }
+    val autoHide = remember { ControlsAutoHide() }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.coerceAtLeast(0L)
+            isPlaying = player.isPlaying
+            delay(250)
+        }
+    }
+
+    LaunchedEffect(muted) {
+        player.volume = if (muted) 0f else 1f
+    }
+
+    // Auto-hide controls 3 s after the last interaction while playing.
+    LaunchedEffect(controlsVisible, isPlaying, isScrubbing) {
+        while (controlsVisible) {
+            delay(200)
+            if (autoHide.shouldHide(
+                    SystemClock.elapsedRealtime(), isPlaying, isScrubbing)
+            ) {
+                controlsVisible = false
+            }
+        }
+    }
+
+    fun interactWithControls() {
+        autoHide.onInteraction(SystemClock.elapsedRealtime())
+        controlsVisible = true
+    }
+
+    // ---- rotation lock ----
+    LaunchedEffect(rotationMode) {
+        activity?.requestedOrientation = when (rotationMode) {
+            ViewerRotation.Auto -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            ViewerRotation.Portrait -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ViewerRotation.Landscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                activity?.requestedOrientation =
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
@@ -224,7 +298,13 @@ private fun ViewerPager(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val item = items[page]
-            val onSingleTap = { controlsVisible = !controlsVisible }
+            val onSingleTap = {
+                if (controlsVisible) {
+                    controlsVisible = false
+                } else {
+                    interactWithControls()
+                }
+            }
             if (item.isVideo) {
                 VideoPage(
                     item = item,
@@ -259,36 +339,148 @@ private fun ViewerPager(
             }
         }
 
+        val isCurrentVideo =
+            items.getOrNull(pagerState.currentPage)?.isVideo == true
+
         AnimatedVisibility(
             visible = controlsVisible,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                PillBackButton(
-                    onClick = onBack,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    size = 44.dp,
-                    containerColor = ControlPillColor,
-                )
-                if (zoomBadgeText != null) {
-                    ZoomBadge(
-                        text = zoomBadgeText,
-                        modifier = Modifier.align(Alignment.Center),
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    PillBackButton(
+                        onClick = onBack,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        size = 44.dp,
+                        containerColor = ControlPillColor,
                     )
-                } else {
-                    PillLabel(
-                        text = Labels.counter(pagerState.currentPage + 1, items.size),
-                        modifier = Modifier.align(Alignment.Center),
-                        backgroundColor = ControlPillColor,
+                    if (zoomBadgeText != null) {
+                        ZoomBadge(
+                            text = zoomBadgeText,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    } else {
+                        PillLabel(
+                            text = Labels.counter(pagerState.currentPage + 1, items.size),
+                            modifier = Modifier.align(Alignment.Center),
+                            backgroundColor = ControlPillColor,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isCurrentVideo) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(VideoControlColor)
+                                    .clickable {
+                                        interactWithControls()
+                                        muted = !muted
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (muted) {
+                                        Icons.Filled.VolumeOff
+                                    } else {
+                                        Icons.Filled.VolumeUp
+                                    },
+                                    contentDescription = if (muted) "Unmute" else "Mute",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Spacer(modifier = Modifier.size(8.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(VideoControlColor)
+                                .clickable {
+                                    interactWithControls()
+                                    rotationMode = rotationMode.next()
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.ScreenRotation,
+                                    contentDescription = "Rotation",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = rotationMode.label,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isCurrentVideo) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(VideoControlColor)
+                            .clickable {
+                                interactWithControls()
+                                if (player.isPlaying) player.pause() else player.play()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) {
+                                Icons.Filled.Pause
+                            } else {
+                                Icons.Filled.PlayArrow
+                            },
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+
+                    ScrubberPill(
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        onScrubStart = {
+                            isScrubbing = true
+                            interactWithControls()
+                        },
+                        onScrub = { fraction ->
+                            player.seekTo(
+                                (fraction * player.duration.coerceAtLeast(1L)).toLong(),
+                            )
+                        },
+                        onScrubEnd = {
+                            isScrubbing = false
+                            interactWithControls()
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp),
                     )
                 }
             }
