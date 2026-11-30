@@ -1,4 +1,4 @@
-package com.sira.loupe.ui.viewer
+package com.sira.loupe.data
 
 /** The media list the viewer pages through, per docs/SPEC.md phase 2. */
 sealed interface ViewerSource {

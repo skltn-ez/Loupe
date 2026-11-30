@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,16 +33,41 @@ import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.TextSecondary
+import com.sira.loupe.ui.viewer.ViewerReturnBus
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
 
 @Composable
 fun AlbumScreen(
     viewModel: AlbumViewModel,
     onBack: () -> Unit,
     onOpenItem: (albumId: Long, index: Int) -> Unit,
+    returnKey: String,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     val album = state.album
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    val pending = ViewerReturnBus.peek(returnKey) ?: return@launch
+                    val items = album?.items.orEmpty()
+                    if (pending in items.indices) {
+                        ViewerReturnBus.clear(returnKey)
+                        gridState.scrollToItem(pending)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Column(
         modifier = modifier
@@ -78,6 +106,7 @@ fun AlbumScreen(
         }
         if (album != null) {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),

@@ -196,6 +196,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 title = "Loupe",
                 showVideoCount = false,
                 onOpenItem = { index -> navController.navigate("viewer/all/$index") },
+                returnKey = "all",
             )
         }
         composable("albums") { backStackEntry ->
@@ -222,6 +223,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 title = "Videos",
                 showVideoCount = true,
                 onOpenItem = { index -> navController.navigate("viewer/videos/$index") },
+                returnKey = "videos",
             )
         }
         composable(
@@ -241,6 +243,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 onOpenItem = { id, index ->
                     navController.navigate("viewer/album-$id/$index")
                 },
+                returnKey = "album-$albumId",
             )
         }
         composable(
