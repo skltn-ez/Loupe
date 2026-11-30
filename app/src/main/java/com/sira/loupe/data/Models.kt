@@ -1,0 +1,28 @@
+package com.sira.loupe.data
+
+data class MediaItem(
+    val id: Long,
+    val contentUri: String,
+    val isVideo: Boolean,
+    val dateTaken: Long?,
+    val dateAdded: Long,
+    val durationMs: Long,
+    val width: Int,
+    val height: Int,
+    val bucketId: Long?,
+    val bucketName: String?,
+)
+
+data class Album(
+    val id: Long,
+    val name: String,
+    val items: List<MediaItem>,
+) {
+    val count: Int get() = items.size
+    val cover: MediaItem? get() = items.firstOrNull()
+    val isFavorites: Boolean get() = id == FAVORITES_ID
+
+    companion object {
+        const val FAVORITES_ID = Long.MIN_VALUE
+    }
+}
