@@ -8,22 +8,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun ViewerScreen(
-    albumId: Long,
+    source: String,
     startIndex: Int,
     modifier: Modifier = Modifier,
 ) {
-    // Placeholder until phase 2 (pager + zoom).
+    // Placeholder until phase 2 (pager over the source + zoom).
+    val viewerSource = ViewerSource.decode(source)
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color.Black),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Viewer — item $startIndex",
+            text = "Viewer — ${viewerSource.label}, item $startIndex",
             color = MaterialTheme.colorScheme.onBackground,
         )
     }

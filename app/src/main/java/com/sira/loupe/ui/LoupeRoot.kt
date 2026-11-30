@@ -195,7 +195,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 viewModel = viewModel,
                 title = "Loupe",
                 showVideoCount = false,
-                onOpenItem = { index -> navController.navigate("viewer/-1/$index") },
+                onOpenItem = { index -> navController.navigate("viewer/all/$index") },
             )
         }
         composable("albums") { backStackEntry ->
@@ -221,7 +221,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 viewModel = viewModel,
                 title = "Videos",
                 showVideoCount = true,
-                onOpenItem = { index -> navController.navigate("viewer/-1/$index") },
+                onOpenItem = { index -> navController.navigate("viewer/videos/$index") },
             )
         }
         composable(
@@ -239,20 +239,20 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
                 onOpenItem = { id, index ->
-                    navController.navigate("viewer/$id/$index")
+                    navController.navigate("viewer/album-$id/$index")
                 },
             )
         }
         composable(
-            route = "viewer/{albumId}/{startIndex}",
+            route = "viewer/{source}/{startIndex}",
             arguments = listOf(
-                navArgument("albumId") { type = NavType.LongType },
+                navArgument("source") { type = NavType.StringType },
                 navArgument("startIndex") { type = NavType.IntType },
             ),
         ) { backStackEntry ->
-            val albumId = backStackEntry.arguments?.getLong("albumId") ?: 0L
+            val source = backStackEntry.arguments?.getString("source") ?: "all"
             val startIndex = backStackEntry.arguments?.getInt("startIndex") ?: 0
-            ViewerScreen(albumId = albumId, startIndex = startIndex)
+            ViewerScreen(source = source, startIndex = startIndex)
         }
     }
 }
