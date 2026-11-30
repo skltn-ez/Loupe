@@ -3,12 +3,14 @@ package com.sira.loupe.ui.viewer
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,11 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,18 +35,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.media3.common.MediaItem as ExoMediaItem
+import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.data.MediaItem
@@ -80,7 +83,9 @@ fun ViewerScreen(
     val repository = (context.applicationContext as LoupeApp).repository
     val viewModel: ViewerViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { ViewerViewModel(repository, source) }
+            initializer {
+                ViewerViewModel(context.applicationContext, repository, source)
+            }
         },
     )
     val state by viewModel.state.collectAsState()
@@ -108,6 +113,7 @@ fun ViewerScreen(
                 items = state.items,
                 startIndex = startIndex,
                 onBack = onBack,
+                player = viewModel.player,
                 onPageChanged = { lastViewedIndex = it },
             )
         }
@@ -119,6 +125,7 @@ private fun ViewerPager(
     items: List<MediaItem>,
     startIndex: Int,
     onBack: () -> Unit,
+    player: Player,
     onPageChanged: (Int) -> Unit,
 ) {
     val pagerState = rememberPagerState(
@@ -158,6 +165,50 @@ private fun ViewerPager(
 
     val currentZoom = zoomStates[pagerState.currentPage]?.zoomFraction ?: 0f
 
+    val surfaceController = remember { VideoSurfaceController(player) }
+
+    // Load + autoplay the settled page's video; pause on photos and swipes.
+    LaunchedEffect(pagerState.settledPage, items.size) {
+        val item = items.getOrNull(pagerState.settledPage)
+        if (item?.isVideo == true) {
+            player.setMediaItem(
+                ExoMediaItem.Builder().setUri(item.contentUri).build(),
+            )
+            player.prepare()
+            player.play()
+        } else {
+            player.pause()
+        }
+    }
+    LaunchedEffect(pagerState.isScrollInProgress) {
+        if (pagerState.isScrollInProgress) player.pause()
+    }
+
+    // Pause in background, resume where it left off on return.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeOnStart by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    resumeOnStart = player.isPlaying
+                    if (player.isPlaying) player.pause()
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (resumeOnStart) {
+                        resumeOnStart = false
+                        if (items.getOrNull(pagerState.settledPage)?.isVideo == true) {
+                            player.play()
+                        }
+                    }
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
@@ -169,7 +220,12 @@ private fun ViewerPager(
             val item = items[page]
             val onSingleTap = { controlsVisible = !controlsVisible }
             if (item.isVideo) {
-                VideoPage(item = item, onSingleTap = onSingleTap)
+                VideoPage(
+                    item = item,
+                    isActive = page == pagerState.settledPage,
+                    surfaceController = surfaceController,
+                    onSingleTap = onSingleTap,
+                )
             } else {
                 PhotoPage(
                     item = item,
@@ -253,8 +309,13 @@ private fun PhotoPage(
 }
 
 @Composable
-private fun VideoPage(item: MediaItem, onSingleTap: () -> Unit) {
-    // Phase 3 placeholder: first frame, FIT, centered play affordance.
+private fun VideoPage(
+    item: MediaItem,
+    isActive: Boolean,
+    surfaceController: VideoSurfaceController,
+    onSingleTap: () -> Unit,
+) {
+    // First frame stays as poster; the active page gets a real TextureView player.
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -272,20 +333,32 @@ private fun VideoPage(item: MediaItem, onSingleTap: () -> Unit) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = "Play",
-                tint = Color.White,
-                modifier = Modifier.size(32.dp),
-            )
+        if (isActive) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val aspect = videoAspect(item)
+                var w = maxWidth
+                var h = w / aspect
+                if (h > maxHeight) {
+                    h = maxHeight
+                    w = h * aspect
+                }
+                AndroidView(
+                    factory = { context ->
+                        TextureView(context).also { surfaceController.attach(it) }
+                    },
+                    onRelease = { surfaceController.detach(it) },
+                    modifier = Modifier
+                        .size(w, h)
+                        .align(Alignment.Center),
+                )
+            }
         }
     }
 }
+
+private fun videoAspect(item: MediaItem): Float =
+    if (item.width > 0 && item.height > 0) {
+        item.width.toFloat() / item.height
+    } else {
+        16f / 9f
+    }
