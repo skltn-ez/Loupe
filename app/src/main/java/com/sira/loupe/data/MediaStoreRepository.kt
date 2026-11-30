@@ -22,6 +22,10 @@ class MediaStoreRepository(private val context: Context) : MediaRepository {
         }
     }
 
+    override suspend fun loadAllMedia(): List<MediaItem> = withContext(Dispatchers.IO) {
+        MediaGrouper.sortByNewest(queryAllItems())
+    }
+
     private fun queryAllItems(): List<MediaItem> {
         val resolver = context.contentResolver
         return queryImages(resolver) + queryVideos(resolver)

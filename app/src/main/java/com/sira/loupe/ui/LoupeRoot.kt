@@ -35,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavController
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -51,6 +52,8 @@ import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.TextSecondary
+import com.sira.loupe.ui.timeline.TimelineScreen
+import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
 
 private val mediaPermissions = arrayOf(
@@ -185,7 +188,7 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
 }
 
 @Composable
-private fun LoupeNavHost(navController: NavController, modifier: Modifier = Modifier) {
+private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val repository = (context.applicationContext as LoupeApp).repository
 
@@ -194,8 +197,19 @@ private fun LoupeNavHost(navController: NavController, modifier: Modifier = Modi
         startDestination = "pictures",
         modifier = modifier,
     ) {
-        composable("pictures") {
-            TabPlaceholder("Pictures")
+        composable("pictures") { backStackEntry ->
+            val viewModel: TimelineViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry,
+                factory = viewModelFactory {
+                    initializer { TimelineViewModel(repository, videosOnly = false) }
+                },
+            )
+            TimelineScreen(
+                viewModel = viewModel,
+                title = "Loupe",
+                showVideoCount = false,
+                onOpenItem = { index -> navController.navigate("viewer/-1/$index") },
+            )
         }
         composable("albums") { backStackEntry ->
             val viewModel: AlbumsViewModel = viewModel(
