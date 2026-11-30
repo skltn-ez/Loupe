@@ -1,0 +1,21 @@
+# Build outputs
+/build
+/app/build
+.gradle/
+.cxx/
+
+# Local config & secrets
+local.properties
+key.properties
+*.jks
+*.keystore
+*.apk
+
+# IDE
+.idea/
+*.iml
+.cxx/
+
+# OS
+.DS_Store
+Thumbs.db
