@@ -27,8 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -392,9 +392,9 @@ private fun ViewerPager(
                             ) {
                                 Icon(
                                     imageVector = if (muted) {
-                                        Icons.Filled.VolumeOff
+                                        Icons.AutoMirrored.Filled.VolumeOff
                                     } else {
-                                        Icons.Filled.VolumeUp
+                                        Icons.AutoMirrored.Filled.VolumeUp
                                     },
                                     contentDescription = if (muted) "Unmute" else "Mute",
                                     tint = Color.White,
@@ -576,18 +576,10 @@ private fun VideoPage(
             if (player.playbackState == Player.STATE_READY && uri == item.contentUri) {
                 val vs = player.videoSize
                 if (vs.width > 0 && vs.height > 0) {
-                    var w = vs.width
-                    var h = vs.height
-                    if (vs.unappliedRotationDegrees == 90 ||
-                        vs.unappliedRotationDegrees == 270
-                    ) {
-                        val t = w
-                        w = h
-                        h = t
-                    }
+                    // media3 reports display-oriented dims; rotation is applied internally.
                     zoomableState.setContentLocation(
                         ZoomableContentLocation.scaledInsideAndCenterAligned(
-                            Size(w.toFloat(), h.toFloat()),
+                            Size(vs.width.toFloat(), vs.height.toFloat()),
                         ),
                     )
                     break
