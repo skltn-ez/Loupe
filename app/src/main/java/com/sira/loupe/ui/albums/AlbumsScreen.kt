@@ -60,7 +60,7 @@ fun AlbumsScreen(
             .statusBarsPadding(),
     ) {
         Text(
-            text = "Loupe",
+            text = "Albums",
             style = MaterialTheme.typography.headlineMedium,
             color = Accent,
             modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
