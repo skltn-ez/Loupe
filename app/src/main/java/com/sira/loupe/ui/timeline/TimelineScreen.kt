@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,15 +26,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sira.loupe.data.TimelineEntry
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.MediaCell
+import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.TextSecondary
@@ -48,12 +54,26 @@ fun TimelineScreen(
     showVideoCount: Boolean,
     onOpenItem: (index: Int) -> Unit,
     returnKey: String,
+    navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val nearTopPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        24.dp.toPx()
+    }
+    val scrollConnection = remember(navFeed) {
+        navFeed?.connection {
+            gridState.firstVisibleItemIndex == 0 &&
+                gridState.firstVisibleItemScrollOffset < nearTopPx
+        }
+    }
+    val gridModifier = Modifier
+        .fillMaxSize()
+        .let { if (scrollConnection != null) it.nestedScroll(scrollConnection) else it }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -112,10 +132,15 @@ fun TimelineScreen(
             else -> LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Fixed(3),
-                contentPadding = PaddingValues(start = 2.dp, top = 2.dp, end = 2.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(
+                    start = 2.dp,
+                    top = 2.dp,
+                    end = 2.dp,
+                    bottom = 92.dp + bottomInset,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = gridModifier,
             ) {
                 items(
                     items = state.entries,

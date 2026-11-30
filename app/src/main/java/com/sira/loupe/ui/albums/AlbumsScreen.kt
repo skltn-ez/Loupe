@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -27,12 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import coil3.compose.AsyncImage
 import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.data.Album
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GridBackground
@@ -49,10 +56,25 @@ import com.sira.loupe.ui.theme.TextSecondary
 fun AlbumsScreen(
     viewModel: AlbumsViewModel,
     onOpenAlbum: (Long) -> Unit,
+    navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val gridState = rememberLazyGridState()
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val nearTopPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        24.dp.toPx()
+    }
+    val scrollConnection = remember(navFeed) {
+        navFeed?.connection {
+            gridState.firstVisibleItemIndex == 0 &&
+                gridState.firstVisibleItemScrollOffset < nearTopPx
+        }
+    }
+    val gridModifier = Modifier
+        .fillMaxSize()
+        .let { if (scrollConnection != null) it.nestedScroll(scrollConnection) else it }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
@@ -97,11 +119,17 @@ fun AlbumsScreen(
                 Text("No media found", color = TextSecondary)
             }
             else -> LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    top = 12.dp,
+                    end = 12.dp,
+                    bottom = 92.dp + bottomInset,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = gridModifier,
             ) {
                 items(state.albums, key = { it.id }) { album ->
                     AlbumCard(album = album, onClick = { onOpenAlbum(album.id) })

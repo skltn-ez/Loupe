@@ -56,6 +56,7 @@ import com.sira.loupe.ui.albums.AlbumsScreen
 import com.sira.loupe.ui.albums.AlbumsViewModel
 import com.sira.loupe.ui.components.FloatingNavBar
 import com.sira.loupe.ui.components.LoupeTabs
+import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.timeline.TimelineScreen
@@ -113,6 +114,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     }
 
     val navController = rememberNavController()
+    val navFeed = remember { NavScrollFeed() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showNavBar = currentRoute in tabRoutes
@@ -130,7 +132,11 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             modifier = modifier,
         )
         else -> Box(modifier = modifier.fillMaxSize()) {
-            LoupeNavHost(navController = navController, modifier = Modifier.fillMaxSize())
+            LoupeNavHost(
+                navController = navController,
+                navFeed = navFeed,
+                modifier = Modifier.fillMaxSize(),
+            )
             if (showNavBar) {
                 val bottomInset =
                     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -145,6 +151,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                 )
                 FloatingNavBar(
                     selectedRoute = currentRoute,
+                    compact = navFeed.compact,
                     onTabSelected = { route -> navigateToTab(navController, route) },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -207,7 +214,11 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
 }
 
 @Composable
-private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+private fun LoupeNavHost(
+    navController: NavHostController,
+    navFeed: NavScrollFeed,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val repository = (context.applicationContext as LoupeApp).repository
 
@@ -229,6 +240,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 showVideoCount = false,
                 onOpenItem = { index -> navController.navigate("viewer/all/$index") },
                 returnKey = "all",
+                navFeed = navFeed,
             )
         }
         composable("albums") { backStackEntry ->
@@ -241,6 +253,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
             AlbumsScreen(
                 viewModel = viewModel,
                 onOpenAlbum = { albumId -> navController.navigate("album/$albumId") },
+                navFeed = navFeed,
             )
         }
         composable("videos") { backStackEntry ->
@@ -256,6 +269,7 @@ private fun LoupeNavHost(navController: NavHostController, modifier: Modifier = 
                 showVideoCount = true,
                 onOpenItem = { index -> navController.navigate("viewer/videos/$index") },
                 returnKey = "videos",
+                navFeed = navFeed,
             )
         }
         composable(

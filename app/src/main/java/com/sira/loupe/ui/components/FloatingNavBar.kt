@@ -3,6 +3,8 @@ package com.sira.loupe.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -79,15 +82,22 @@ private val LensRest = Color(0x337AA7FF) // accent @ 0.20
 private val LensPressed = Color.White.copy(alpha = 0.12f)
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
 private val LensSpringSpec = spring<Float>(dampingRatio = 0.73f, stiffness = 420f)
+private val CompactEase = CubicBezierEasing(0.42f, 0f, 0.58f, 1f) // ease-in-out-cubic
 
 @Composable
 fun FloatingNavBar(
     selectedRoute: String?,
     onTabSelected: (String) -> Unit,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val selectedIndex = LoupeTabs.indexOfFirst { it.route == selectedRoute }
         .coerceAtLeast(0)
+    val fold by animateFloatAsState(
+        targetValue = if (compact) 1f else 0f,
+        animationSpec = tween(320, easing = CompactEase),
+        label = "navFold",
+    )
 
     BoxWithConstraints(
         modifier = modifier
@@ -96,11 +106,14 @@ fun FloatingNavBar(
             .padding(bottom = 12.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val slot = NavBarMath.slotForScreenWidth(maxWidth.value)
+        val slot = NavBarMath.slotForScreenWidth(maxWidth.value) *
+            NavBarMath.compactSlotScale(fold)
         val barWidth = NavBarMath.barWidthDp(slot)
-        val barHeight = NavBarMath.barHeightDp(0f)
+        val barHeight = NavBarMath.barHeightDp(fold)
         val slotDp = slot.dp
         val barHeightDp = barHeight.dp
+        val iconSize = NavBarMath.iconSizeDp(fold).dp
+        val labelAlpha = NavBarMath.labelOpacity(fold)
 
         // Shared lens: fractional tab position, springs between tabs.
         val lens = remember { Animatable(selectedIndex.toFloat()) }
@@ -241,6 +254,8 @@ fun FloatingNavBar(
                     NavCell(
                         tab = tab,
                         slotWidth = slotDp,
+                        iconSize = iconSize,
+                        labelAlpha = labelAlpha,
                         near = NavBarMath.nearFor(lensPos, index),
                         press = pressValue,
                         selected = index == selectedIndex,
@@ -275,6 +290,8 @@ private fun LensPill(
 private fun NavCell(
     tab: LoupeTab,
     slotWidth: Dp,
+    iconSize: Dp,
+    labelAlpha: Float,
     near: Float,
     press: Float,
     selected: Boolean,
@@ -298,7 +315,7 @@ private fun NavCell(
             painter = painterResource(tab.icon),
             contentDescription = tab.label,
             tint = tint,
-            modifier = Modifier.size(21.dp),
+            modifier = Modifier.size(iconSize),
         )
         BasicText(
             text = tab.label,
@@ -311,7 +328,9 @@ private fun NavCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(),
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier
+                .alpha(labelAlpha)
+                .padding(top = 2.dp),
         )
     }
 }
