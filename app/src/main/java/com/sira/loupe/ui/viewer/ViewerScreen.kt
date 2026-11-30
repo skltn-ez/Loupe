@@ -8,7 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,12 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -60,12 +63,15 @@ import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.theme.Accent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.zoomable
 
 private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 6f
@@ -222,7 +228,10 @@ private fun ViewerPager(
             if (item.isVideo) {
                 VideoPage(
                     item = item,
+                    page = page,
                     isActive = page == pagerState.settledPage,
+                    player = player,
+                    zoomStates = zoomStates,
                     surfaceController = surfaceController,
                     onSingleTap = onSingleTap,
                 )
@@ -233,6 +242,20 @@ private fun ViewerPager(
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
                 )
+            }
+        }
+
+        val zoomBadgeText = run {
+            val transform = zoomStates[pagerState.currentPage]?.contentTransformation
+            val scale = if (transform == null || transform.isUnspecified) {
+                1f
+            } else {
+                transform.scale.scaleX
+            }
+            if (items.getOrNull(pagerState.currentPage)?.isVideo == true) {
+                Labels.zoomBadge(scale)
+            } else {
+                null
             }
         }
 
@@ -256,13 +279,38 @@ private fun ViewerPager(
                     size = 44.dp,
                     containerColor = ControlPillColor,
                 )
-                PillLabel(
-                    text = Labels.counter(pagerState.currentPage + 1, items.size),
-                    modifier = Modifier.align(Alignment.Center),
-                    backgroundColor = ControlPillColor,
-                )
+                if (zoomBadgeText != null) {
+                    ZoomBadge(
+                        text = zoomBadgeText,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    PillLabel(
+                        text = Labels.counter(pagerState.currentPage + 1, items.size),
+                        modifier = Modifier.align(Alignment.Center),
+                        backgroundColor = ControlPillColor,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ZoomBadge(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Accent)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color(0xFF0E0E0E),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -311,21 +359,71 @@ private fun PhotoPage(
 @Composable
 private fun VideoPage(
     item: MediaItem,
+    page: Int,
     isActive: Boolean,
+    player: Player,
+    zoomStates: MutableMap<Int, ZoomableState>,
     surfaceController: VideoSurfaceController,
     onSingleTap: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    val zoomableState = rememberZoomableState(
+        zoomSpec = ZoomSpec(maxZoomFactor = MAX_ZOOM),
+    )
+    SideEffect {
+        zoomStates[page] = zoomableState
+    }
+
+    // Feed telephoto the video's display size so FIT pan/zoom bounds match
+    // what the player actually shows (post-rotation).
+    LaunchedEffect(player, isActive, item.contentUri) {
+        if (!isActive) return@LaunchedEffect
+        var attempts = 0
+        while (attempts++ < 100) {
+            val uri = player.currentMediaItem?.localConfiguration?.uri?.toString()
+            if (player.playbackState == Player.STATE_READY && uri == item.contentUri) {
+                val vs = player.videoSize
+                if (vs.width > 0 && vs.height > 0) {
+                    var w = vs.width
+                    var h = vs.height
+                    if (vs.unappliedRotationDegrees == 90 ||
+                        vs.unappliedRotationDegrees == 270
+                    ) {
+                        val t = w
+                        w = h
+                        h = t
+                    }
+                    zoomableState.setContentLocation(
+                        ZoomableContentLocation.scaledInsideAndCenterAligned(
+                            Size(w.toFloat(), h.toFloat()),
+                        ),
+                    )
+                    break
+                }
+            }
+            delay(100)
+        }
+    }
+
     // First frame stays as poster; the active page gets a real TextureView player.
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { onSingleTap() },
-                    onDoubleTap = {},
-                )
-            },
+            .zoomable(
+                state = zoomableState,
+                onClick = { onSingleTap() },
+                onDoubleClick = { state, centroid ->
+                    scope.launch {
+                        val zoomed = (state.zoomFraction ?: 0f) > ZOOM_EPSILON
+                        if (zoomed) {
+                            state.resetZoom()
+                        } else {
+                            state.zoomTo(DOUBLE_TAP_ZOOM, centroid)
+                        }
+                    }
+                },
+            ),
     ) {
         AsyncImage(
             model = item.contentUri,

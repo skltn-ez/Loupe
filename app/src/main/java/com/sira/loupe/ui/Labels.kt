@@ -30,4 +30,17 @@ object Labels {
         val formatted = NumberFormat.getIntegerInstance(locale)
         return "${formatted.format(current)} / ${formatted.format(total)}"
     }
+
+    /** Zoom badge, e.g. "2.5×"; null at ~1x so the badge stays hidden. */
+    fun zoomBadge(scale: Float): String? {
+        if (scale <= 1.01f) return null
+        val rounded = kotlin.math.round(scale * 10f) / 10f
+        val isWhole = kotlin.math.abs(rounded - rounded.toInt()) < 0.05f
+        val number = if (isWhole) {
+            rounded.toInt().toString()
+        } else {
+            String.format(Locale.US, "%.1f", rounded)
+        }
+        return "$number×"
+    }
 }

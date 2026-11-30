@@ -33,4 +33,17 @@ class LabelsTest {
         assertEquals("1 / 1", Labels.counter(1, 1, us))
         assertEquals("3 / 2,341", Labels.counter(3, 2341, us))
     }
+
+    @Test
+    fun `zoom badge shows factor above 1x`() {
+        assertEquals("2.5×", Labels.zoomBadge(2.5f))
+        assertEquals("6×", Labels.zoomBadge(6f))
+        assertEquals("3.7×", Labels.zoomBadge(3.74f))
+    }
+
+    @Test
+    fun `zoom badge hidden at 1x`() {
+        assertEquals(null, Labels.zoomBadge(1f))
+        assertEquals(null, Labels.zoomBadge(1.005f))
+    }
 }
