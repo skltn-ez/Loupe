@@ -25,25 +25,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.ui.album.AlbumScreen
 import com.sira.loupe.ui.album.AlbumViewModel
 import com.sira.loupe.ui.albums.AlbumsScreen
 import com.sira.loupe.ui.albums.AlbumsViewModel
+import com.sira.loupe.ui.components.FloatingNavBar
+import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.TextSecondary
@@ -53,6 +57,8 @@ private val mediaPermissions = arrayOf(
     Manifest.permission.READ_MEDIA_IMAGES,
     Manifest.permission.READ_MEDIA_VIDEO,
 )
+
+private val tabRoutes = LoupeTabs.map { it.route }.toSet()
 
 private data class PermissionSnapshot(
     val images: Boolean,
@@ -83,6 +89,11 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val showNavBar = currentRoute in tabRoutes
+
     when {
         !snapshot.hasAny -> PermissionDeniedScreen(
             onOpenSettings = {
@@ -96,7 +107,14 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             modifier = modifier,
         )
         else -> Box(modifier = modifier.fillMaxSize()) {
-            LoupeNavHost(modifier = Modifier.fillMaxSize())
+            LoupeNavHost(navController = navController, modifier = Modifier.fillMaxSize())
+            if (showNavBar) {
+                FloatingNavBar(
+                    selectedRoute = currentRoute,
+                    onTabSelected = { route -> navigateToTab(navController, route) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
             if (!snapshot.hasFull) {
                 PillButton(
                     text = "Allow all media",
@@ -113,6 +131,14 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     }
 }
 
+private fun navigateToTab(navController: NavController, route: String) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.startDestinationId) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
 private fun snapshotPermissions(context: Context): PermissionSnapshot {
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -121,6 +147,18 @@ private fun snapshotPermissions(context: Context): PermissionSnapshot {
         videos = granted(Manifest.permission.READ_MEDIA_VIDEO),
         partial = granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED),
     )
+}
+
+@Composable
+private fun TabPlaceholder(title: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(GridBackground),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(title, color = TextSecondary)
+    }
 }
 
 @Composable
@@ -147,16 +185,18 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
 }
 
 @Composable
-private fun LoupeNavHost(modifier: Modifier = Modifier) {
-    val navController = rememberNavController()
+private fun LoupeNavHost(navController: NavController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val repository = (context.applicationContext as LoupeApp).repository
 
     NavHost(
         navController = navController,
-        startDestination = "albums",
+        startDestination = "pictures",
         modifier = modifier,
     ) {
+        composable("pictures") {
+            TabPlaceholder("Pictures")
+        }
         composable("albums") { backStackEntry ->
             val viewModel: AlbumsViewModel = viewModel(
                 viewModelStoreOwner = backStackEntry,
@@ -168,6 +208,9 @@ private fun LoupeNavHost(modifier: Modifier = Modifier) {
                 viewModel = viewModel,
                 onOpenAlbum = { albumId -> navController.navigate("album/$albumId") },
             )
+        }
+        composable("videos") {
+            TabPlaceholder("Videos")
         }
         composable(
             route = "album/{albumId}",
