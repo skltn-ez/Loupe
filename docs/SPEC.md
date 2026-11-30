@@ -71,6 +71,9 @@ media they are translucent black (~50%) with white icons. One calm accent colour
 minimal text, no heavy app bars, edge-to-edge with correct insets. Shared
 `PillButton`, `PillIconButton`, `PillLabel` in `ui/components`.
 
+Visual reference: `docs/wireframes/` (static mockups; this file is authoritative
+for behaviour).
+
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
 Compose, player resize mode `FIT` for video) — never cropped or stretched. Applies
 to the viewer (phases 2–3) and anywhere media is shown at non-thumbnail size.
