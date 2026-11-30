@@ -2,11 +2,14 @@ package com.sira.loupe.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,14 +28,22 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sira.loupe.R
 import com.sira.loupe.ui.theme.Accent
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class LoupeTab(
     val route: String,
@@ -64,6 +77,8 @@ private val PillShape = RoundedCornerShape(percent = 50)
 private val InactiveTint = Color(0xFF9CA3AF)
 private val LensRest = Color(0x337AA7FF) // accent @ 0.20
 private val LensPressed = Color.White.copy(alpha = 0.12f)
+private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
+private val LensSpringSpec = spring<Float>(dampingRatio = 0.73f, stiffness = 420f)
 
 @Composable
 fun FloatingNavBar(
@@ -100,6 +115,14 @@ fun FloatingNavBar(
         }
         val stretch = NavBarMath.stretchForVelocity(kotlin.math.abs(lens.velocity))
         val press = remember { Animatable(0f) } // Task 4 drives this
+        val density = LocalDensity.current.density
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var isDragging by remember { mutableStateOf(false) }
+        var dragVelocity by remember { mutableFloatStateOf(0f) }
+        var dragLens by remember { mutableFloatStateOf(0f) }
+        val effectiveVelocity =
+            if (isDragging) kotlin.math.abs(dragVelocity) else kotlin.math.abs(lens.velocity)
+        val effectiveStretch = NavBarMath.stretchForVelocity(effectiveVelocity)
 
         Box(
             modifier = Modifier
@@ -120,13 +143,88 @@ fun FloatingNavBar(
                 .clip(PillShape)
                 .background(NavBarBackground)
                 .border(1.dp, NavBarBorder, PillShape)
+                .pointerInput(slot) {
+                    // Tap = select now; long-press 220ms + drag = slide-to-select
+                    // (lens follows finger 1:1, commits on release).
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var slideActive = false
+                        var released = false
+                        var lastLens = NavBarMath.fingerToLens(
+                            down.position.x / density,
+                            slot,
+                        )
+                        var lastT = down.uptimeMillis
+
+                        val longPressJob = scope.launch {
+                            delay(220)
+                            if (!released) {
+                                slideActive = true
+                                isDragging = true
+                                dragLens = lastLens
+                                scope.launch {
+                                    press.animateTo(
+                                        1f,
+                                        tween(220, easing = PressEaseOut),
+                                    )
+                                }
+                            }
+                        }
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: break
+                            if (change.pressed) {
+                                val xDp = change.position.x / density
+                                val l = NavBarMath.fingerToLens(xDp, slot)
+                                if (slideActive) {
+                                    val now = change.uptimeMillis
+                                    val dt = (now - lastT).coerceAtLeast(1)
+                                    dragVelocity = (l - lastLens) / (dt / 1000f)
+                                    dragLens = l
+                                }
+                                lastLens = l
+                                lastT = change.uptimeMillis
+                            } else {
+                                released = true
+                                break
+                            }
+                        }
+                        longPressJob.cancel()
+
+                        val upX = lastLens // lens already tracks finger when sliding
+                        if (slideActive) {
+                            val target = NavBarMath.lensTarget(upX)
+                            scope.launch {
+                                lens.snapTo(dragLens)
+                                lens.animateTo(
+                                    target.toFloat(),
+                                    LensSpringSpec,
+                                    initialVelocity = dragVelocity,
+                                )
+                            }
+                            scope.launch {
+                                press.animateTo(0f, tween(220, easing = PressEaseOut))
+                            }
+                            isDragging = false
+                            dragVelocity = 0f
+                            // select on release
+                            onTabSelected(LoupeTabs[target].route)
+                        } else {
+                            // plain tap: select the tab under the finger
+                            val target = NavBarMath.lensTarget(upX)
+                            onTabSelected(LoupeTabs[target].route)
+                        }
+                    }
+                }
                 .padding(NavBarMath.PAD_DP.dp),
         ) {
-            val lensPos = lens.value
+            val lensPos = if (isDragging) dragLens else lens.value
             val pressValue = press.value
 
             // Lens pill behind the cells.
-            val lensWidth = NavBarMath.lensWidthDp(slot, stretch, pressValue)
+            val lensWidth = NavBarMath.lensWidthDp(slot, effectiveStretch, pressValue)
             val lensHeight = NavBarMath.lensHeightDp(barHeight, pressValue)
             val lensCenterX = NavBarMath.lensCenterXDp(0f, slot, lensPos)
             LensPill(
@@ -144,7 +242,8 @@ fun FloatingNavBar(
                         tab = tab,
                         slotWidth = slotDp,
                         near = NavBarMath.nearFor(lensPos, index),
-                        onClick = { onTabSelected(tab.route) },
+                        press = pressValue,
+                        selected = index == selectedIndex,
                     )
                 }
             }
@@ -177,15 +276,21 @@ private fun NavCell(
     tab: LoupeTab,
     slotWidth: Dp,
     near: Float,
-    onClick: () -> Unit,
+    press: Float,
+    selected: Boolean,
 ) {
     val tint = lerpColor(InactiveTint, Accent, near)
     val weight = if (near > 0.5f) FontWeight.Bold else FontWeight.SemiBold
+    val scale = 1f + 0.12f * near * press
     Column(
         modifier = Modifier
             .width(slotWidth)
             .fillMaxSize()
-            .clickable(onClick = onClick, role = Role.Tab),
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
