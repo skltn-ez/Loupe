@@ -20,10 +20,14 @@ Package layout (`com.sira.loupe`):
 - `ui/albums`, `ui/album`, `ui/viewer` (stub until phase 2), `ui/theme`, `ui/components`
 
 ## Screens
-1. Albums — grid of albums from MediaStore (images + videos grouped by bucket): cover,
-   name, count. "Favorites" pinned first.
-2. Album — 3-column thumbnail grid, newest first; videos show a duration pill.
-3. Viewer — HorizontalPager over the album's items.
+Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid
+and Viewer:
+1. **Pictures** (start tab) — all images + videos as a timeline grouped by local day.
+2. **Albums** — grid of albums from MediaStore (images + videos grouped by bucket):
+   cover, name, count. "Favorites" pinned first.
+3. **Videos** — videos only, same timeline layout as Pictures.
+4. Album — 3-column thumbnail grid, newest first; videos show a duration pill.
+5. Viewer — pager over the media source it was opened from.
 
 ## Media model
 `id`, `contentUri`, `isVideo`, `dateTaken` (nullable; fallback `dateAdded`),
@@ -67,13 +71,21 @@ media they are translucent black (~50%) with white icons. One calm accent colour
 minimal text, no heavy app bars, edge-to-edge with correct insets. Shared
 `PillButton`, `PillIconButton`, `PillLabel` in `ui/components`.
 
+**Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
+Compose, player resize mode `FIT` for video) — never cropped or stretched. Applies
+to the viewer (phases 2–3) and anywhere media is shown at non-thumbnail size.
+
 ## Out of scope v1
 Editing, search, timeline, cloud sync, trimming, saving zoomed frames.
 
 ## Roadmap
-- **Phase 1 (this phase):** project setup, permissions, MediaStore repository,
-  Albums + Album grids, viewer placeholder route.
-- **Phase 2:** viewer — HorizontalPager over album items + photo zoom (telephoto).
+- **Phase 1:** project setup, permissions, MediaStore repository, Albums + Album
+  grids, viewer placeholder route.
+- **Phase 1.5 (this phase):** three-tab structure — floating pill nav
+  (Pictures | Albums | Videos), Pictures timeline (start tab), Videos tab,
+  Albums tab, viewer route keyed by source (All | Videos | Album(id)).
+- **Phase 2:** viewer — HorizontalPager over the SOURCE the viewer was opened
+  from (All / Videos / Album(id)) + photo zoom (telephoto).
   Double-tap 1x<->2.5x at tap point, pinch 1x-6x, pan clamped; swiping disabled while
   zoomed; zoom resets when swiping away; single tap toggles controls.
 - **Phase 3:** video in viewer — one ExoPlayer for the current page on TextureView
