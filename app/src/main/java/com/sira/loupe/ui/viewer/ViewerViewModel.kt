@@ -88,8 +88,16 @@ class ViewerViewModel(
         }
     }
 
-    /** Action-bar seam; trash lands in phase 4 task 5. */
-    fun onTrash(item: MediaItem) = Unit
+    /** Remove a trashed item from the pager and drop it from favorites. */
+    fun removeItem(item: MediaItem) {
+        viewModelScope.launch {
+            repository.setFavorite(item, false)
+            val key = Favorites.keyFor(item)
+            _state.value = _state.value.copy(
+                items = _state.value.items.filterNot { Favorites.keyFor(it) == key },
+            )
+        }
+    }
 
     override fun onCleared() {
         player.release()

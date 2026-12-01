@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -41,6 +43,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -144,7 +149,7 @@ fun ViewerScreen(
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
                 onShare = viewModel::onShare,
                 onFavorite = viewModel::onToggleFavorite,
-                onTrash = viewModel::onTrash,
+                onTrashConfirmed = viewModel::removeItem,
             )
         }
     }
@@ -160,7 +165,7 @@ private fun ViewerPager(
     isFavorite: (MediaItem) -> Boolean,
     onShare: (MediaItem) -> Unit,
     onFavorite: (MediaItem) -> Unit,
-    onTrash: (MediaItem) -> Unit,
+    onTrashConfirmed: (MediaItem) -> Unit,
 ) {
     val pagerState = rememberPagerState(
         initialPage = ViewerItems.clampIndex(startIndex, items.size),
@@ -198,6 +203,48 @@ private fun ViewerPager(
     }
 
     val currentZoom = zoomStates[pagerState.currentPage]?.zoomFraction ?: 0f
+
+    // ---- trash: system confirmation, then remove from pager ----
+    val context = LocalContext.current
+    var pendingTrash by remember { mutableStateOf<Pair<MediaItem, Int>?>(null) }
+    var pendingRemoval by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    val trashLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val pending = pendingTrash
+        pendingTrash = null
+        if (result.resultCode == Activity.RESULT_OK && pending != null) {
+            val (item, index) = pending
+            pendingRemoval = index to items.size
+            onTrashConfirmed(item)
+        }
+    }
+
+    fun requestTrash(item: MediaItem) {
+        val pendingIntent = MediaStore.createTrashRequest(
+            context.contentResolver,
+            listOf(Uri.parse(item.contentUri)),
+            item.isVideo,
+        )
+        pendingTrash = item to pagerState.settledPage
+        trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+    }
+
+    // After the VM drops the item, keep the pager on the next item
+    // (previous if it was last) or leave when the list is empty.
+    LaunchedEffect(items.size) {
+        val removal = pendingRemoval ?: return@LaunchedEffect
+        if (items.size == removal.second - 1) {
+            pendingRemoval = null
+            val target = ViewerItems.indexAfterRemoval(removal.first, items.size)
+            if (target == null) {
+                onBack()
+            } else {
+                pagerState.animateScrollToPage(target)
+            }
+        }
+    }
 
     val surfaceController = remember { VideoSurfaceController(player) }
 
@@ -304,7 +351,7 @@ private fun ViewerPager(
             state = pagerState,
             userScrollEnabled = currentZoom <= ZOOM_EPSILON,
             beyondViewportPageCount = 1,
-            key = { items[it].id },
+            key = { Favorites.keyFor(items[it]) },
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val item = items[page]
@@ -510,7 +557,7 @@ private fun ViewerPager(
                         },
                         onTrash = {
                             interactWithControls()
-                            onTrash(actionItem)
+                            requestTrash(actionItem)
                         },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

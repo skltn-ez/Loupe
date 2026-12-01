@@ -56,4 +56,22 @@ class ViewerItemsTest {
         assertEquals(0, ViewerItems.clampIndex(3, 0))
         assertEquals(0, ViewerItems.clampIndex(-1, 0))
     }
+
+    @Test
+    fun `indexAfterRemoval shows next item for middle removal`() {
+        // removed index 1 of 5 -> new size 4, next item slides into index 1
+        assertEquals(1, ViewerItems.indexAfterRemoval(removedIndex = 1, newSize = 4))
+        assertEquals(0, ViewerItems.indexAfterRemoval(removedIndex = 0, newSize = 4))
+    }
+
+    @Test
+    fun `indexAfterRemoval shows previous item when last removed`() {
+        // removed last index 4 of 5 -> new size 4, show new last index 3
+        assertEquals(3, ViewerItems.indexAfterRemoval(removedIndex = 4, newSize = 4))
+    }
+
+    @Test
+    fun `indexAfterRemoval returns null when list becomes empty`() {
+        assertEquals(null, ViewerItems.indexAfterRemoval(removedIndex = 0, newSize = 0))
+    }
 }
