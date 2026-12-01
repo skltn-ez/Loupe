@@ -14,6 +14,8 @@ github.com/skltn-ez/Loupe, branch `main`, remote `origin` set.
   release build FAILS with a clear message; never fall back to the debug key.
   Never install debug builds on the phone. Never print the passwords.
 - applicationId is com.sira.loupe forever. Never change it.
+- Bump `versionCode` by 1 for every tagged phase and keep `versionName` in
+  step (phase 4 = versionCode 2 / "0.4").
 - Repo is public: secrets never in the repo. Run the git grep check before every
   push.
 - Toolchain pinned in gradle/libs.versions.toml (Gradle, AGP, Kotlin,
