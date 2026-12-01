@@ -1,6 +1,8 @@
 package com.sira.loupe.ui.viewer
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
@@ -9,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.MediaRepository
+import com.sira.loupe.data.ViewerActions
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.data.ViewerSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +25,7 @@ data class ViewerUiState(
 )
 
 class ViewerViewModel(
-    appContext: Context,
+    private val appContext: Context,
     private val repository: MediaRepository,
     sourceKey: String,
 ) : ViewModel() {
@@ -60,8 +63,17 @@ class ViewerViewModel(
         }
     }
 
-    /** Action-bar seams; share/favorite/trash land in phase 4 tasks 3-5. */
-    fun onShare(item: MediaItem) = Unit
+    /** Share the item via ACTION_SEND + chooser with a read grant. */
+    fun onShare(item: MediaItem) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = ViewerActions.shareMime(item.isVideo)
+            putExtra(Intent.EXTRA_STREAM, Uri.parse(item.contentUri))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        appContext.startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Action-bar seams; favorite/trash land in phase 4 tasks 4-5. */
     fun onToggleFavorite(item: MediaItem) = Unit
     fun onTrash(item: MediaItem) = Unit
 
