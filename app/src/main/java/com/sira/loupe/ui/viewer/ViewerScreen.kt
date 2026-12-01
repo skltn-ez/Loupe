@@ -74,6 +74,7 @@ import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import com.sira.loupe.LoupeApp
+import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.ui.Labels
@@ -113,6 +114,7 @@ fun ViewerScreen(
         },
     )
     val state by viewModel.state.collectAsState()
+    val favoriteIds by viewModel.favoriteIds.collectAsState()
 
     var lastViewedIndex by remember { mutableIntStateOf(startIndex) }
     DisposableEffect(Unit) {
@@ -139,7 +141,7 @@ fun ViewerScreen(
                 onBack = onBack,
                 player = viewModel.player,
                 onPageChanged = { lastViewedIndex = it },
-                isFavorite = { false }, // wired to Room favorites in task 4
+                isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
                 onShare = viewModel::onShare,
                 onFavorite = viewModel::onToggleFavorite,
                 onTrash = viewModel::onTrash,

@@ -15,7 +15,10 @@ object MediaGrouper {
                 .thenByDescending { it.id }
         )
 
-    fun groupIntoAlbums(items: List<MediaItem>): List<Album> {
+    fun groupIntoAlbums(
+        items: List<MediaItem>,
+        favorites: Album = favoritesAlbum(),
+    ): List<Album> {
         val sorted = sortByNewest(items)
         val albums = sorted
             .groupBy { it.bucketId ?: NO_BUCKET_ID }
@@ -31,7 +34,7 @@ object MediaGrouper {
                 compareByDescending<Album> { effectiveTimestamp(it.items.first()) }
                     .thenBy { it.name.lowercase() }
             )
-        return listOf(favoritesAlbum()) + albums
+        return listOf(favorites) + albums
     }
 
     fun favoritesAlbum(): Album = Album(

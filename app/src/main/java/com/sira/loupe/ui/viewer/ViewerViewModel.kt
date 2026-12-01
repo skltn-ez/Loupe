@@ -9,14 +9,17 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.MediaRepository
 import com.sira.loupe.data.ViewerActions
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.data.ViewerSource
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class ViewerUiState(
@@ -48,6 +51,10 @@ class ViewerViewModel(
     private val _state = MutableStateFlow(ViewerUiState())
     val state: StateFlow<ViewerUiState> = _state.asStateFlow()
 
+    /** Live favorite keys — heart state updates instantly on toggle. */
+    val favoriteIds: StateFlow<Set<Long>> = repository.favoriteKeys
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     init {
         viewModelScope.launch {
             val all = repository.loadAllMedia()
@@ -73,8 +80,15 @@ class ViewerViewModel(
         appContext.startActivity(Intent.createChooser(send, null))
     }
 
-    /** Action-bar seams; favorite/trash land in phase 4 tasks 4-5. */
-    fun onToggleFavorite(item: MediaItem) = Unit
+    /** Toggle the heart; Room flow updates [favoriteIds] for instant UI. */
+    fun onToggleFavorite(item: MediaItem) {
+        viewModelScope.launch {
+            val isFav = Favorites.keyFor(item) in favoriteIds.value
+            repository.setFavorite(item, !isFav)
+        }
+    }
+
+    /** Action-bar seam; trash lands in phase 4 task 5. */
     fun onTrash(item: MediaItem) = Unit
 
     override fun onCleared() {

@@ -5,18 +5,27 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import com.sira.loupe.data.favorites.FavoritesStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
-class MediaStoreRepository(private val context: Context) : MediaRepository {
+class MediaStoreRepository(
+    private val context: Context,
+    private val favorites: FavoritesStore,
+) : MediaRepository {
+
+    override val favoriteKeys: Flow<Set<Long>> get() = favorites.keys
 
     override suspend fun loadAlbums(): List<Album> = withContext(Dispatchers.IO) {
-        MediaGrouper.groupIntoAlbums(queryAllItems())
+        val sorted = MediaGrouper.sortByNewest(queryAllItems())
+        val favoritesAlbum = favoritesAlbumOrPrune(sorted)
+        MediaGrouper.groupIntoAlbums(sorted, favoritesAlbum)
     }
 
     override suspend fun loadAlbum(albumId: Long): Album? = withContext(Dispatchers.IO) {
         if (albumId == Album.FAVORITES_ID) {
-            MediaGrouper.favoritesAlbum()
+            favoritesAlbumOrPrune(MediaGrouper.sortByNewest(queryAllItems()))
         } else {
             loadAlbums().firstOrNull { it.id == albumId }
         }
@@ -24,6 +33,18 @@ class MediaStoreRepository(private val context: Context) : MediaRepository {
 
     override suspend fun loadAllMedia(): List<MediaItem> = withContext(Dispatchers.IO) {
         MediaGrouper.sortByNewest(queryAllItems())
+    }
+
+    override suspend fun setFavorite(item: MediaItem, favorite: Boolean) =
+        withContext(Dispatchers.IO) {
+            favorites.setFavorite(Favorites.keyFor(item), favorite)
+        }
+
+    /** Builds the Favorites album and prunes favorite ids no longer in MediaStore. */
+    private suspend fun favoritesAlbumOrPrune(sortedItems: List<MediaItem>): Album {
+        val result = Favorites.buildAlbum(favorites.keysSnapshot(), sortedItems)
+        favorites.deleteKeys(result.staleKeys)
+        return result.album
     }
 
     private fun queryAllItems(): List<MediaItem> {
