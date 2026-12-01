@@ -103,19 +103,28 @@ to the viewer (phases 2–3) and anywhere media is shown at non-thumbnail size.
 Editing, search, timeline, cloud sync, trimming, saving zoomed frames.
 
 ## Roadmap
-- **Phase 1:** project setup, permissions, MediaStore repository, Albums + Album
-  grids, viewer placeholder route.
-- **Phase 1.5 (this phase):** three-tab structure — floating pill nav
+- **Phase 1:** DONE — project setup, permissions, MediaStore repository,
+  Albums + Album grids, viewer placeholder route.
+- **Phase 1.5:** DONE — three-tab structure — floating pill nav
   (Pictures | Albums | Videos), Pictures timeline (start tab), Videos tab,
   Albums tab, viewer route keyed by source (All | Videos | Album(id)).
-- **Phase 2:** viewer — HorizontalPager over the SOURCE the viewer was opened
-  from (All / Videos / Album(id)) + photo zoom (telephoto).
-  Double-tap 1x<->2.5x at tap point, pinch 1x-6x, pan clamped; swiping disabled while
-  zoomed; zoom resets when swiping away; single tap toggles controls.
-- **Phase 3:** video in viewer — one ExoPlayer for the current page on TextureView
-  (Compose transforms don't apply to SurfaceView), same zoom, zoom survives
-  play/pause/seek, always loops, autoplay on page settle, auto-hiding pill controls
-  (play/pause, scrubber+time, mute, rotation pill Auto -> Portrait -> Landscape, back
-  to Auto when leaving viewer). Immersive mode when controls hidden.
-- **Phase 4:** share (ACTION_SEND), in-app favorites (Room), delete via
-  `MediaStore.createTrashRequest` (recoverable), polish.
+- **Phase 1.5.1:** DONE — wireframe alignment: accent #7AA7FF, outline nav
+  icons, headers with counts, album cards, duration pill with play icon.
+- **Phase 2:** DONE — viewer — HorizontalPager over the SOURCE the viewer was
+  opened from (All / Videos / Album(id)) + photo zoom (telephoto).
+  Double-tap 1x<->2.5x at tap point, pinch 1x-6x, pan clamped; swiping disabled
+  while zoomed; zoom resets when swiping away; single tap toggles controls.
+- **Phase 3:** DONE — video in viewer — one ExoPlayer for the current page on
+  TextureView (Compose transforms don't apply to SurfaceView), same zoom, zoom
+  survives play/pause/seek, always loops, autoplay on page settle, auto-hiding
+  pill controls (play/pause, scrubber+time, mute, rotation pill Auto ->
+  Portrait -> Landscape, back to Auto when leaving viewer). Immersive mode when
+  controls hidden.
+- **nav-classic:** DONE — Classic floating nav bar port (see "Nav bar" above).
+- **Phase 4 (this phase):** viewer action bar — Share (ACTION_SEND with
+  content URI + read grant, via chooser), Favorite (in-app only, Room
+  `favorites(mediaId PK, addedAt)`, heart toggles instantly, Favorites album
+  pinned first with newest-favorite cover and pruned stale ids), Trash
+  (`MediaStore.createTrashRequest` system confirmation; on confirm remove from
+  pager immediately — next item, or previous if last, back if empty — and drop
+  from favorites; never permanent delete).
