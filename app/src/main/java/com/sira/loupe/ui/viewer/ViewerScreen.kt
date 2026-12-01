@@ -139,6 +139,10 @@ fun ViewerScreen(
                 onBack = onBack,
                 player = viewModel.player,
                 onPageChanged = { lastViewedIndex = it },
+                isFavorite = { false }, // wired to Room favorites in task 4
+                onShare = viewModel::onShare,
+                onFavorite = viewModel::onToggleFavorite,
+                onTrash = viewModel::onTrash,
             )
         }
     }
@@ -151,6 +155,10 @@ private fun ViewerPager(
     onBack: () -> Unit,
     player: Player,
     onPageChanged: (Int) -> Unit,
+    isFavorite: (MediaItem) -> Boolean,
+    onShare: (MediaItem) -> Unit,
+    onFavorite: (MediaItem) -> Unit,
+    onTrash: (MediaItem) -> Unit,
 ) {
     val pagerState = rememberPagerState(
         initialPage = ViewerItems.clampIndex(startIndex, items.size),
@@ -481,6 +489,33 @@ private fun ViewerPager(
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 12.dp),
+                    )
+                }
+
+                // Bottom-center action bar: under the scrubber on videos,
+                // near the bottom edge on photos.
+                val actionItem = items.getOrNull(pagerState.settledPage)
+                if (actionItem != null) {
+                    ViewerActionBar(
+                        isFavorite = isFavorite(actionItem),
+                        onShare = {
+                            interactWithControls()
+                            onShare(actionItem)
+                        },
+                        onFavorite = {
+                            interactWithControls()
+                            onFavorite(actionItem)
+                        },
+                        onTrash = {
+                            interactWithControls()
+                            onTrash(actionItem)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(
+                                bottom = if (isCurrentVideo) 76.dp else 20.dp,
+                            ),
                     )
                 }
             }

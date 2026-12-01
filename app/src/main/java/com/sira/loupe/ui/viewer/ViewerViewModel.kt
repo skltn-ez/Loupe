@@ -60,6 +60,11 @@ class ViewerViewModel(
         }
     }
 
+    /** Action-bar seams; share/favorite/trash land in phase 4 tasks 3-5. */
+    fun onShare(item: MediaItem) = Unit
+    fun onToggleFavorite(item: MediaItem) = Unit
+    fun onTrash(item: MediaItem) = Unit
+
     override fun onCleared() {
         player.release()
         super.onCleared()
