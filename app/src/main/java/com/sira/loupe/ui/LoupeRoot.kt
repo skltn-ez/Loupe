@@ -23,9 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +106,16 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { snapshot = snapshotPermissions(context) }
+
+    // Ask once per launch. After repeated denials Android answers without a
+    // dialog and the "Open settings" screen stays.
+    var askedForMedia by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!snapshot.hasAny && !askedForMedia) {
+            askedForMedia = true
+            permissionLauncher.launch(mediaPermissions)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
