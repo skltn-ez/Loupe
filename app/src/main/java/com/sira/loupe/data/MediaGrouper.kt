@@ -2,6 +2,10 @@ package com.sira.loupe.data
 
 object MediaGrouper {
 
+    /** Size as shown: MediaStore keeps rotated videos' width and height unrotated. */
+    fun shownSize(width: Int, height: Int, orientation: Int): Pair<Int, Int> =
+        if (orientation % 180 == 0) width to height else height to width
+
     private const val NO_BUCKET_ID = Long.MIN_VALUE + 1
     private const val UNKNOWN_ALBUM_NAME = "Unknown"
     private const val FAVORITES_NAME = "Favorites"

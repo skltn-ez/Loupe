@@ -678,11 +678,13 @@ private fun VideoPage(
     val displaySize = playback.displaySize(item)
     val aspect = displaySize?.let { it.width / it.height } ?: videoAspect(item)
 
-    // Feed telephoto the same size so FIT pan/zoom bounds match the picture.
+    // Feed telephoto the same shape so FIT pan/zoom bounds match the picture. The
+    // picture already fills the page, so describe it as larger than any screen:
+    // telephoto would enlarge a low-resolution size a second time.
     LaunchedEffect(displaySize) {
         if (displaySize != null) {
             zoomableState.setContentLocation(
-                ZoomableContentLocation.scaledInsideAndCenterAligned(displaySize),
+                ZoomableContentLocation.scaledInsideAndCenterAligned(displaySize * 100f),
             )
         }
     }
