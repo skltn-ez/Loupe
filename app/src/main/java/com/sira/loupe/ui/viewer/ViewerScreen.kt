@@ -9,8 +9,6 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -46,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +83,7 @@ import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -105,7 +103,7 @@ private val VideoControlColor = Color(0x8C000000) // rgba(0,0,0,0.55)
 @Composable
 fun ViewerScreen(
     source: String,
-    startIndex: Int,
+    startKey: Long,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -121,13 +119,6 @@ fun ViewerScreen(
     val state by viewModel.state.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
 
-    var lastViewedIndex by remember { mutableIntStateOf(startIndex) }
-    DisposableEffect(Unit) {
-        onDispose {
-            ViewerReturnBus.post(viewModel.source.encode(), lastViewedIndex)
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -142,12 +133,12 @@ fun ViewerScreen(
             }
             else -> ViewerPager(
                 items = state.items,
-                startIndex = startIndex,
+                startKey = startKey,
                 onBack = onBack,
                 player = viewModel.player,
-                onPageChanged = { lastViewedIndex = it },
+                onItemViewed = { item -> ViewerReturnBus.post(source, item) },
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
-                onShare = viewModel::onShare,
+                onShare = { item -> viewModel.onShare(context, item) },
                 onFavorite = viewModel::onToggleFavorite,
                 onTrashConfirmed = viewModel::removeItem,
             )
@@ -158,17 +149,17 @@ fun ViewerScreen(
 @Composable
 private fun ViewerPager(
     items: List<MediaItem>,
-    startIndex: Int,
+    startKey: Long,
     onBack: () -> Unit,
     player: Player,
-    onPageChanged: (Int) -> Unit,
+    onItemViewed: (MediaItem) -> Unit,
     isFavorite: (MediaItem) -> Boolean,
     onShare: (MediaItem) -> Unit,
     onFavorite: (MediaItem) -> Unit,
     onTrashConfirmed: (MediaItem) -> Unit,
 ) {
     val pagerState = rememberPagerState(
-        initialPage = ViewerItems.clampIndex(startIndex, items.size),
+        initialPage = ViewerItems.startPage(items, startKey),
     ) { items.size }
     val scope = rememberCoroutineScope()
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
@@ -188,8 +179,11 @@ private fun ViewerPager(
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { onPageChanged(it) }
+    // Restarts with the list so a trash that keeps the page index still counts.
+    LaunchedEffect(pagerState, items) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            items.getOrNull(page)?.let(onItemViewed)
+        }
     }
 
     // Swiping away resets the previous page's zoom to 1x.
@@ -402,8 +396,8 @@ private fun ViewerPager(
         AnimatedVisibility(
             visible = controlsVisible,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = Motion.fadeEnter,
+            exit = Motion.fadeExit,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(

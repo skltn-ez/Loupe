@@ -28,7 +28,7 @@ data class ViewerUiState(
 )
 
 class ViewerViewModel(
-    private val appContext: Context,
+    appContext: Context,
     private val repository: MediaRepository,
     sourceKey: String,
 ) : ViewModel() {
@@ -70,14 +70,17 @@ class ViewerViewModel(
         }
     }
 
-    /** Share the item via ACTION_SEND + chooser with a read grant. */
-    fun onShare(item: MediaItem) {
+    /**
+     * Share the item via ACTION_SEND + chooser with a read grant. [context]
+     * must be the activity: starting from the application context throws.
+     */
+    fun onShare(context: Context, item: MediaItem) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = ViewerActions.shareMime(item.isVideo)
             putExtra(Intent.EXTRA_STREAM, Uri.parse(item.contentUri))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        appContext.startActivity(Intent.createChooser(send, null))
+        context.startActivity(Intent.createChooser(send, null))
     }
 
     /** Toggle the heart; Room flow updates [favoriteIds] for instant UI. */

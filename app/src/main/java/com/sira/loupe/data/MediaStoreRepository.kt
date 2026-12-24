@@ -1,9 +1,10 @@
 package com.sira.loupe.data
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
-import android.net.Uri
+import android.content.pm.PackageManager
 import android.provider.MediaStore
 import com.sira.loupe.data.favorites.FavoritesStore
 import kotlinx.coroutines.Dispatchers
@@ -18,21 +19,20 @@ class MediaStoreRepository(
     override val favoriteKeys: Flow<Set<Long>> get() = favorites.keys
 
     override suspend fun loadAlbums(): List<Album> = withContext(Dispatchers.IO) {
-        val sorted = MediaGrouper.sortByNewest(queryAllItems())
-        val favoritesAlbum = favoritesAlbumOrPrune(sorted)
-        MediaGrouper.groupIntoAlbums(sorted, favoritesAlbum)
+        val library = queryLibrary()
+        MediaGrouper.groupIntoAlbums(library.items, favoritesAlbumOrPrune(library))
     }
 
     override suspend fun loadAlbum(albumId: Long): Album? = withContext(Dispatchers.IO) {
         if (albumId == Album.FAVORITES_ID) {
-            favoritesAlbumOrPrune(MediaGrouper.sortByNewest(queryAllItems()))
+            favoritesAlbumOrPrune(queryLibrary())
         } else {
             loadAlbums().firstOrNull { it.id == albumId }
         }
     }
 
     override suspend fun loadAllMedia(): List<MediaItem> = withContext(Dispatchers.IO) {
-        MediaGrouper.sortByNewest(queryAllItems())
+        queryLibrary().items
     }
 
     override suspend fun setFavorite(item: MediaItem, favorite: Boolean) =
@@ -41,18 +41,36 @@ class MediaStoreRepository(
         }
 
     /** Builds the Favorites album and prunes favorite ids no longer in MediaStore. */
-    private suspend fun favoritesAlbumOrPrune(sortedItems: List<MediaItem>): Album {
-        val result = Favorites.buildAlbum(favorites.keysSnapshot(), sortedItems)
+    private suspend fun favoritesAlbumOrPrune(library: Library): Album {
+        val result = Favorites.buildAlbum(
+            keys = favorites.keysSnapshot(),
+            items = library.items,
+            libraryComplete = library.complete,
+        )
         favorites.deleteKeys(result.staleKeys)
         return result.album
     }
 
-    private fun queryAllItems(): List<MediaItem> {
+    /** Newest-first items; [complete] only if every image and video was readable. */
+    private class Library(val items: List<MediaItem>, val complete: Boolean)
+
+    private fun queryLibrary(): Library {
         val resolver = context.contentResolver
-        return queryImages(resolver) + queryVideos(resolver)
+        // Checked on both sides of the queries in case access changes meanwhile.
+        val fullAccessBefore = hasFullAccess()
+        val images = queryImages(resolver)
+        val videos = queryVideos(resolver)
+        return Library(
+            items = MediaGrouper.sortByNewest(images.orEmpty() + videos.orEmpty()),
+            complete = images != null && videos != null && fullAccessBefore && hasFullAccess(),
+        )
     }
 
-    private fun queryImages(resolver: ContentResolver): List<MediaItem> {
+    private fun hasFullAccess(): Boolean =
+        listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+            .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun queryImages(resolver: ContentResolver): List<MediaItem>? {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Images.ImageColumns._ID,
@@ -64,7 +82,8 @@ class MediaStoreRepository(
             MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
         )
         val items = mutableListOf<MediaItem>()
-        resolver.query(collection, projection, null, null, null)?.use { cursor ->
+        val result = resolver.query(collection, projection, null, null, null) ?: return null
+        result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns._ID)
             val takenCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATE_TAKEN)
             val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.DATE_ADDED)
@@ -91,7 +110,7 @@ class MediaStoreRepository(
         return items
     }
 
-    private fun queryVideos(resolver: ContentResolver): List<MediaItem> {
+    private fun queryVideos(resolver: ContentResolver): List<MediaItem>? {
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Video.VideoColumns._ID,
@@ -104,7 +123,8 @@ class MediaStoreRepository(
             MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
         )
         val items = mutableListOf<MediaItem>()
-        resolver.query(collection, projection, null, null, null)?.use { cursor ->
+        val result = resolver.query(collection, projection, null, null, null) ?: return null
+        result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns._ID)
             val takenCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.DATE_TAKEN)
             val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns.DATE_ADDED)

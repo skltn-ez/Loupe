@@ -19,13 +19,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +55,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.sira.loupe.LoupeApp
+import com.sira.loupe.data.Favorites
+import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.album.AlbumScreen
 import com.sira.loupe.ui.album.AlbumViewModel
 import com.sira.loupe.ui.albums.AlbumsScreen
@@ -59,6 +66,7 @@ import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.theme.GridBackground
+import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
@@ -102,6 +110,16 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { snapshot = snapshotPermissions(context) }
+
+    // Ask once per launch. After repeated denials Android answers without a
+    // dialog and the "Open settings" screen stays.
+    var askedForMedia by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!snapshot.hasAny && !askedForMedia) {
+            askedForMedia = true
+            permissionLauncher.launch(mediaPermissions)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -159,6 +177,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             if (!snapshot.hasFull) {
                 PillButton(
                     text = "Allow all media",
+                    icon = Icons.Outlined.PhotoLibrary,
                     onClick = {
                         permissionLauncher.launch(mediaPermissions)
                     },
@@ -179,6 +198,9 @@ private fun navigateToTab(navController: NavController, route: String) {
         restoreState = true
     }
 }
+
+private fun viewerRoute(source: String, item: MediaItem): String =
+    "viewer/$source/${Favorites.keyFor(item)}"
 
 private fun snapshotPermissions(context: Context): PermissionSnapshot {
     fun granted(permission: String) =
@@ -208,7 +230,11 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
             textAlign = TextAlign.Center,
         )
         Box(modifier = Modifier.padding(top = 24.dp)) {
-            PillButton(text = "Open settings", onClick = onOpenSettings)
+            PillButton(
+                text = "Open settings",
+                onClick = onOpenSettings,
+                icon = Icons.Outlined.Settings,
+            )
         }
     }
 }
@@ -226,6 +252,10 @@ private fun LoupeNavHost(
         navController = navController,
         startDestination = "pictures",
         modifier = modifier,
+        enterTransition = { Motion.fadeEnter },
+        exitTransition = { Motion.fadeExit },
+        popEnterTransition = { Motion.fadeEnter },
+        popExitTransition = { Motion.fadeExit },
     ) {
         composable("pictures") { backStackEntry ->
             val viewModel: TimelineViewModel = viewModel(
@@ -238,7 +268,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 title = "Loupe",
                 showVideoCount = false,
-                onOpenItem = { index -> navController.navigate("viewer/all/$index") },
+                onOpenItem = { item -> navController.navigate(viewerRoute("all", item)) },
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -267,7 +297,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 title = "Videos",
                 showVideoCount = true,
-                onOpenItem = { index -> navController.navigate("viewer/videos/$index") },
+                onOpenItem = { item -> navController.navigate(viewerRoute("videos", item)) },
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -275,6 +305,8 @@ private fun LoupeNavHost(
         composable(
             route = "album/{albumId}",
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
+            enterTransition = { Motion.albumEnter },
+            popExitTransition = { Motion.albumPopExit },
         ) { backStackEntry ->
             val albumId = backStackEntry.arguments?.getLong("albumId") ?: 0L
             val viewModel: AlbumViewModel = viewModel(
@@ -286,24 +318,26 @@ private fun LoupeNavHost(
             AlbumScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenItem = { id, index ->
-                    navController.navigate("viewer/album-$id/$index")
+                onOpenItem = { item ->
+                    navController.navigate(viewerRoute("album-$albumId", item))
                 },
                 returnKey = "album-$albumId",
             )
         }
         composable(
-            route = "viewer/{source}/{startIndex}",
+            route = "viewer/{source}/{startKey}",
             arguments = listOf(
                 navArgument("source") { type = NavType.StringType },
-                navArgument("startIndex") { type = NavType.IntType },
+                navArgument("startKey") { type = NavType.LongType },
             ),
+            enterTransition = { Motion.viewerEnter },
+            popExitTransition = { Motion.viewerPopExit },
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
-            val startIndex = backStackEntry.arguments?.getInt("startIndex") ?: 0
+            val startKey = backStackEntry.arguments?.getLong("startKey") ?: 0L
             ViewerScreen(
                 source = source,
-                startIndex = startIndex,
+                startKey = startKey,
                 onBack = { navController.popBackStack() },
             )
         }

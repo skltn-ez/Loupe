@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +82,7 @@ private val InactiveTint = Color(0xFF9CA3AF)
 private val LensRest = Color(0x337AA7FF) // accent @ 0.20
 private val LensPressed = Color.White.copy(alpha = 0.12f)
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
-private val LensSpringSpec = spring<Float>(dampingRatio = 0.73f, stiffness = 420f)
+private val LensSpringSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
 private val CompactEase = CubicBezierEasing(0.42f, 0f, 0.58f, 1f) // ease-in-out-cubic
 
 @Composable
@@ -95,7 +96,7 @@ fun FloatingNavBar(
         .coerceAtLeast(0)
     val fold by animateFloatAsState(
         targetValue = if (compact) 1f else 0f,
-        animationSpec = tween(320, easing = CompactEase),
+        animationSpec = tween(200, easing = CompactEase),
         label = "navFold",
     )
 
@@ -120,16 +121,15 @@ fun FloatingNavBar(
         LaunchedEffect(selectedIndex) {
             lens.animateTo(
                 targetValue = selectedIndex.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = 0.73f,
-                    stiffness = 420f,
-                ),
+                animationSpec = LensSpringSpec,
             )
         }
         val stretch = NavBarMath.stretchForVelocity(kotlin.math.abs(lens.velocity))
         val press = remember { Animatable(0f) } // Task 4 drives this
         val density = LocalDensity.current.density
         val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val currentSlot by rememberUpdatedState(slot)
+        val currentOnTabSelected by rememberUpdatedState(onTabSelected)
         var isDragging by remember { mutableStateOf(false) }
         var dragVelocity by remember { mutableFloatStateOf(0f) }
         var dragLens by remember { mutableFloatStateOf(0f) }
@@ -156,7 +156,9 @@ fun FloatingNavBar(
                 .clip(PillShape)
                 .background(NavBarBackground)
                 .border(1.dp, NavBarBorder, PillShape)
-                .pointerInput(slot) {
+                .pointerInput(Unit) {
+                    // Not keyed on slot: it changes every frame of the fold, and a
+                    // restart there would swallow taps.
                     // Tap = select now; long-press 220ms + drag = slide-to-select
                     // (lens follows finger 1:1, commits on release).
                     awaitEachGesture {
@@ -165,7 +167,7 @@ fun FloatingNavBar(
                         var released = false
                         var lastLens = NavBarMath.fingerToLens(
                             down.position.x / density,
-                            slot,
+                            currentSlot,
                         )
                         var lastT = down.uptimeMillis
 
@@ -190,7 +192,7 @@ fun FloatingNavBar(
                                 ?: break
                             if (change.pressed) {
                                 val xDp = change.position.x / density
-                                val l = NavBarMath.fingerToLens(xDp, slot)
+                                val l = NavBarMath.fingerToLens(xDp, currentSlot)
                                 if (slideActive) {
                                     val now = change.uptimeMillis
                                     val dt = (now - lastT).coerceAtLeast(1)
@@ -223,11 +225,11 @@ fun FloatingNavBar(
                             isDragging = false
                             dragVelocity = 0f
                             // select on release
-                            onTabSelected(LoupeTabs[target].route)
+                            currentOnTabSelected(LoupeTabs[target].route)
                         } else {
                             // plain tap: select the tab under the finger
                             val target = NavBarMath.lensTarget(upX)
-                            onTabSelected(LoupeTabs[target].route)
+                            currentOnTabSelected(LoupeTabs[target].route)
                         }
                     }
                 }

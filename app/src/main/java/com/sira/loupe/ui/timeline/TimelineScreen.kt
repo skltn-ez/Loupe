@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,22 +30,22 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.sira.loupe.data.Favorites
+import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.TimelineEntry
 import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.EmptyState
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.NavScrollFeed
+import com.sira.loupe.ui.components.PillCount
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GridBackground
-import com.sira.loupe.ui.theme.TextSecondary
-import com.sira.loupe.ui.viewer.ViewerReturnBus
-import kotlinx.coroutines.launch
+import com.sira.loupe.ui.viewer.ReturnToViewedItem
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -52,7 +55,7 @@ fun TimelineScreen(
     viewModel: TimelineViewModel,
     title: String,
     showVideoCount: Boolean,
-    onOpenItem: (index: Int) -> Unit,
+    onOpenItem: (MediaItem) -> Unit,
     returnKey: String,
     navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
@@ -60,7 +63,6 @@ fun TimelineScreen(
     val state by viewModel.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val gridState = rememberLazyGridState()
-    val scope = rememberCoroutineScope()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val nearTopPx = with(androidx.compose.ui.platform.LocalDensity.current) {
         24.dp.toPx()
@@ -78,20 +80,15 @@ fun TimelineScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refresh()
-                scope.launch {
-                    val pending = ViewerReturnBus.peek(returnKey) ?: return@launch
-                    val position = state.entries.indexOfFirst {
-                        it is TimelineEntry.Media && it.index == pending
-                    }
-                    if (position >= 0) {
-                        ViewerReturnBus.clear(returnKey)
-                        gridState.scrollToItem(position)
-                    }
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    ReturnToViewedItem(returnKey, gridState, state.entries) { key ->
+        state.entries.indexOfFirst {
+            it is TimelineEntry.Media && Favorites.keyFor(it.item) == key
+        }
     }
 
     Column(
@@ -115,10 +112,9 @@ fun TimelineScreen(
             )
             Spacer(modifier = Modifier.weight(1f))
             if (showVideoCount && !state.isLoading) {
-                Text(
+                PillCount(
                     text = Labels.videos(state.items.size),
-                    fontSize = 13.sp,
-                    color = TextSecondary,
+                    icon = Icons.Outlined.Videocam,
                 )
             }
         }
@@ -126,9 +122,10 @@ fun TimelineScreen(
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Accent)
             }
-            state.entries.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No media yet", color = TextSecondary)
-            }
+            state.entries.isEmpty() -> EmptyState(
+                text = if (showVideoCount) "No videos yet" else "No media yet",
+                icon = if (showVideoCount) Icons.Outlined.Videocam else Icons.Outlined.Image,
+            )
             else -> LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Fixed(3),
@@ -159,12 +156,14 @@ fun TimelineScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                         )
                         is TimelineEntry.Media -> MediaCell(
                             item = entry.item,
-                            onClick = { onOpenItem(entry.index) },
+                            onClick = { onOpenItem(entry.item) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }

@@ -7,6 +7,7 @@ import com.sira.loupe.data.MediaRepository
 import com.sira.loupe.data.TimelineEntry
 import com.sira.loupe.data.TimelineGrouper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,9 +32,12 @@ class TimelineViewModel(
         refresh()
     }
 
+    private var refreshJob: Job? = null
+
+    /** Reloads the list, keeping the current one on screen meanwhile. */
     fun refresh() {
-        viewModelScope.launch {
-            _state.value = TimelineUiState(isLoading = true)
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val all = repository.loadAllMedia()
             val filtered = if (videosOnly) TimelineGrouper.videosOnly(all) else all
             val entries = withContext(Dispatchers.Default) {

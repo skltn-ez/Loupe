@@ -88,12 +88,17 @@ Viewer. Loupe values (3 tabs: Pictures | Albums | Videos):
   [0,0.2,0.42,0.64,0.84,1].
 - Cells: outline icon 21dp (22 compact) over 10.5sp label; tint lerps
   #9CA3AF -> accent #7AA7FF by lens proximity; one shared lens pill springs
-  between tabs (dampingRatio ~0.73, stiffness ~420), stretches with velocity,
+  between tabs (dampingRatio 0.8, stiffness 700), stretches with velocity,
   grows on press.
 - Long-press 220ms + drag = slide-to-select (selects on release); plain tap
   selects immediately. No haptics, no ripple, no tap scale.
-- Compact on scroll: delta > 4 down / < -4 up, near-top always full; 320ms
+- Compact on scroll: delta > 4 down / < -4 up, near-top always full; 200ms
   ease-in-out-cubic fold (height, slot x0.8, labels fade).
+
+## Motion
+Quick and quiet, shared via `ui/theme/Motion.kt`: enter 200ms, exit 140ms. Tabs
+cross-fade, albums slide in slightly, the viewer grows out of the grid. Pills and
+thumbnails spring down slightly while pressed (nav bar cells excepted).
 
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
 Compose, player resize mode `FIT` for video) — never cropped or stretched. Applies

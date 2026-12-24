@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sira.loupe.data.Album
 import com.sira.loupe.data.MediaRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,9 +24,12 @@ class AlbumsViewModel(private val repository: MediaRepository) : ViewModel() {
         refresh()
     }
 
+    private var refreshJob: Job? = null
+
+    /** Reloads the list, keeping the current one on screen meanwhile. */
     fun refresh() {
-        viewModelScope.launch {
-            _state.value = AlbumsUiState(isLoading = true)
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _state.value = AlbumsUiState(
                 albums = repository.loadAlbums(),
                 isLoading = false,

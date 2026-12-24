@@ -13,9 +13,13 @@ object ViewerItems {
         is ViewerSource.Album -> album?.items ?: emptyList()
     }
 
-    /** Clamps [index] into `[0, size)`; returns 0 for an empty list. */
-    fun clampIndex(index: Int, size: Int): Int =
-        if (size <= 0) 0 else index.coerceIn(0, size - 1)
+    /**
+     * Page of the item with [key] ([Favorites.keyFor]), or 0 when it is gone.
+     * Looked up by key because the viewer reloads its list, so positions from
+     * the grid may have shifted.
+     */
+    fun startPage(items: List<MediaItem>, key: Long): Int =
+        items.indexOfFirst { Favorites.keyFor(it) == key }.coerceAtLeast(0)
 
     /**
      * Pager page to show after removing the item at [removedIndex]: the next
