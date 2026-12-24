@@ -147,7 +147,7 @@ fun ViewerScreen(
                 player = viewModel.player,
                 onPageChanged = { lastViewedIndex = it },
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
-                onShare = viewModel::onShare,
+                onShare = { item -> viewModel.onShare(context, item) },
                 onFavorite = viewModel::onToggleFavorite,
                 onTrashConfirmed = viewModel::removeItem,
             )
