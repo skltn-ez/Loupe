@@ -21,7 +21,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,17 +28,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.TextSecondary
-import com.sira.loupe.ui.viewer.ViewerReturnBus
+import com.sira.loupe.ui.viewer.ReturnToViewedItem
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.launch
 
 @Composable
 fun AlbumScreen(
@@ -53,23 +52,17 @@ fun AlbumScreen(
     val album = state.album
     val lifecycleOwner = LocalLifecycleOwner.current
     val gridState = rememberLazyGridState()
-    val scope = rememberCoroutineScope()
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refresh()
-                scope.launch {
-                    val pending = ViewerReturnBus.peek(returnKey) ?: return@launch
-                    val items = album?.items.orEmpty()
-                    if (pending in items.indices) {
-                        ViewerReturnBus.clear(returnKey)
-                        gridState.scrollToItem(pending)
-                    }
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    ReturnToViewedItem(returnKey, gridState, album) { key ->
+        album?.items.orEmpty().indexOfFirst { Favorites.keyFor(it) == key }
     }
 
     // The album disappears once its last item is trashed or moved.

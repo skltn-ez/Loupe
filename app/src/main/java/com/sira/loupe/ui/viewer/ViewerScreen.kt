@@ -46,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,13 +120,6 @@ fun ViewerScreen(
     val state by viewModel.state.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
 
-    var lastViewedIndex by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) {
-        onDispose {
-            ViewerReturnBus.post(viewModel.source.encode(), lastViewedIndex)
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -145,7 +137,7 @@ fun ViewerScreen(
                 startKey = startKey,
                 onBack = onBack,
                 player = viewModel.player,
-                onPageChanged = { lastViewedIndex = it },
+                onItemViewed = { item -> ViewerReturnBus.post(source, item) },
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
                 onShare = { item -> viewModel.onShare(context, item) },
                 onFavorite = viewModel::onToggleFavorite,
@@ -161,7 +153,7 @@ private fun ViewerPager(
     startKey: Long,
     onBack: () -> Unit,
     player: Player,
-    onPageChanged: (Int) -> Unit,
+    onItemViewed: (MediaItem) -> Unit,
     isFavorite: (MediaItem) -> Boolean,
     onShare: (MediaItem) -> Unit,
     onFavorite: (MediaItem) -> Unit,
@@ -188,8 +180,11 @@ private fun ViewerPager(
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { onPageChanged(it) }
+    // Restarts with the list so a trash that keeps the page index still counts.
+    LaunchedEffect(pagerState, items) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            items.getOrNull(page)?.let(onItemViewed)
+        }
     }
 
     // Swiping away resets the previous page's zoom to 1x.
