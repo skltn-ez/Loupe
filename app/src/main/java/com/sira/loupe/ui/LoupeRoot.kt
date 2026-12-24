@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -65,6 +66,8 @@ import com.sira.loupe.ui.components.FloatingNavBar
 import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
+import com.sira.loupe.ui.player.MiniPlayer
+import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
@@ -121,10 +124,25 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
         }
     }
 
+    // Shared by every viewer and the miniplayer, so it lives above both.
+    val playback: PlaybackViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { PlaybackViewModel(context.applicationContext) }
+        },
+    )
+    val view = LocalView.current
+    DisposableEffect(view, playback.isPlaying) {
+        view.keepScreenOn = playback.isPlaying
+        onDispose { view.keepScreenOn = false }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                snapshot = snapshotPermissions(context)
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> snapshot = snapshotPermissions(context)
+                Lifecycle.Event.ON_START -> playback.onAppStart()
+                Lifecycle.Event.ON_STOP -> playback.onAppStop()
+                else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -153,6 +171,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             LoupeNavHost(
                 navController = navController,
                 navFeed = navFeed,
+                playback = playback,
                 modifier = Modifier.fillMaxSize(),
             )
             if (showNavBar) {
@@ -174,6 +193,15 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+            MiniPlayer(
+                playback = playback,
+                onExpand = { video ->
+                    navController.navigate(viewerRoute(video.source, video.item)) {
+                        // Opened over a photo: take that viewer's place.
+                        popUpTo(VIEWER_ROUTE) { inclusive = true }
+                    }
+                },
+            )
             if (!snapshot.hasFull) {
                 PillButton(
                     text = "Allow all media",
@@ -198,6 +226,8 @@ private fun navigateToTab(navController: NavController, route: String) {
         restoreState = true
     }
 }
+
+private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
     "viewer/$source/${Favorites.keyFor(item)}"
@@ -243,6 +273,7 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
 private fun LoupeNavHost(
     navController: NavHostController,
     navFeed: NavScrollFeed,
+    playback: PlaybackViewModel,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -325,7 +356,7 @@ private fun LoupeNavHost(
             )
         }
         composable(
-            route = "viewer/{source}/{startKey}",
+            route = VIEWER_ROUTE,
             arguments = listOf(
                 navArgument("source") { type = NavType.StringType },
                 navArgument("startKey") { type = NavType.LongType },
@@ -338,6 +369,7 @@ private fun LoupeNavHost(
             ViewerScreen(
                 source = source,
                 startKey = startKey,
+                playback = playback,
                 onBack = { navController.popBackStack() },
             )
         }

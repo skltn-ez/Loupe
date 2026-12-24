@@ -5,10 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.MediaRepository
@@ -28,25 +24,12 @@ data class ViewerUiState(
 )
 
 class ViewerViewModel(
-    appContext: Context,
     private val repository: MediaRepository,
     sourceKey: String,
+    private val onClosed: (viewer: Any) -> Unit,
 ) : ViewModel() {
 
     val source: ViewerSource = ViewerSource.decode(sourceKey)
-
-    /** Single player for the whole viewer; attached to one TextureView at a time. */
-    val player: Player = ExoPlayer.Builder(appContext.applicationContext).build().apply {
-        repeatMode = Player.REPEAT_MODE_ONE
-        setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                .build(),
-            /* handleAudioFocus = */ true,
-        )
-        setHandleAudioBecomingNoisy(true)
-    }
 
     private val _state = MutableStateFlow(ViewerUiState())
     val state: StateFlow<ViewerUiState> = _state.asStateFlow()
@@ -103,7 +86,6 @@ class ViewerViewModel(
     }
 
     override fun onCleared() {
-        player.release()
-        super.onCleared()
+        onClosed(this)
     }
 }

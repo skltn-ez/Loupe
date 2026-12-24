@@ -44,10 +44,26 @@ thread; reload on app resume.
 - Video: zooming never pauses playback; play/pause/seek/loop never reset zoom.
 
 ## Video
-- One ExoPlayer instance attached to the current page only; other pages show thumbnail.
+- One ExoPlayer instance for the whole app (`ui/player`), attached to the current viewer
+  page or the miniplayer; other pages show thumbnail.
 - Render with TextureView (Compose transforms don't apply to SurfaceView).
 - Always loop (REPEAT_MODE_ONE), autoplay when page settles.
-- Controls (pills, auto-hide 3s): play/pause, scrubber + time, mute, rotation.
+- Controls (pills, auto-hide 3s): play/pause, back/forward 10s, scrubber + time, mute,
+  rotation, speed (1x -> 1.5x -> 2x -> 0.5x), miniplayer.
+- Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
+  buttons, not double-tap, because double-tap always zooms.
+- Size the picture from the decoder, not MediaStore, which can report portrait videos
+  with width and height swapped.
+- The screen stays on while a video plays.
+
+## Miniplayer
+- Opened by its pill or by swiping an unzoomed video down; returns to the previous
+  screen while the video plays on, uninterrupted, in a floating 208dp (long edge) window
+  above all screens.
+- Drag to move (settles on the nearest side), tap to return to the viewer, play/pause and
+  close buttons, progress line.
+- Keeps playing while browsing and viewing photos; opening another video replaces it.
+- In-app only: playback pauses when Loupe goes to the background.
 
 ## Orientation pill (photos + videos)
 Cycles Auto -> Portrait lock -> Landscape lock. Lasts while viewer is open; back to
