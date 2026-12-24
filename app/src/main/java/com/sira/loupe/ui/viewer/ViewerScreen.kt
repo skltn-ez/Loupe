@@ -237,7 +237,7 @@ private fun ViewerPager(
         val pendingIntent = MediaStore.createTrashRequest(
             context.contentResolver,
             listOf(Uri.parse(item.contentUri)),
-            item.isVideo,
+            /* value = */ true,
         )
         pendingTrash = item to pagerState.settledPage
         trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
