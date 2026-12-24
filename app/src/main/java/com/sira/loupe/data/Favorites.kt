@@ -22,11 +22,17 @@ object Favorites {
     /**
      * Builds the pinned Favorites album from favorite [keys] intersected with
      * [items] (already newest-first). Cover = newest favorite; ids missing
-     * from MediaStore are excluded and reported as [AlbumResult.staleKeys].
+     * from MediaStore are excluded and reported as [AlbumResult.staleKeys],
+     * but only when [libraryComplete]: with partial media access a missing
+     * item is merely hidden, and its heart must survive.
      */
-    fun buildAlbum(keys: Set<Long>, items: List<MediaItem>): AlbumResult {
+    fun buildAlbum(
+        keys: Set<Long>,
+        items: List<MediaItem>,
+        libraryComplete: Boolean,
+    ): AlbumResult {
         val validKeys = items.mapTo(HashSet()) { keyFor(it) }
-        val stale = keys - validKeys
+        val stale = if (libraryComplete) keys - validKeys else emptySet()
         val favorites = items.filter { keyFor(it) in keys }
         return AlbumResult(
             album = Album(

@@ -33,7 +33,7 @@ class FavoritesTest {
             Favorites.keyFor(items[0]), // newest
             Favorites.keyFor(items[2]), // oldest
         )
-        val result = Favorites.buildAlbum(keys, items)
+        val result = Favorites.buildAlbum(keys, items, libraryComplete = true)
         assertEquals(2, result.album.count)
         assertEquals(3L, result.album.cover?.id)
         assertEquals(listOf(3L, 1L), result.album.items.map { it.id })
@@ -44,20 +44,30 @@ class FavoritesTest {
     fun `buildAlbum prunes ids missing from MediaStore`() {
         val items = listOf(item(1, added = 100))
         val staleKey = Favorites.keyFor(item(999, added = 999))
-        val result = Favorites.buildAlbum(setOf(Favorites.keyFor(items[0]), staleKey), items)
+        val result = Favorites.buildAlbum(setOf(Favorites.keyFor(items[0]), staleKey), items, libraryComplete = true)
         assertEquals(1, result.album.count)
         assertEquals(setOf(staleKey), result.staleKeys)
     }
 
     @Test
+    fun `buildAlbum keeps hidden favorites when the library is incomplete`() {
+        val items = listOf(item(1, added = 100))
+        val hiddenKey = Favorites.keyFor(item(999, added = 999))
+        val keys = setOf(Favorites.keyFor(items[0]), hiddenKey)
+        val result = Favorites.buildAlbum(keys, items, libraryComplete = false)
+        assertEquals(listOf(1L), result.album.items.map { it.id })
+        assertTrue(result.staleKeys.isEmpty())
+    }
+
+    @Test
     fun `buildAlbum empty when no favorites or nothing matches`() {
         val items = listOf(item(1))
-        val empty = Favorites.buildAlbum(emptySet(), items)
+        val empty = Favorites.buildAlbum(emptySet(), items, libraryComplete = true)
         assertEquals(0, empty.album.count)
         assertTrue(empty.album.isFavorites)
         assertEquals(Album.FAVORITES_ID, empty.album.id)
 
-        val noMatch = Favorites.buildAlbum(setOf(123456L), items)
+        val noMatch = Favorites.buildAlbum(setOf(123456L), items, libraryComplete = true)
         assertEquals(0, noMatch.album.count)
         assertEquals(setOf(123456L), noMatch.staleKeys)
     }
