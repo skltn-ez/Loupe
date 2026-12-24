@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,10 +86,16 @@ private val NavEdgeFade = Brush.verticalGradient(
     ),
 )
 
-private val mediaPermissions = arrayOf(
-    Manifest.permission.READ_MEDIA_IMAGES,
-    Manifest.permission.READ_MEDIA_VIDEO,
-)
+// Android 14+ must also be asked for the "selected photos" permission. Without
+// it a partial choice temporarily reports the other two as granted, which looks
+// like full access and would let hidden favorites be pruned.
+private val mediaPermissions = buildList {
+    add(Manifest.permission.READ_MEDIA_IMAGES)
+    add(Manifest.permission.READ_MEDIA_VIDEO)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    }
+}.toTypedArray()
 
 private val tabRoutes = LoupeTabs.map { it.route }.toSet()
 
