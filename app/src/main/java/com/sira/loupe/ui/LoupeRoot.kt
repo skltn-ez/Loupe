@@ -9,6 +9,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,6 +54,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -59,17 +66,27 @@ import androidx.navigation.navArgument
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
+import com.sira.loupe.settings.SettingsStore
 import com.sira.loupe.ui.album.AlbumScreen
 import com.sira.loupe.ui.album.AlbumViewModel
 import com.sira.loupe.ui.albums.AlbumsScreen
 import com.sira.loupe.ui.albums.AlbumsViewModel
 import com.sira.loupe.ui.components.FloatingNavBar
+import com.sira.loupe.ui.components.FrostState
+import com.sira.loupe.ui.components.LocalFrost
 import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
+import com.sira.loupe.ui.components.frostSource
+import com.sira.loupe.ui.components.headerClearance
 import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
+import com.sira.loupe.ui.settings.SettingsScreen
 import com.sira.loupe.ui.theme.GridBackground
+import com.sira.loupe.ui.theme.GrowOrigin
+import com.sira.loupe.ui.theme.GrowOrigins
+import com.sira.loupe.ui.theme.LocalGrowOrigins
+import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
@@ -131,12 +148,16 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
         }
     }
 
+    val settingsStore = (context.applicationContext as LoupeApp).settingsStore
+
     // Shared by every viewer and the miniplayer, so it lives above both.
     val playback: PlaybackViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { PlaybackViewModel(context.applicationContext) }
+            initializer { PlaybackViewModel(context.applicationContext) { settingsStore.settings.value } }
         },
     )
+    val settings = LocalSettings.current
+    LaunchedEffect(settings.loop) { playback.applyLoop() }
     val view = LocalView.current
     DisposableEffect(view, playback.isPlaying) {
         view.keepScreenOn = playback.isPlaying
@@ -156,72 +177,100 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    fun openAppSettings() {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null),
+            ),
+        )
+    }
+
+    val growOrigins = remember { GrowOrigins() }
+    val frost = remember { FrostState() }
     val navController = rememberNavController()
     val navFeed = remember { NavScrollFeed() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showNavBar = currentRoute in tabRoutes
+    // Kept while another page is open, so the bar fades out with its tab still marked.
+    var shownTab by rememberSaveable { mutableStateOf(LoupeTabs.first().route) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != null && showNavBar) shownTab = currentRoute
+    }
 
     when {
         !snapshot.hasAny -> PermissionDeniedScreen(
-            onOpenSettings = {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null),
-                    ),
-                )
-            },
+            onOpenSettings = ::openAppSettings,
             modifier = modifier,
         )
         else -> Box(modifier = modifier.fillMaxSize()) {
-            LoupeNavHost(
-                navController = navController,
-                navFeed = navFeed,
-                playback = playback,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (showNavBar) {
-                val bottomInset =
-                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                // Edge fade: strongest scrim at the bottom (just above the bar),
-                // transparent at the top of the 104dp strip.
-                Box(
+            CompositionLocalProvider(LocalGrowOrigins provides growOrigins) {
+                LoupeNavHost(
+                    navController = navController,
+                    navFeed = navFeed,
+                    playback = playback,
+                    settingsStore = settingsStore,
+                    hasFullAccess = snapshot.hasFull,
+                    onManageAccess = {
+                        if (snapshot.hasFull) {
+                            openAppSettings()
+                        } else {
+                            permissionLauncher.launch(mediaPermissions)
+                        }
+                    },
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(104.dp + bottomInset)
-                        .background(NavEdgeFade),
+                        .fillMaxSize()
+                        .frostSource(frost),
                 )
-                FloatingNavBar(
-                    selectedRoute = currentRoute,
-                    compact = navFeed.compact,
-                    onTabSelected = { route -> navigateToTab(navController, route) },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+            }
+            AnimatedVisibility(
+                visible = showNavBar,
+                enter = Motion.fadeEnter,
+                exit = Motion.fadeExit,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    val bottomInset =
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    // Edge fade: strongest scrim at the bottom (just above the bar),
+                    // transparent at the top of the 104dp strip.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(104.dp + bottomInset)
+                            .background(NavEdgeFade),
+                    )
+                    CompositionLocalProvider(LocalFrost provides frost) {
+                        FloatingNavBar(
+                            selectedRoute = shownTab,
+                            compact = navFeed.compact,
+                            onTabSelected = { route -> navigateToTab(navController, route) },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                        if (!snapshot.hasFull) {
+                            PillButton(
+                                text = "Allow all media",
+                                icon = Icons.Outlined.PhotoLibrary,
+                                onClick = { permissionLauncher.launch(mediaPermissions) },
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = headerClearance()),
+                            )
+                        }
+                    }
+                }
             }
             MiniPlayer(
                 playback = playback,
                 onExpand = { video ->
+                    growOrigins.openViewer(Favorites.keyFor(video.item), GrowOrigin.Center)
                     navController.navigate(viewerRoute(video.source, video.item)) {
                         // Opened over a photo: take that viewer's place.
                         popUpTo(VIEWER_ROUTE) { inclusive = true }
                     }
                 },
             )
-            if (!snapshot.hasFull) {
-                PillButton(
-                    text = "Allow all media",
-                    icon = Icons.Outlined.PhotoLibrary,
-                    onClick = {
-                        permissionLauncher.launch(mediaPermissions)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 60.dp),
-                )
-            }
         }
     }
 }
@@ -234,6 +283,14 @@ private fun navigateToTab(navController: NavController, route: String) {
     }
 }
 
+/** Which way the tabs move: 1 towards the right-hand tabs, -1 back. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabStep(): Int {
+    fun index(entry: NavBackStackEntry) =
+        LoupeTabs.indexOfFirst { it.route == entry.destination.route }
+    return if (index(targetState) >= index(initialState)) 1 else -1
+}
+
+private const val SETTINGS_ROUTE = "settings"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
@@ -271,6 +328,7 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
                 text = "Open settings",
                 onClick = onOpenSettings,
                 icon = Icons.Outlined.Settings,
+                primary = true,
             )
         }
     }
@@ -281,19 +339,49 @@ private fun LoupeNavHost(
     navController: NavHostController,
     navFeed: NavScrollFeed,
     playback: PlaybackViewModel,
+    settingsStore: SettingsStore,
+    hasFullAccess: Boolean,
+    onManageAccess: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val growOrigins = LocalGrowOrigins.current
+    val tabShift = with(LocalDensity.current) { 32.dp.roundToPx() }
+    // The newest photo colors the settings screen too.
+    var settingsBackdrop by remember { mutableStateOf<String?>(null) }
+
+    fun openViewer(source: String, item: MediaItem, from: GrowOrigin) {
+        growOrigins.openViewer(Favorites.keyFor(item), from)
+        navController.navigate(viewerRoute(source, item)) { launchSingleTop = true }
+    }
+
+    fun openSettings(backdropUri: String?) {
+        settingsBackdrop = backdropUri
+        navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
+    }
     val repository = (context.applicationContext as LoupeApp).repository
 
     NavHost(
         navController = navController,
         startDestination = "pictures",
         modifier = modifier,
-        enterTransition = { Motion.fadeEnter },
-        exitTransition = { Motion.fadeExit },
-        popEnterTransition = { Motion.fadeEnter },
-        popExitTransition = { Motion.fadeExit },
+        enterTransition = { Motion.tabEnter(tabStep() * tabShift) },
+        exitTransition = {
+            // A page that opens on top grows over this one, so it stays put below.
+            if (targetState.destination.route in tabRoutes) {
+                Motion.tabExit(tabStep() * tabShift)
+            } else {
+                ExitTransition.KeepUntilTransitionsFinished
+            }
+        },
+        popEnterTransition = {
+            if (initialState.destination.route in tabRoutes) {
+                Motion.tabEnter(tabStep() * tabShift)
+            } else {
+                EnterTransition.None
+            }
+        },
+        popExitTransition = { Motion.tabExit(tabStep() * tabShift) },
     ) {
         composable("pictures") { backStackEntry ->
             val viewModel: TimelineViewModel = viewModel(
@@ -305,8 +393,9 @@ private fun LoupeNavHost(
             TimelineScreen(
                 viewModel = viewModel,
                 title = "Loupe",
-                showVideoCount = false,
-                onOpenItem = { item -> navController.navigate(viewerRoute("all", item)) },
+                videosOnly = false,
+                onOpenItem = { item, from -> openViewer("all", item, from) },
+                onOpenSettings = ::openSettings,
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -320,7 +409,11 @@ private fun LoupeNavHost(
             )
             AlbumsScreen(
                 viewModel = viewModel,
-                onOpenAlbum = { albumId -> navController.navigate("album/$albumId") },
+                onOpenAlbum = { albumId, from ->
+                    growOrigins.album = from
+                    navController.navigate("album/$albumId") { launchSingleTop = true }
+                },
+                onOpenSettings = ::openSettings,
                 navFeed = navFeed,
             )
         }
@@ -334,8 +427,9 @@ private fun LoupeNavHost(
             TimelineScreen(
                 viewModel = viewModel,
                 title = "Videos",
-                showVideoCount = true,
-                onOpenItem = { item -> navController.navigate(viewerRoute("videos", item)) },
+                videosOnly = true,
+                onOpenItem = { item, from -> openViewer("videos", item, from) },
+                onOpenSettings = ::openSettings,
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -343,8 +437,8 @@ private fun LoupeNavHost(
         composable(
             route = "album/{albumId}",
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
-            enterTransition = { Motion.albumEnter },
-            popExitTransition = { Motion.albumPopExit },
+            enterTransition = { Motion.growEnter(growOrigins.album) },
+            popExitTransition = { Motion.growExit(growOrigins.album) },
         ) { backStackEntry ->
             val albumId = backStackEntry.arguments?.getLong("albumId") ?: 0L
             val viewModel: AlbumViewModel = viewModel(
@@ -356,10 +450,21 @@ private fun LoupeNavHost(
             AlbumScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenItem = { item ->
-                    navController.navigate(viewerRoute("album-$albumId", item))
-                },
+                onOpenItem = { item, from -> openViewer("album-$albumId", item, from) },
                 returnKey = "album-$albumId",
+            )
+        }
+        composable(
+            route = SETTINGS_ROUTE,
+            enterTransition = { Motion.growEnter(GrowOrigin.Center) },
+            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+        ) {
+            SettingsScreen(
+                backdropUri = settingsBackdrop,
+                hasFullAccess = hasFullAccess,
+                onChange = settingsStore::update,
+                onManageAccess = onManageAccess,
+                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -368,8 +473,8 @@ private fun LoupeNavHost(
                 navArgument("source") { type = NavType.StringType },
                 navArgument("startKey") { type = NavType.LongType },
             ),
-            enterTransition = { Motion.viewerEnter },
-            popExitTransition = { Motion.viewerPopExit },
+            enterTransition = { Motion.growEnter(growOrigins.viewerEnter) },
+            popExitTransition = { Motion.growExit(growOrigins.viewerExit) },
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
             val startKey = backStackEntry.arguments?.getLong("startKey") ?: 0L

@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,13 +46,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.ui.components.PillIconButton
+import com.sira.loupe.ui.components.PillShape
+import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.theme.Accent
 import kotlin.math.roundToInt
 
-private val ScrubberBg = Color(0x8C000000) // rgba(0,0,0,0.55)
-private val TrackColor = Color(0xFF555555)
+private val TrackColor = Color.White.copy(alpha = 0.25f)
 private val KnobColor = Color.White
 private val TotalTimeColor = Color(0xFFC8C8C8)
 
@@ -75,21 +75,18 @@ fun PlayControls(
             contentDescription = "Back 10 seconds",
             onClick = { onSkip(-PlaybackMath.SKIP_MS) },
             size = 52.dp,
-            containerColor = ScrubberBg,
         )
         PillIconButton(
             icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
             contentDescription = if (isPlaying) "Pause" else "Play",
             onClick = onTogglePlay,
             size = 72.dp,
-            containerColor = ScrubberBg,
         )
         PillIconButton(
             icon = Icons.Filled.Forward10,
             contentDescription = "Forward 10 seconds",
             onClick = { onSkip(PlaybackMath.SKIP_MS) },
             size = 52.dp,
-            containerColor = ScrubberBg,
         )
     }
 }
@@ -103,8 +100,7 @@ fun SpeedPill(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier) 
             .pressScale(interactionSource)
             .height(44.dp)
             .widthIn(min = 44.dp)
-            .clip(RoundedCornerShape(50))
-            .background(ScrubberBg)
+            .frosted(PillShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -125,13 +121,14 @@ fun SpeedPill(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier) 
 
 /**
  * Bottom scrubber pill: current time, accent progress with white knob,
- * total time and loop icon. Dragging seeks; [onScrubStart]/[onScrubEnd]
+ * total time and, while [looping], the loop icon. Dragging seeks; [onScrubStart]/[onScrubEnd]
  * bracket the gesture so the host can pause auto-hide.
  */
 @Composable
 fun ScrubberPill(
     positionMs: Long,
     durationMs: Long,
+    looping: Boolean,
     onScrubStart: () -> Unit,
     onScrub: (fraction: Float) -> Unit,
     onScrubEnd: () -> Unit,
@@ -139,8 +136,7 @@ fun ScrubberPill(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(ScrubberBg)
+            .frosted(PillShape)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -167,13 +163,15 @@ fun ScrubberPill(
             fontSize = 12.sp,
             color = TotalTimeColor,
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            imageVector = Icons.Filled.Loop,
-            contentDescription = "Looping",
-            tint = Accent,
-            modifier = Modifier.size(16.dp),
-        )
+        if (looping) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.Loop,
+                contentDescription = "Looping",
+                tint = Accent,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 

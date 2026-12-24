@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.viewinterop.AndroidView
 import com.sira.loupe.ui.components.PillIconButton
 import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.GlassLabel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -183,7 +184,7 @@ private fun MiniPlayerBox(
                 contentDescription = if (playback.isPlaying) "Pause" else "Play",
                 onClick = playback::togglePlay,
                 modifier = Modifier.align(Alignment.Center),
-                size = 44.dp,
+                containerColor = GlassLabel,
             )
             PillIconButton(
                 icon = Icons.Filled.Close,
@@ -193,6 +194,8 @@ private fun MiniPlayerBox(
                     .align(Alignment.TopEnd)
                     .padding(6.dp),
                 size = 32.dp,
+                iconSize = 16.dp,
+                containerColor = GlassLabel,
             )
             MiniProgress(playback, Modifier.align(Alignment.BottomStart))
         }

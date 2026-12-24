@@ -1,6 +1,5 @@
 package com.sira.loupe.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,65 +24,64 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sira.loupe.ui.theme.Accent
-import com.sira.loupe.ui.theme.PillBackground
-import com.sira.loupe.ui.theme.PillSurface
+import com.sira.loupe.ui.theme.OnAccent
 import com.sira.loupe.ui.theme.TextPrimary
 import com.sira.loupe.ui.theme.TextSecondary
 
-private val PillShape = RoundedCornerShape(50)
+val PillShape = RoundedCornerShape(percent = 50)
 
+/** Icon and label pill. [primary] is the one solid accent action on a screen. */
 @Composable
 fun PillButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     icon: ImageVector? = null,
+    primary: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Box(
+    val color = if (primary) OnAccent else TextPrimary
+    Row(
         modifier = modifier
             .pressScale(interactionSource, pressedScale = 0.95f)
-            .clip(PillShape)
-            .background(PillBackground)
+            .height(44.dp)
+            .frosted(PillShape, fill = if (primary) Accent else null)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                enabled = enabled,
                 onClick = onClick,
             )
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val color = if (enabled) TextPrimary else TextPrimary.copy(alpha = 0.4f)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
-                text = text,
-                color = color,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(18.dp),
             )
         }
+        Text(
+            text = text,
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
+/** Round pill. [containerColor] replaces the frosted glass where there is none to show. */
 @Composable
 fun PillIconButton(
     icon: ImageVector,
@@ -92,16 +89,16 @@ fun PillIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = TextPrimary,
-    size: Dp = 40.dp,
-    containerColor: Color = PillBackground,
+    size: Dp = 44.dp,
+    iconSize: Dp = if (size <= 44.dp) 20.dp else size * 0.45f,
+    containerColor: Color? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .pressScale(interactionSource)
             .size(size)
-            .clip(CircleShape)
-            .background(containerColor)
+            .frosted(CircleShape, fill = containerColor)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -113,26 +110,40 @@ fun PillIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(size * 0.5f),
+            modifier = Modifier.size(iconSize),
         )
     }
 }
 
 @Composable
-fun PillBackButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
-    containerColor: Color = PillBackground,
-) {
+fun PillBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     PillIconButton(
         icon = Icons.AutoMirrored.Filled.ArrowBack,
         contentDescription = "Back",
         onClick = onClick,
         modifier = modifier,
-        size = size,
-        containerColor = containerColor,
     )
+}
+
+/** Screen name in the accent color. */
+@Composable
+fun PillTitle(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .frosted(PillShape)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Accent,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Header count, e.g. "12 videos", with its icon. */
@@ -143,8 +154,8 @@ fun PillCount(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
         icon = icon,
         iconSize = 14.dp,
         iconSpacing = 6.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        backgroundColor = PillSurface,
+        height = 32.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp),
         modifier = modifier,
     )
 }
@@ -160,8 +171,7 @@ fun EmptyState(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .clip(CircleShape)
-                .background(PillSurface),
+                .frosted(CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -180,36 +190,38 @@ fun EmptyState(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
 fun PillLabel(
     text: String,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp),
+    height: Dp = 22.dp,
     icon: ImageVector? = null,
     iconSize: Dp = 10.dp,
     iconSpacing: Dp = 4.dp,
-    backgroundColor: Color = PillBackground,
+    containerColor: Color? = null,
+    contentColor: Color = TextPrimary,
 ) {
-    Box(
+    Row(
         modifier = modifier
-            .clip(PillShape)
-            .background(backgroundColor)
+            .height(height)
+            .frosted(PillShape, fill = containerColor)
             .padding(contentPadding),
-        contentAlignment = Alignment.Center,
+        horizontalArrangement = Arrangement.spacedBy(iconSpacing),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = TextPrimary,
-                    modifier = Modifier.size(iconSize),
-                )
-                Spacer(modifier = Modifier.width(iconSpacing))
-            }
-            Text(
-                text = text,
-                color = TextPrimary,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(iconSize),
             )
         }
+        Text(
+            text = text,
+            color = contentColor,
+            fontSize = if (height <= 22.dp) 11.sp else 13.sp,
+            lineHeight = if (height <= 22.dp) 14.sp else 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -29,7 +29,8 @@ class NavScrollFeed {
                 source: NestedScrollSource,
             ): Offset {
                 if (source == NestedScrollSource.UserInput) {
-                    onScrollDelta(available.y, nearTop())
+                    // Scrolling down moves the content up, so its delta is negative.
+                    onScrollDelta(-available.y, nearTop())
                 }
                 return Offset.Zero
             }

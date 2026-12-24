@@ -1,0 +1,49 @@
+package com.sira.loupe.settings
+
+import com.sira.loupe.ui.viewer.ViewerRotation
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SettingsCodecTest {
+
+    @Test
+    fun `nothing stored reads as the defaults`() {
+        assertEquals(LoupeSettings(), SettingsCodec.decode(emptyMap<String, Any>()))
+    }
+
+    @Test
+    fun `every setting survives a save and load`() {
+        val changed = LoupeSettings(
+            accent = AccentChoice.Orange,
+            photosPerRow = 5,
+            doubleTapZoom = 3f,
+            rotation = ViewerRotation.Landscape,
+            autoplay = false,
+            startMuted = true,
+            loop = false,
+        )
+        assertEquals(changed, SettingsCodec.decode(SettingsCodec.encode(changed)))
+    }
+
+    @Test
+    fun `every offered choice survives a save and load`() {
+        val choices = AccentChoice.entries.map { LoupeSettings(accent = it) } +
+            LoupeSettings.PHOTOS_PER_ROW.map { LoupeSettings(photosPerRow = it) } +
+            LoupeSettings.DOUBLE_TAP_ZOOMS.map { LoupeSettings(doubleTapZoom = it) } +
+            ViewerRotation.entries.map { LoupeSettings(rotation = it) }
+        choices.forEach { assertEquals(it, SettingsCodec.decode(SettingsCodec.encode(it))) }
+    }
+
+    @Test
+    fun `values this version does not know fall back one by one`() {
+        val stored = mapOf(
+            "accent" to "Purple",
+            "photosPerRow" to "0",
+            "doubleTapZoom" to "NaN",
+            "rotation" to 4,
+            "autoplay" to "yes",
+            "startMuted" to "true",
+        )
+        assertEquals(LoupeSettings(startMuted = true), SettingsCodec.decode(stored))
+    }
+}
