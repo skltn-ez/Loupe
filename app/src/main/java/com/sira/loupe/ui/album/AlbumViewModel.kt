@@ -25,11 +25,12 @@ class AlbumViewModel(
     private val _state = MutableStateFlow(AlbumUiState())
     val state: StateFlow<AlbumUiState> = _state.asStateFlow()
 
+    // Declared before init, which starts the first load.
+    private var refreshJob: Job? = null
+
     init {
         refresh()
     }
-
-    private var refreshJob: Job? = null
 
     /** Reloads the album, keeping the current one on screen meanwhile. */
     fun refresh() {
