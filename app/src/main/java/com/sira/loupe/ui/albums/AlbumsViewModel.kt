@@ -20,11 +20,12 @@ class AlbumsViewModel(private val repository: MediaRepository) : ViewModel() {
     private val _state = MutableStateFlow(AlbumsUiState())
     val state: StateFlow<AlbumsUiState> = _state.asStateFlow()
 
+    // Declared before init, which starts the first load.
+    private var refreshJob: Job? = null
+
     init {
         refresh()
     }
-
-    private var refreshJob: Job? = null
 
     /** Reloads the list, keeping the current one on screen meanwhile. */
     fun refresh() {

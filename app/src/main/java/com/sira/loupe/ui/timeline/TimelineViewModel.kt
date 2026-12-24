@@ -28,11 +28,12 @@ class TimelineViewModel(
     private val _state = MutableStateFlow(TimelineUiState())
     val state: StateFlow<TimelineUiState> = _state.asStateFlow()
 
+    // Declared before init, which starts the first load.
+    private var refreshJob: Job? = null
+
     init {
         refresh()
     }
-
-    private var refreshJob: Job? = null
 
     /** Reloads the list, keeping the current one on screen meanwhile. */
     fun refresh() {
