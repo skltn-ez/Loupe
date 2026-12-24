@@ -110,4 +110,12 @@ class MediaGrouperTest {
     fun `formatDuration formats hours`() {
         assertEquals("1:02:03", MediaGrouper.formatDuration(3_723_000L))
     }
+
+    @Test
+    fun `sideways videos swap width and height`() {
+        assertEquals(1920 to 1080, MediaGrouper.shownSize(1920, 1080, 0))
+        assertEquals(1080 to 1920, MediaGrouper.shownSize(1920, 1080, 90))
+        assertEquals(1920 to 1080, MediaGrouper.shownSize(1920, 1080, 180))
+        assertEquals(1080 to 1920, MediaGrouper.shownSize(1920, 1080, 270))
+    }
 }

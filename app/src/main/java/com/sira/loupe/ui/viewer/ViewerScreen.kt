@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -54,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -66,14 +63,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.media3.common.MediaItem as ExoMediaItem
-import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.data.Favorites
@@ -93,6 +85,21 @@ import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.sira.loupe.ui.components.PillIconButton
+import com.sira.loupe.ui.player.MiniVideo
+import com.sira.loupe.ui.player.PlaybackMath
+import com.sira.loupe.ui.player.PlaybackViewModel
+import com.sira.loupe.ui.player.detectVideoGestures
 
 private const val DOUBLE_TAP_ZOOM = 2.5f
 private const val MAX_ZOOM = 6f
@@ -104,6 +111,7 @@ private val VideoControlColor = Color(0x8C000000) // rgba(0,0,0,0.55)
 fun ViewerScreen(
     source: String,
     startKey: Long,
+    playback: PlaybackViewModel,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,7 +120,7 @@ fun ViewerScreen(
     val viewModel: ViewerViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
-                ViewerViewModel(context.applicationContext, repository, source)
+                ViewerViewModel(repository, source, playback::onViewerClosed)
             }
         },
     )
@@ -135,7 +143,15 @@ fun ViewerScreen(
                 items = state.items,
                 startKey = startKey,
                 onBack = onBack,
-                player = viewModel.player,
+                playback = playback,
+                onOpenVideo = { item -> playback.openInViewer(item, viewModel) },
+                onMinimize = { item ->
+                    // Ignore repeat taps while this screen fades out.
+                    if (playback.mini == null) {
+                        playback.minimize(MiniVideo(item, source))
+                        onBack()
+                    }
+                },
                 onItemViewed = { item -> ViewerReturnBus.post(source, item) },
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
                 onShare = { item -> viewModel.onShare(context, item) },
@@ -151,7 +167,9 @@ private fun ViewerPager(
     items: List<MediaItem>,
     startKey: Long,
     onBack: () -> Unit,
-    player: Player,
+    playback: PlaybackViewModel,
+    onOpenVideo: (MediaItem) -> Unit,
+    onMinimize: (MediaItem) -> Unit,
     onItemViewed: (MediaItem) -> Unit,
     isFavorite: (MediaItem) -> Boolean,
     onShare: (MediaItem) -> Unit,
@@ -219,7 +237,7 @@ private fun ViewerPager(
         val pendingIntent = MediaStore.createTrashRequest(
             context.contentResolver,
             listOf(Uri.parse(item.contentUri)),
-            item.isVideo,
+            /* value = */ true,
         )
         pendingTrash = item to pagerState.settledPage
         trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
@@ -240,56 +258,37 @@ private fun ViewerPager(
         }
     }
 
-    val surfaceController = remember { VideoSurfaceController(player) }
+    val player = playback.player
 
     // Load + autoplay the settled page's video; pause on photos and swipes.
+    // A video in the miniplayer plays on until another one is opened.
     LaunchedEffect(pagerState.settledPage, items.size) {
         val item = items.getOrNull(pagerState.settledPage)
         if (item?.isVideo == true) {
-            player.setMediaItem(
-                ExoMediaItem.Builder().setUri(item.contentUri).build(),
-            )
-            player.prepare()
-            player.play()
-        } else {
+            onOpenVideo(item)
+        } else if (playback.mini == null) {
             player.pause()
         }
     }
+    var resumeAfterSwipe by remember { mutableStateOf(false) }
     LaunchedEffect(pagerState.isScrollInProgress) {
-        if (pagerState.isScrollInProgress) player.pause()
-    }
-
-    // Pause in background, resume where it left off on return.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var resumeOnStart by remember { mutableStateOf(false) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> {
-                    resumeOnStart = player.isPlaying
-                    if (player.isPlaying) player.pause()
-                }
-                Lifecycle.Event.ON_START -> {
-                    if (resumeOnStart) {
-                        resumeOnStart = false
-                        if (items.getOrNull(pagerState.settledPage)?.isVideo == true) {
-                            player.play()
-                        }
-                    }
-                }
-                else -> {}
-            }
+        if (playback.mini != null) return@LaunchedEffect
+        if (pagerState.isScrollInProgress) {
+            resumeAfterSwipe = player.playWhenReady
+            player.pause()
+        } else if (resumeAfterSwipe) {
+            resumeAfterSwipe = false
+            // Swiped back to the same video: carry on. New pages autoplay above.
+            val settled = items.getOrNull(pagerState.settledPage)
+            if (settled != null && playback.isLoaded(settled)) player.play()
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // ---- playback state polling (scrubber + play/pause icon) ----
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
-    var isPlaying by remember { mutableStateOf(false) }
+    val isPlaying = playback.isPlaying && playback.mini == null
     var isScrubbing by remember { mutableStateOf(false) }
-    var muted by rememberSaveable { mutableStateOf(false) }
     var rotationMode by rememberSaveable { mutableStateOf(ViewerRotation.Auto) }
     val autoHide = remember { ControlsAutoHide() }
 
@@ -297,13 +296,8 @@ private fun ViewerPager(
         while (true) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
             durationMs = player.duration.coerceAtLeast(0L)
-            isPlaying = player.isPlaying
             delay(250)
         }
-    }
-
-    LaunchedEffect(muted) {
-        player.volume = if (muted) 0f else 1f
     }
 
     // Auto-hide controls 3 s after the last interaction while playing.
@@ -361,10 +355,10 @@ private fun ViewerPager(
                     item = item,
                     page = page,
                     isActive = page == pagerState.settledPage,
-                    player = player,
+                    playback = playback,
                     zoomStates = zoomStates,
-                    surfaceController = surfaceController,
                     onSingleTap = onSingleTap,
+                    onMinimize = { onMinimize(item) },
                 )
             } else {
                 PhotoPage(
@@ -394,7 +388,7 @@ private fun ViewerPager(
             items.getOrNull(pagerState.currentPage)?.isVideo == true
 
         AnimatedVisibility(
-            visible = controlsVisible,
+            visible = controlsVisible && !playback.boosted,
             modifier = Modifier.fillMaxSize(),
             enter = Motion.fadeEnter,
             exit = Motion.fadeExit,
@@ -437,17 +431,17 @@ private fun ViewerPager(
                                     .background(VideoControlColor)
                                     .clickable {
                                         interactWithControls()
-                                        muted = !muted
+                                        playback.toggleMute()
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = if (muted) {
+                                    imageVector = if (playback.muted) {
                                         Icons.AutoMirrored.Filled.VolumeOff
                                     } else {
                                         Icons.AutoMirrored.Filled.VolumeUp
                                     },
-                                    contentDescription = if (muted) "Unmute" else "Mute",
+                                    contentDescription = if (playback.muted) "Unmute" else "Mute",
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -486,29 +480,18 @@ private fun ViewerPager(
                 }
 
                 if (isCurrentVideo) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(VideoControlColor)
-                            .clickable {
-                                interactWithControls()
-                                if (player.isPlaying) player.pause() else player.play()
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) {
-                                Icons.Filled.Pause
-                            } else {
-                                Icons.Filled.PlayArrow
-                            },
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+                    PlayControls(
+                        isPlaying = isPlaying,
+                        onTogglePlay = {
+                            interactWithControls()
+                            playback.togglePlay()
+                        },
+                        onSkip = { deltaMs ->
+                            interactWithControls()
+                            playback.skip(deltaMs)
+                        },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
 
                     ScrubberPill(
                         positionMs = positionMs,
@@ -533,6 +516,34 @@ private fun ViewerPager(
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 12.dp),
                     )
+                }
+
+                val videoItem = items.getOrNull(pagerState.settledPage)?.takeIf { it.isVideo }
+                if (isCurrentVideo && videoItem != null) {
+                    // Either side of the action bar, level with it.
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 80.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        SpeedPill(
+                            speed = playback.speed,
+                            onClick = {
+                                interactWithControls()
+                                playback.cycleSpeed()
+                            },
+                        )
+                        PillIconButton(
+                            icon = Icons.Filled.PictureInPictureAlt,
+                            contentDescription = "Miniplayer",
+                            onClick = { onMinimize(videoItem) },
+                            size = 44.dp,
+                            containerColor = VideoControlColor,
+                        )
+                    }
                 }
 
                 // Bottom-center action bar: under the scrubber on videos,
@@ -562,6 +573,24 @@ private fun ViewerPager(
                     )
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = playback.boosted,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 20.dp),
+            enter = Motion.fadeEnter,
+            exit = Motion.fadeExit,
+        ) {
+            PillLabel(
+                text = PlaybackMath.speedLabel(PlaybackMath.HOLD_SPEED),
+                icon = Icons.Filled.FastForward,
+                iconSize = 16.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                backgroundColor = VideoControlColor,
+            )
         }
     }
 }
@@ -631,12 +660,13 @@ private fun VideoPage(
     item: MediaItem,
     page: Int,
     isActive: Boolean,
-    player: Player,
+    playback: PlaybackViewModel,
     zoomStates: MutableMap<Int, ZoomableState>,
-    surfaceController: VideoSurfaceController,
     onSingleTap: () -> Unit,
+    onMinimize: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val zoomableState = rememberZoomableState(
         zoomSpec = ZoomSpec(maxZoomFactor = MAX_ZOOM),
     )
@@ -644,27 +674,44 @@ private fun VideoPage(
         zoomStates[page] = zoomableState
     }
 
-    // Feed telephoto the video's display size so FIT pan/zoom bounds match
-    // what the player actually shows (post-rotation).
-    LaunchedEffect(player, isActive, item.contentUri) {
-        if (!isActive) return@LaunchedEffect
-        var attempts = 0
-        while (attempts++ < 100) {
-            val uri = player.currentMediaItem?.localConfiguration?.uri?.toString()
-            if (player.playbackState == Player.STATE_READY && uri == item.contentUri) {
-                val vs = player.videoSize
-                if (vs.width > 0 && vs.height > 0) {
-                    // media3 reports display-oriented dims; rotation is applied internally.
-                    zoomableState.setContentLocation(
-                        ZoomableContentLocation.scaledInsideAndCenterAligned(
-                            Size(vs.width.toFloat(), vs.height.toFloat()),
-                        ),
-                    )
-                    break
-                }
-            }
-            delay(100)
+    // The decoder's size once known; MediaStore's is only a first guess.
+    val displaySize = playback.displaySize(item)
+    val aspect = displaySize?.let { it.width / it.height } ?: videoAspect(item)
+
+    // Feed telephoto the same shape so FIT pan/zoom bounds match the picture. The
+    // picture already fills the page, so describe it as larger than any screen:
+    // telephoto would enlarge a low-resolution size a second time.
+    LaunchedEffect(displaySize) {
+        if (displaySize != null) {
+            zoomableState.setContentLocation(
+                ZoomableContentLocation.scaledInsideAndCenterAligned(displaySize * 100f),
+            )
         }
+    }
+
+    val dragY = remember { Animatable(0f) }
+    val currentOnMinimize by rememberUpdatedState(onMinimize)
+    val gestures = if (isActive) {
+        Modifier.pointerInput(playback, zoomableState) {
+            detectVideoGestures(
+                isZoomed = { (zoomableState.zoomFraction ?: 0f) > ZOOM_EPSILON },
+                canBoost = { playback.isPlaying },
+                onBoost = { on ->
+                    if (on) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    playback.setBoost(on)
+                },
+                onDrag = { y -> scope.launch { dragY.snapTo(y) } },
+                onDragEnd = { minimize ->
+                    if (minimize) {
+                        currentOnMinimize()
+                    } else {
+                        scope.launch { dragY.animateTo(0f) }
+                    }
+                },
+            )
+        }
+    } else {
+        Modifier
     }
 
     // First frame stays as poster; the active page gets a real TextureView player.
@@ -672,45 +719,56 @@ private fun VideoPage(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .zoomable(
-                state = zoomableState,
-                onClick = { onSingleTap() },
-                onDoubleClick = { state, centroid ->
-                    scope.launch {
-                        val zoomed = (state.zoomFraction ?: 0f) > ZOOM_EPSILON
-                        if (zoomed) {
-                            state.resetZoom()
-                        } else {
-                            state.zoomTo(DOUBLE_TAP_ZOOM, centroid)
-                        }
-                    }
-                },
-            ),
+            .then(gestures),
     ) {
-        AsyncImage(
-            model = item.contentUri,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (isActive) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val aspect = videoAspect(item)
-                var w = maxWidth
-                var h = w / aspect
-                if (h > maxHeight) {
-                    h = maxHeight
-                    w = h * aspect
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = 1f - 0.5f * (dragY.value / size.height).coerceIn(0f, 1f)
+                    translationY = dragY.value
+                    scaleX = scale
+                    scaleY = scale
                 }
-                AndroidView(
-                    factory = { context ->
-                        TextureView(context).also { surfaceController.attach(it) }
+                .zoomable(
+                    state = zoomableState,
+                    onClick = { onSingleTap() },
+                    onDoubleClick = { state, centroid ->
+                        scope.launch {
+                            val zoomed = (state.zoomFraction ?: 0f) > ZOOM_EPSILON
+                            if (zoomed) {
+                                state.resetZoom()
+                            } else {
+                                state.zoomTo(DOUBLE_TAP_ZOOM, centroid)
+                            }
+                        }
                     },
-                    onRelease = { surfaceController.detach(it) },
-                    modifier = Modifier
-                        .size(w, h)
-                        .align(Alignment.Center),
-                )
+                ),
+        ) {
+            AsyncImage(
+                model = item.contentUri,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isActive) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    var w = maxWidth
+                    var h = w / aspect
+                    if (h > maxHeight) {
+                        h = maxHeight
+                        w = h * aspect
+                    }
+                    AndroidView(
+                        factory = { context ->
+                            TextureView(context).also { playback.surface.attach(it) }
+                        },
+                        onRelease = { playback.surface.detach(it) },
+                        modifier = Modifier
+                            .size(w, h)
+                            .align(Alignment.Center),
+                    )
+                }
             }
         }
     }

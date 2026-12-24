@@ -119,6 +119,7 @@ class MediaStoreRepository(
             MediaStore.Video.VideoColumns.DURATION,
             MediaStore.Video.VideoColumns.WIDTH,
             MediaStore.Video.VideoColumns.HEIGHT,
+            MediaStore.Video.VideoColumns.ORIENTATION,
             MediaStore.Video.VideoColumns.BUCKET_ID,
             MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
         )
@@ -131,10 +132,16 @@ class MediaStoreRepository(
             val durationCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION)
             val widthCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.WIDTH)
             val heightCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.HEIGHT)
+            val orientationCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.ORIENTATION)
             val bucketIdCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_ID)
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
+                val (width, height) = MediaGrouper.shownSize(
+                    width = if (widthCol >= 0) cursor.getInt(widthCol) else 0,
+                    height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
+                    orientation = if (orientationCol >= 0) cursor.getInt(orientationCol) else 0,
+                )
                 items += MediaItem(
                     id = id,
                     contentUri = ContentUris.withAppendedId(collection, id).toString(),
@@ -142,8 +149,8 @@ class MediaStoreRepository(
                     dateTaken = if (takenCol >= 0 && !cursor.isNull(takenCol)) cursor.getLong(takenCol) else null,
                     dateAdded = cursor.getLong(addedCol),
                     durationMs = if (durationCol >= 0 && !cursor.isNull(durationCol)) cursor.getLong(durationCol) else 0L,
-                    width = if (widthCol >= 0) cursor.getInt(widthCol) else 0,
-                    height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
+                    width = width,
+                    height = height,
                     bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null,
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
                 )
