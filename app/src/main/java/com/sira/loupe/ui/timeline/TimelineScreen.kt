@@ -153,12 +153,14 @@ fun TimelineScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                         )
                         is TimelineEntry.Media -> MediaCell(
                             item = entry.item,
                             onClick = { onOpenItem(entry.item) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }

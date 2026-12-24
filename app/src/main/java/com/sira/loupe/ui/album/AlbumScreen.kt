@@ -120,6 +120,7 @@ fun AlbumScreen(
                     MediaCell(
                         item = item,
                         onClick = { onOpenItem(item) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }

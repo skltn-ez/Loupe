@@ -9,8 +9,6 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -85,6 +83,7 @@ import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -397,8 +396,8 @@ private fun ViewerPager(
         AnimatedVisibility(
             visible = controlsVisible,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = Motion.fadeEnter,
+            exit = Motion.fadeExit,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(

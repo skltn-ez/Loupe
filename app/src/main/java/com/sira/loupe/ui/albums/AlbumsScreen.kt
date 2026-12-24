@@ -1,7 +1,9 @@
 package com.sira.loupe.ui.albums
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,14 +41,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
-import coil3.compose.AsyncImage
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.NavScrollFeed
+import com.sira.loupe.ui.components.Thumbnail
+import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.data.Album
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GridBackground
@@ -132,7 +134,11 @@ fun AlbumsScreen(
                 modifier = gridModifier,
             ) {
                 items(state.albums, key = { it.id }) { album ->
-                    AlbumCard(album = album, onClick = { onOpenAlbum(album.id) })
+                    AlbumCard(
+                        album = album,
+                        onClick = { onOpenAlbum(album.id) },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }
@@ -140,25 +146,26 @@ fun AlbumsScreen(
 }
 
 @Composable
-private fun AlbumCard(album: Album, onClick: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
+                .pressScale(interactionSource, pressedScale = 0.96f)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             val cover = album.cover
             if (cover != null) {
-                AsyncImage(
-                    model = cover.contentUri,
-                    contentDescription = album.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Thumbnail(uri = cover.contentUri, contentDescription = album.name)
             } else if (album.isFavorites) {
                 Icon(
                     imageVector = Icons.Filled.FavoriteBorder,

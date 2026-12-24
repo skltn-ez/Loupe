@@ -63,6 +63,7 @@ import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.theme.GridBackground
+import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
@@ -243,6 +244,10 @@ private fun LoupeNavHost(
         navController = navController,
         startDestination = "pictures",
         modifier = modifier,
+        enterTransition = { Motion.fadeEnter },
+        exitTransition = { Motion.fadeExit },
+        popEnterTransition = { Motion.fadeEnter },
+        popExitTransition = { Motion.fadeExit },
     ) {
         composable("pictures") { backStackEntry ->
             val viewModel: TimelineViewModel = viewModel(
@@ -292,6 +297,8 @@ private fun LoupeNavHost(
         composable(
             route = "album/{albumId}",
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
+            enterTransition = { Motion.albumEnter },
+            popExitTransition = { Motion.albumPopExit },
         ) { backStackEntry ->
             val albumId = backStackEntry.arguments?.getLong("albumId") ?: 0L
             val viewModel: AlbumViewModel = viewModel(
@@ -315,6 +322,8 @@ private fun LoupeNavHost(
                 navArgument("source") { type = NavType.StringType },
                 navArgument("startKey") { type = NavType.LongType },
             ),
+            enterTransition = { Motion.viewerEnter },
+            popExitTransition = { Motion.viewerPopExit },
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
             val startKey = backStackEntry.arguments?.getLong("startKey") ?: 0L
