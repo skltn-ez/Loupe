@@ -105,7 +105,7 @@ private val VideoControlColor = Color(0x8C000000) // rgba(0,0,0,0.55)
 @Composable
 fun ViewerScreen(
     source: String,
-    startIndex: Int,
+    startKey: Long,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -121,7 +121,7 @@ fun ViewerScreen(
     val state by viewModel.state.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
 
-    var lastViewedIndex by remember { mutableIntStateOf(startIndex) }
+    var lastViewedIndex by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         onDispose {
             ViewerReturnBus.post(viewModel.source.encode(), lastViewedIndex)
@@ -142,7 +142,7 @@ fun ViewerScreen(
             }
             else -> ViewerPager(
                 items = state.items,
-                startIndex = startIndex,
+                startKey = startKey,
                 onBack = onBack,
                 player = viewModel.player,
                 onPageChanged = { lastViewedIndex = it },
@@ -158,7 +158,7 @@ fun ViewerScreen(
 @Composable
 private fun ViewerPager(
     items: List<MediaItem>,
-    startIndex: Int,
+    startKey: Long,
     onBack: () -> Unit,
     player: Player,
     onPageChanged: (Int) -> Unit,
@@ -168,7 +168,7 @@ private fun ViewerPager(
     onTrashConfirmed: (MediaItem) -> Unit,
 ) {
     val pagerState = rememberPagerState(
-        initialPage = ViewerItems.clampIndex(startIndex, items.size),
+        initialPage = ViewerItems.startPage(items, startKey),
     ) { items.size }
     val scope = rememberCoroutineScope()
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }

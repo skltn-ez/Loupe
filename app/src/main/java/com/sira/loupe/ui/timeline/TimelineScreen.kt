@@ -34,6 +34,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.TimelineEntry
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.MediaCell
@@ -52,7 +53,7 @@ fun TimelineScreen(
     viewModel: TimelineViewModel,
     title: String,
     showVideoCount: Boolean,
-    onOpenItem: (index: Int) -> Unit,
+    onOpenItem: (MediaItem) -> Unit,
     returnKey: String,
     navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
@@ -164,7 +165,7 @@ fun TimelineScreen(
                         )
                         is TimelineEntry.Media -> MediaCell(
                             item = entry.item,
-                            onClick = { onOpenItem(entry.index) },
+                            onClick = { onOpenItem(entry.item) },
                         )
                     }
                 }

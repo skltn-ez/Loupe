@@ -50,6 +50,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.sira.loupe.LoupeApp
+import com.sira.loupe.data.Favorites
+import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.album.AlbumScreen
 import com.sira.loupe.ui.album.AlbumViewModel
 import com.sira.loupe.ui.albums.AlbumsScreen
@@ -180,6 +182,9 @@ private fun navigateToTab(navController: NavController, route: String) {
     }
 }
 
+private fun viewerRoute(source: String, item: MediaItem): String =
+    "viewer/$source/${Favorites.keyFor(item)}"
+
 private fun snapshotPermissions(context: Context): PermissionSnapshot {
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -238,7 +243,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 title = "Loupe",
                 showVideoCount = false,
-                onOpenItem = { index -> navController.navigate("viewer/all/$index") },
+                onOpenItem = { item -> navController.navigate(viewerRoute("all", item)) },
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -267,7 +272,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 title = "Videos",
                 showVideoCount = true,
-                onOpenItem = { index -> navController.navigate("viewer/videos/$index") },
+                onOpenItem = { item -> navController.navigate(viewerRoute("videos", item)) },
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -286,24 +291,24 @@ private fun LoupeNavHost(
             AlbumScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenItem = { id, index ->
-                    navController.navigate("viewer/album-$id/$index")
+                onOpenItem = { item ->
+                    navController.navigate(viewerRoute("album-$albumId", item))
                 },
                 returnKey = "album-$albumId",
             )
         }
         composable(
-            route = "viewer/{source}/{startIndex}",
+            route = "viewer/{source}/{startKey}",
             arguments = listOf(
                 navArgument("source") { type = NavType.StringType },
-                navArgument("startIndex") { type = NavType.IntType },
+                navArgument("startKey") { type = NavType.LongType },
             ),
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
-            val startIndex = backStackEntry.arguments?.getInt("startIndex") ?: 0
+            val startKey = backStackEntry.arguments?.getLong("startKey") ?: 0L
             ViewerScreen(
                 source = source,
-                startIndex = startIndex,
+                startKey = startKey,
                 onBack = { navController.popBackStack() },
             )
         }

@@ -49,12 +49,25 @@ class ViewerItemsTest {
     }
 
     @Test
-    fun `clampIndex handles negative, past end and empty`() {
-        assertEquals(0, ViewerItems.clampIndex(-5, 10))
-        assertEquals(9, ViewerItems.clampIndex(99, 10))
-        assertEquals(4, ViewerItems.clampIndex(4, 10))
-        assertEquals(0, ViewerItems.clampIndex(3, 0))
-        assertEquals(0, ViewerItems.clampIndex(-1, 0))
+    fun `startPage finds the tapped item even after the list shifted`() {
+        val tapped = item(2)
+        val key = Favorites.keyFor(tapped)
+        assertEquals(1, ViewerItems.startPage(listOf(item(3), tapped, item(1)), key))
+        // newer item arrived, or an earlier one was trashed, since the grid loaded
+        assertEquals(2, ViewerItems.startPage(listOf(item(4), item(3), tapped), key))
+        assertEquals(0, ViewerItems.startPage(listOf(tapped, item(1)), key))
+    }
+
+    @Test
+    fun `startPage tells a photo from a video with the same id`() {
+        val video = item(2, isVideo = true)
+        assertEquals(1, ViewerItems.startPage(listOf(item(2), video), Favorites.keyFor(video)))
+    }
+
+    @Test
+    fun `startPage falls back to the first page when the item is gone`() {
+        assertEquals(0, ViewerItems.startPage(listOf(item(3), item(1)), Favorites.keyFor(item(2))))
+        assertEquals(0, ViewerItems.startPage(emptyList(), Favorites.keyFor(item(2))))
     }
 
     @Test

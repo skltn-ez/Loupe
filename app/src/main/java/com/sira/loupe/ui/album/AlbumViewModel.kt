@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.sira.loupe.data.Album
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.MediaRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,9 +29,12 @@ class AlbumViewModel(
         refresh()
     }
 
+    private var refreshJob: Job? = null
+
+    /** Reloads the album, keeping the current one on screen meanwhile. */
     fun refresh() {
-        viewModelScope.launch {
-            _state.value = AlbumUiState(isLoading = true)
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val album = repository.loadAlbum(albumId)
             _state.value = AlbumUiState(
                 album = album,

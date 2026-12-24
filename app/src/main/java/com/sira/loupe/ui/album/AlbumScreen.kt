@@ -12,12 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.PillBackButton
@@ -43,7 +45,7 @@ import kotlinx.coroutines.launch
 fun AlbumScreen(
     viewModel: AlbumViewModel,
     onBack: () -> Unit,
-    onOpenItem: (albumId: Long, index: Int) -> Unit,
+    onOpenItem: (MediaItem) -> Unit,
     returnKey: String,
     modifier: Modifier = Modifier,
 ) {
@@ -55,6 +57,7 @@ fun AlbumScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refresh()
                 scope.launch {
                     val pending = ViewerReturnBus.peek(returnKey) ?: return@launch
                     val items = album?.items.orEmpty()
@@ -67,6 +70,11 @@ fun AlbumScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // The album disappears once its last item is trashed or moved.
+    LaunchedEffect(state.notFound) {
+        if (state.notFound) onBack()
     }
 
     Column(
@@ -115,10 +123,10 @@ fun AlbumScreen(
                     .fillMaxSize()
                     .navigationBarsPadding(),
             ) {
-                itemsIndexed(album.items, key = { _, item -> item.id }) { index, item ->
+                items(album.items, key = { it.id }) { item ->
                     MediaCell(
                         item = item,
-                        onClick = { onOpenItem(album.id, index) },
+                        onClick = { onOpenItem(item) },
                     )
                 }
             }
