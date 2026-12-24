@@ -16,6 +16,10 @@ object Labels {
         return "$formatted ${if (count == 1) singular else plural}"
     }
 
+    /** Bare count, e.g. "2,341". */
+    fun count(count: Int, locale: Locale = Locale.getDefault()): String =
+        NumberFormat.getIntegerInstance(locale).format(count)
+
     fun items(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "item", "items", locale)
 

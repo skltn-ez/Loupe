@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +26,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,10 +33,12 @@ import androidx.compose.ui.unit.sp
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.EmptyState
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.PillBackButton
+import com.sira.loupe.ui.components.PillCount
 import com.sira.loupe.ui.theme.GridBackground
-import com.sira.loupe.ui.theme.TextSecondary
+import com.sira.loupe.ui.theme.PillSurface
 import com.sira.loupe.ui.viewer.ReturnToViewedItem
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -85,27 +89,40 @@ fun AlbumScreen(
             PillBackButton(
                 onClick = onBack,
                 size = 44.dp,
-                containerColor = Color(0xFF222222),
+                containerColor = PillSurface,
             )
-            Column(modifier = Modifier.padding(start = 12.dp)) {
-                Text(
-                    text = album?.name ?: "",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Text(
+                text = album?.name ?: "",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            )
+            if (album != null) {
+                PillCount(
+                    text = Labels.items(album.items.size),
+                    icon = if (album.isFavorites) {
+                        Icons.Filled.Favorite
+                    } else {
+                        Icons.Outlined.PhotoLibrary
+                    },
                 )
-                if (album != null) {
-                    Text(
-                        text = Labels.items(album.items.size),
-                        fontSize = 12.sp,
-                        color = TextSecondary,
-                    )
-                }
             }
         }
-        if (album != null) {
+        if (album != null && album.items.isEmpty()) {
+            EmptyState(
+                text = "Nothing here yet",
+                icon = if (album.isFavorites) {
+                    Icons.Filled.Favorite
+                } else {
+                    Icons.Outlined.PhotoLibrary
+                },
+            )
+        } else if (album != null) {
             LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Fixed(3),

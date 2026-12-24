@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -174,6 +177,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             if (!snapshot.hasFull) {
                 PillButton(
                     text = "Allow all media",
+                    icon = Icons.Outlined.PhotoLibrary,
                     onClick = {
                         permissionLauncher.launch(mediaPermissions)
                     },
@@ -226,7 +230,11 @@ private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifie
             textAlign = TextAlign.Center,
         )
         Box(modifier = Modifier.padding(top = 24.dp)) {
-            PillButton(text = "Open settings", onClick = onOpenSettings)
+            PillButton(
+                text = "Open settings",
+                onClick = onOpenSettings,
+                icon = Icons.Outlined.Settings,
+            )
         }
     }
 }

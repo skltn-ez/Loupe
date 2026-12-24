@@ -24,7 +24,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,18 +44,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.EmptyState
 import com.sira.loupe.ui.components.NavScrollFeed
+import com.sira.loupe.ui.components.PillCount
+import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.components.Thumbnail
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.data.Album
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GridBackground
-import com.sira.loupe.ui.theme.TextSecondary
 
 @Composable
 fun AlbumsScreen(
@@ -106,10 +113,9 @@ fun AlbumsScreen(
             )
             Spacer(modifier = Modifier.weight(1f))
             if (!state.isLoading) {
-                Text(
+                PillCount(
                     text = Labels.albums(state.albums.count { !it.isFavorites }),
-                    fontSize = 13.sp,
-                    color = TextSecondary,
+                    icon = Icons.Outlined.PhotoAlbum,
                 )
             }
         }
@@ -117,9 +123,10 @@ fun AlbumsScreen(
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Accent)
             }
-            state.albums.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No media found", color = TextSecondary)
-            }
+            state.albums.isEmpty() -> EmptyState(
+                text = "No media found",
+                icon = Icons.Outlined.PhotoAlbum,
+            )
             else -> LazyVerticalGrid(
                 state = gridState,
                 columns = GridCells.Fixed(2),
@@ -174,6 +181,20 @@ private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Mo
                     modifier = Modifier.size(40.dp),
                 )
             }
+            PillLabel(
+                text = Labels.count(album.count),
+                icon = if (album.isFavorites) {
+                    Icons.Filled.Favorite
+                } else {
+                    Icons.Outlined.PhotoLibrary
+                },
+                iconSize = 12.dp,
+                backgroundColor = Color.Black.copy(alpha = 0.6f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .semantics { contentDescription = Labels.items(album.count) },
+            )
         }
         Text(
             text = album.name,
@@ -182,12 +203,6 @@ private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Mo
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
-        )
-        Text(
-            text = "${album.count} items",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
-            maxLines = 1,
         )
     }
 }

@@ -4,10 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +32,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.PillBackground
+import com.sira.loupe.ui.theme.PillSurface
 import com.sira.loupe.ui.theme.TextPrimary
+import com.sira.loupe.ui.theme.TextSecondary
 
 private val PillShape = RoundedCornerShape(50)
 
@@ -39,6 +46,7 @@ fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
@@ -55,13 +63,25 @@ fun PillButton(
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = if (enabled) TextPrimary else TextPrimary.copy(alpha = 0.4f),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val color = if (enabled) TextPrimary else TextPrimary.copy(alpha = 0.4f)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                color = color,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -113,6 +133,47 @@ fun PillBackButton(
         size = size,
         containerColor = containerColor,
     )
+}
+
+/** Header count, e.g. "12 videos", with its icon. */
+@Composable
+fun PillCount(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
+    PillLabel(
+        text = text,
+        icon = icon,
+        iconSize = 14.dp,
+        iconSpacing = 6.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        backgroundColor = PillSurface,
+        modifier = modifier,
+    )
+}
+
+/** Centered empty state: a round pill icon over one short line. */
+@Composable
+fun EmptyState(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(PillSurface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Accent,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = text, color = TextSecondary)
+    }
 }
 
 @Composable

@@ -6,6 +6,12 @@ import org.junit.Test
 
 class LabelsTest {
 
+    @Test
+    fun `count groups thousands without a unit`() {
+        assertEquals("0", Labels.count(0, Locale.US))
+        assertEquals("2,341", Labels.count(2341, Locale.US))
+    }
+
     private val us = Locale.US
 
     @Test
