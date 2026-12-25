@@ -6,7 +6,7 @@ import org.junit.Test
 class NavBarMathTest {
 
     @Test
-    fun `slot fits the bar and the back-to-top button`() {
+    fun `slot fits the screen`() {
         assertEquals(88f, NavBarMath.slotForScreenWidth(411f), 0.001f)
         // (360 - 106) / 3
         assertEquals(84.667f, NavBarMath.slotForScreenWidth(360f), 0.001f)
@@ -14,31 +14,16 @@ class NavBarMathTest {
     }
 
     @Test
-    fun `bar and button never leave the margins`() {
+    fun `bar never leaves the margins`() {
         for (width in listOf(320f, 360f, 390f, 411f, 800f)) {
             val bar = NavBarMath.barWidthDp(NavBarMath.slotForScreenWidth(width))
-            val group = bar + NavBarMath.TOP_BUTTON_GAP_DP + NavBarMath.HEIGHT_NORMAL_DP
-            assertEquals(true, group <= width - 32f + 0.01f)
+            assertEquals(true, bar <= width - 32f + 0.01f)
         }
     }
 
     @Test
     fun `bar width is three slots plus padding`() {
         assertEquals(272f, NavBarMath.barWidthDp(88f), 0.001f)
-    }
-
-    @Test
-    fun `bar folds from 58 to 48`() {
-        assertEquals(58f, NavBarMath.barHeightDp(0f), 0.001f)
-        assertEquals(48f, NavBarMath.barHeightDp(1f), 0.001f)
-        assertEquals(1f, NavBarMath.compactSlotScale(0f), 0.001f)
-        assertEquals(0.86f, NavBarMath.compactSlotScale(1f), 0.001f)
-    }
-
-    @Test
-    fun `bar moves over by half of the button and its gap`() {
-        assertEquals(0f, NavBarMath.barShiftDp(58f, shown = 0f), 0.001f)
-        assertEquals(33f, NavBarMath.barShiftDp(58f, shown = 1f), 0.001f)
     }
 
     @Test
@@ -83,21 +68,5 @@ class NavBarMathTest {
         assertEquals(0.5f, NavBarMath.nearFor(1.5f, 1), 0.001f) // distance 0.5
         assertEquals(0f, NavBarMath.nearFor(2f, 0), 0.001f)    // distance 2 -> 0
         assertEquals(0f, NavBarMath.nearFor(0f, 2), 0.001f)    // distance 2 -> 0
-    }
-
-    @Test
-    fun `compact state machine thresholds and near-top reset`() {
-        // down past threshold -> compact
-        assertEquals(true, NavBarMath.nextCompact(false, scrollDelta = 10f, nearTop = false))
-        // up past threshold -> full
-        assertEquals(false, NavBarMath.nextCompact(true, scrollDelta = -10f, nearTop = false))
-        // small deltas keep state
-        assertEquals(true, NavBarMath.nextCompact(true, scrollDelta = 2f, nearTop = false))
-        assertEquals(false, NavBarMath.nextCompact(false, scrollDelta = -2f, nearTop = false))
-        // boundary deltas keep state
-        assertEquals(false, NavBarMath.nextCompact(false, scrollDelta = 4f, nearTop = false))
-        assertEquals(true, NavBarMath.nextCompact(true, scrollDelta = -4f, nearTop = false))
-        // near top always full
-        assertEquals(false, NavBarMath.nextCompact(true, scrollDelta = 50f, nearTop = true))
     }
 }

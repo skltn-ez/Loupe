@@ -25,11 +25,11 @@ object Motion {
     val switch = spring<Float>(dampingRatio = 0.7f, stiffness = 700f)
     val doubleTapZoom = spring<Float>(dampingRatio = 0.88f, stiffness = 460f)
     val navLens = spring<Float>(dampingRatio = 0.73f, stiffness = 420f)
+    val photoSize = spring<Float>(dampingRatio = 1f, stiffness = 480f, visibilityThreshold = 0.002f)
     val menu = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
     val sheet = spring<Float>(dampingRatio = 0.86f, stiffness = 520f)
     val topButton = spring<Float>(dampingRatio = 0.85f, stiffness = 700f)
     val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
-    val navFold = spring<Float>(dampingRatio = 0.9f, stiffness = 600f)
 
     // Viewer controls.
     val fadeEnter: EnterTransition = fadeIn(spring(stiffness = 800f))

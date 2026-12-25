@@ -63,8 +63,8 @@ private val MiniShape = RoundedCornerShape(16.dp)
 private val MiniButtonFill = Color.White.copy(alpha = 0.6f)
 private val LongEdge = 208.dp
 
-/** Keeps the miniplayer clear of the floating nav bar and the viewer's action bar. */
-private val BottomClearance = 80.dp
+/** Keeps the miniplayer clear of the nav bar, the back-to-top button and the viewer's bar. */
+private val BottomClearance = 122.dp
 
 /**
  * Floating video over the rest of the app. Drag to move it (it settles on the

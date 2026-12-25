@@ -34,9 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +58,7 @@ import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.photoEdge
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.components.topEdgeFade
+import com.sira.loupe.ui.grid.MosaicLayout
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
@@ -75,10 +74,6 @@ fun AlbumsScreen(
     val state by viewModel.state.collectAsState()
     val gridState = rememberLazyGridState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val nearTopPx = with(LocalDensity.current) { 24.dp.toPx() }
-    val scrollConnection = remember(navFeed, gridState) {
-        navFeed.connection { gridState.scrolledFromTop() < nearTopPx }
-    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val frost = remember { FrostState() }
     navFeed.ReportPage(
@@ -91,13 +86,12 @@ fun AlbumsScreen(
         state = gridState,
         columns = GridCells.Adaptive(150.dp),
         contentPadding = PaddingValues(bottom = 104.dp + bottomInset),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
+        verticalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
         modifier = modifier
             .fillMaxSize()
             .frostSource(frost)
             .background(LocalSkin.current.background)
-            .nestedScroll(scrollConnection)
             .topEdgeFade { gridState.scrolledFromTop() },
     ) {
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
@@ -195,12 +189,12 @@ private fun FourCovers(items: List<MediaItem>) {
         modifier = Modifier
             .fillMaxSize()
             .background(LocalSkin.current.background),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
     ) {
         items.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
             ) {
                 pair.forEach { item ->
                     Box(Modifier.weight(1f).photoEdge(corner = 0.dp)) {

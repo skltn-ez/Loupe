@@ -9,8 +9,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -53,11 +51,7 @@ fun TimelineScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val nearTopPx = with(LocalDensity.current) { 24.dp.toPx() }
     val (mosaic, rows) = rememberMosaic(state.entries, MosaicLayout::timeline)
-    val scrollConnection = remember(navFeed, mosaic) {
-        navFeed.connection { mosaic.list.scrolledFromTop() < nearTopPx }
-    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     ReturnToViewedItem(returnKey, mosaic, rows) { key ->
         state.items.indexOfFirst { Favorites.keyFor(it) == key }
@@ -83,7 +77,8 @@ fun TimelineScreen(
             if (selection.isActive) {
                 SelectionHeader(Labels.selected(selection.keys.size), selection::clear)
             }
-            DateHandle(mosaic.list, dates, bottomSpace = 104.dp + bottomInset)
+            // Its month label stays clear of the back-to-top button.
+            DateHandle(mosaic.list, dates, bottomSpace = 134.dp + bottomInset)
             SelectionActions(selection, state.items, onTrashed = viewModel::refresh)
         },
     ) {
@@ -109,7 +104,6 @@ fun TimelineScreen(
                 selection = selection,
                 bottomSpace = 104.dp + bottomInset,
                 onOpen = onOpenItem,
-                modifier = Modifier.nestedScroll(scrollConnection),
                 onPhotoSize = onPhotoSize,
                 title = tabTitle,
             )
