@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +45,6 @@ import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
 
-private val TileShape = RoundedCornerShape(4.dp)
 private val MarkFill = Color.Black.copy(alpha = 0.35f)
 private val TileTextStyle = LoupeType.tile.copy(
     shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), blurRadius = 8f),
@@ -89,7 +87,7 @@ fun MediaCell(
                 }
             },
     ) {
-        Box(Modifier.fillMaxSize().then(selectedScale(selected))) {
+        Box(Modifier.fillMaxSize().then(selectedScale(selected)).photoEdge()) {
             Thumbnail(uri = item.contentUri, contentDescription = null)
         }
         if (selected != null) {
@@ -144,6 +142,8 @@ private fun selectedScale(selected: Boolean?): Modifier {
     return Modifier.graphicsLayer {
         scaleX = shrink.value
         scaleY = shrink.value
+        shape = TileShape
+        clip = true
     }
 }
 

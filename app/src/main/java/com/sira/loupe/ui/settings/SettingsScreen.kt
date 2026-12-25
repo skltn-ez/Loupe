@@ -67,8 +67,10 @@ import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.RowGroup
 import com.sira.loupe.ui.components.Segments
 import com.sira.loupe.ui.components.Thumbnail
+import com.sira.loupe.ui.components.TileShape
 import com.sira.loupe.ui.components.frostSource
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.photoEdge
 import com.sira.loupe.ui.components.topEdgeFade
 import com.sira.loupe.ui.grid.MosaicLayout
 import com.sira.loupe.ui.theme.GlassInk
@@ -344,7 +346,8 @@ private fun PhotoSizePreview(
                                 .offset(bounds.left.dp, bounds.top.dp)
                                 .wrapContentSize(Alignment.TopStart, unbounded = true)
                                 .size(bounds.width.dp, bounds.height.dp)
-                                .clip(RoundedCornerShape(4.dp)),
+                                .clip(TileShape)
+                                .photoEdge(),
                         ) { Thumbnail(tile.item.contentUri, contentDescription = null) }
                     }
                 }

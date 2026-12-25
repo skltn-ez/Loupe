@@ -130,6 +130,8 @@ Hearts are dropped when an item is trashed and do not come back.
 - Photos keep their own shape (`ui/grid/MosaicLayout.kt`): rows fill the width, 2dp apart, and
   are split so that their heights stay close to the chosen photo size. Unknown sizes count as
   square; very long or tall ones are cropped a little.
+- A thin line inside every photo and album cover marks its edge, so that one in the page's own
+  colour stays separate in every colour set and theme.
 - The first day starts with one photo across the width, every second day after it with one
   photo beside two stacked ones (if it has three or more). Albums and trash start with one
   photo across.
