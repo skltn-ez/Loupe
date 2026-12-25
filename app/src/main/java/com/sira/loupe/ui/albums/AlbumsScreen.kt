@@ -50,10 +50,12 @@ import com.sira.loupe.data.Album
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.CellBounds
+import com.sira.loupe.ui.components.FrostState
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.ReportPage
 import com.sira.loupe.ui.components.TabTitle
 import com.sira.loupe.ui.components.Thumbnail
+import com.sira.loupe.ui.components.frostSource
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.components.topEdgeFade
@@ -77,7 +79,9 @@ fun AlbumsScreen(
         navFeed.connection { gridState.scrolledFromTop() < nearTopPx }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val frost = remember { FrostState() }
     navFeed.ReportPage(
+        frost = frost,
         scrolled = { gridState.scrolledFromTop() },
         scrollToTop = { gridState.animateScrollToItem(0) },
     )
@@ -90,6 +94,7 @@ fun AlbumsScreen(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .fillMaxSize()
+            .frostSource(frost)
             .background(LocalSkin.current.background)
             .nestedScroll(scrollConnection)
             .topEdgeFade { gridState.scrolledFromTop() },

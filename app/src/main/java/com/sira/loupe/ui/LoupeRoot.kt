@@ -73,14 +73,12 @@ import com.sira.loupe.ui.album.AlbumViewModel
 import com.sira.loupe.ui.albums.AlbumsScreen
 import com.sira.loupe.ui.albums.AlbumsViewModel
 import com.sira.loupe.ui.components.FloatingNavBar
-import com.sira.loupe.ui.components.FrostState
 import com.sira.loupe.ui.components.LocalFrost
 import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.PrimaryButton
-import com.sira.loupe.ui.components.frostSource
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
@@ -165,7 +163,6 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     }
 
     val growOrigins = remember { GrowOrigins() }
-    val frost = remember { FrostState() }
     val navController = rememberNavController()
     val navFeed = remember { NavScrollFeed() }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -209,9 +206,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                             permissionLauncher.launch(mediaPermissions)
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .frostSource(frost),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
             AnimatedVisibility(
@@ -220,7 +215,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                 exit = Motion.fadeExit,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalFrost provides frost) {
+                    CompositionLocalProvider(LocalFrost provides navFeed.frost) {
                         FloatingNavBar(
                             selectedRoute = shownTab,
                             onTabSelected = { route ->

@@ -49,10 +49,11 @@ fun headerClearance(): Dp =
 fun GlassScreen(
     modifier: Modifier = Modifier,
     background: Color = LocalSkin.current.background,
+    /** Passed in where glass outside this screen blurs it too. */
+    frost: FrostState = remember { FrostState() },
     overlay: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val frost = remember { FrostState() }
     Box(modifier = modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalFrost provides null) {
             Box(
