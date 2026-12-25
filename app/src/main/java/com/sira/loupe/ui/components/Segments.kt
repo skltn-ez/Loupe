@@ -30,8 +30,9 @@ fun Segments(
     onSelect: (Int) -> Unit,
     cellWidth: Dp,
     modifier: Modifier = Modifier,
-    /** Flat colors for a control on a card; null for glass on a photo. */
+    /** Flat color for a control on a card; null for glass on a photo. */
     track: Color? = null,
+    /** The selected option on a flat [track]; on glass it is always white. */
     pill: Color = Color.White,
     label: (Int) -> String,
     cell: @Composable (index: Int, selected: Boolean) -> Unit,
@@ -51,7 +52,13 @@ fun Segments(
             modifier = Modifier
                 .graphicsLayer { translationX = position.value * cellWidth.toPx() }
                 .size(cellWidth, 44.dp)
-                .background(pill, PillShape),
+                .then(
+                    if (track == null) {
+                        Modifier.selectedOnGlass()
+                    } else {
+                        Modifier.background(pill, PillShape)
+                    },
+                ),
         )
         Row(modifier = Modifier.selectableGroup()) {
             repeat(count) { index ->
