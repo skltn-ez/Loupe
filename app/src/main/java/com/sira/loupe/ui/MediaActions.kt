@@ -34,7 +34,12 @@ fun shareMedia(context: Context, items: List<MediaItem>) {
     }
     send.type = ViewerActions.shareMime(items)
     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, null))
+    try {
+        context.startActivity(Intent.createChooser(send, null))
+    } catch (_: SecurityException) {
+        // A file opened from an app that lets Loupe view it but not pass it on.
+        Toast.makeText(context, "This file can't be shared from here", Toast.LENGTH_LONG).show()
+    }
 }
 
 /**

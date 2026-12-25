@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -93,7 +93,7 @@ private class SelectionDrag(
     private val gridState: LazyGridState,
     private val selection: SelectionViewModel,
 ) {
-    var scrollSpeed by mutableStateOf(0f)
+    var scrollSpeed by mutableFloatStateOf(0f)
         private set
     var maxScroll = 0f
 

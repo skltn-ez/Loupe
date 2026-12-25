@@ -19,7 +19,7 @@ object DateScroll {
 
     /** The day of every grid position, headers included. */
     fun timelineDates(entries: List<TimelineEntry>): List<LocalDate> {
-        var date = LocalDate.EPOCH
+        var date = LocalDate.ofEpochDay(0)
         return entries.map { entry ->
             if (entry is TimelineEntry.Header) date = entry.date
             date

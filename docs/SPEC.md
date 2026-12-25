@@ -29,6 +29,7 @@ Settings and Viewer:
 4. Album — thumbnail grid, 3 per row unless settings say otherwise, newest first; videos show a duration pill.
 5. Viewer — pager over the media source it was opened from.
 6. Settings — opened by the gear pill on each tab. See "Settings".
+7. Trash — opened from settings. See "Trash".
 
 ## Media model
 `id`, `contentUri`, `isVideo`, `dateTaken` (nullable; fallback `dateAdded`),
@@ -78,18 +79,47 @@ starts at the rotation picked in settings (Auto by default).
 - Delete: MediaStore.createTrashRequest (system confirm, recoverable 30 days), then
   remove from pager.
 
+## Picking several items
+- Long-press a thumbnail in any grid to pick it; keep the finger down and drag to pick
+  everything in between, dragging back lets go again. Holding near the top or bottom
+  scrolls on. Then taps pick and unpick.
+- The header shows the count and a close pill, the nav bar makes way for the action group:
+  share (up to 500, `ACTION_SEND_MULTIPLE`), favorite (removes the heart if all have one),
+  trash (one system confirmation, up to 2000).
+- Back or close ends it; so does favoriting or trashing. Sharing keeps the picks.
+- The logic is in `ui/selection` and knows nothing about the grid's layout.
+
+## Trash
+Everything Android still has in its trash, last trashed first, with the days left on each
+thumbnail. Tap (or long-press and drag) to pick, then "Restore": the system confirms and
+the items go back where they were. Loupe never deletes for good. Hearts are dropped when
+an item is trashed and do not come back.
+
+## Moving through a grid
+- Pinch a grid to change photos per row (saved, same as the setting). The pinched row stays
+  in place.
+- A handle on the right edge shows while scrolling, in grids at least 3 screens long.
+  Dragging it moves through the whole grid, naming the month and marking where each year
+  starts.
+
+## Opening from other apps
+Loupe is offered for `content:` photos and videos (`OpenActivity`, `ACTION_VIEW`). It shows
+the one item in the viewer, in the other app's task, without asking for media access; back,
+or swiping a video down, returns there. Favorite and trash show only if the item is in the
+phone's library and Loupe may see it. No miniplayer.
+
 ## Settings
 Saved on every change (`settings/`, SharedPreferences) and applied at once. Unknown stored
 values read as the default.
 - Look: accent (blue `#7AA7FF` / green `#8FD3B6` / orange `#F2B880`), photos per row
-  (**3** / 4 / 5).
+  (2 / **3** / 4 / 5).
 - Viewer: double-tap zoom (2x / **2.5x** / 3x), starting rotation (**Auto** / Portrait /
   Landscape).
 - Videos: play automatically (**on**), start muted (**off**), loop (**on**). Start muted
   only picks how a viewer starts: muting by hand lasts from video to video. A video coming
   back from the miniplayer keeps its play and mute state.
 - App: photo access (re-requests, or opens app settings when access is already full),
-  version.
+  trash, version.
 
 ## Permissions
 READ_MEDIA_IMAGES + READ_MEDIA_VIDEO (runtime). If only partial access
@@ -181,5 +211,7 @@ Editing, search, timeline, cloud sync, trimming, saving zoomed frames.
   (`MediaStore.createTrashRequest` system confirmation; on confirm remove from
   pager immediately — next item, or previous if last, back if empty — and drop
   from favorites; never permanent delete).
-- **0.5 (this phase):** polish, built-in video player with miniplayer, frosted look,
+- **0.5:** DONE — polish, built-in video player with miniplayer, frosted look,
   settings.
+- **0.6 (this phase):** picking several items, trash screen, pinch to resize and date handle,
+  opening from other apps.

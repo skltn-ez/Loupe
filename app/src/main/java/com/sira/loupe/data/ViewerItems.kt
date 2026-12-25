@@ -7,9 +7,11 @@ object ViewerItems {
         source: ViewerSource,
         allMedia: List<MediaItem>,
         album: Album?,
+        opened: MediaItem? = null,
     ): List<MediaItem> = when (source) {
         ViewerSource.All -> allMedia
         ViewerSource.Videos -> TimelineGrouper.videosOnly(allMedia)
+        ViewerSource.Opened -> listOfNotNull(opened)
         is ViewerSource.Album -> album?.items ?: emptyList()
     }
 

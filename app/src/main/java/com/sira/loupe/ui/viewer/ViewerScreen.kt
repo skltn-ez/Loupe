@@ -115,6 +115,7 @@ fun ViewerScreen(
     playback: PlaybackViewModel,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    opened: MediaItem? = null,
 ) {
     val context = LocalContext.current
     val growOrigins = LocalGrowOrigins.current
@@ -122,7 +123,7 @@ fun ViewerScreen(
     val viewModel: ViewerViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
-                ViewerViewModel(repository, source, playback::onViewerClosed)
+                ViewerViewModel(repository, source, opened, playback::onViewerClosed)
             }
         },
     )
@@ -147,11 +148,16 @@ fun ViewerScreen(
                 onBack = onBack,
                 playback = playback,
                 onOpenVideo = { item -> playback.openInViewer(item, viewModel) },
-                onMinimize = { item ->
-                    // Ignore repeat taps while this screen fades out.
-                    if (playback.mini == null) {
-                        playback.minimize(MiniVideo(item, source))
-                        onBack()
+                // An opened file has no other screen for a miniplayer to float over.
+                onMinimize = if (opened != null) {
+                    null
+                } else {
+                    { item ->
+                        // Ignore repeat taps while this screen fades out.
+                        if (playback.mini == null) {
+                            playback.minimize(MiniVideo(item, source))
+                            onBack()
+                        }
                     }
                 },
                 onItemViewed = { item ->
@@ -174,7 +180,7 @@ private fun ViewerPager(
     onBack: () -> Unit,
     playback: PlaybackViewModel,
     onOpenVideo: (MediaItem) -> Unit,
-    onMinimize: (MediaItem) -> Unit,
+    onMinimize: ((MediaItem) -> Unit)?,
     onItemViewed: (MediaItem) -> Unit,
     isFavorite: (MediaItem) -> Boolean,
     onShare: (MediaItem) -> Unit,
@@ -371,8 +377,10 @@ private fun ViewerPager(
                         PillBackButton(onClick = onBack)
                         Box(modifier = Modifier.weight(1f)) {
                             CounterPill(
+                                // One item needs no count, only its zoom.
                                 zoomState = zoomStates[pagerState.currentPage],
-                                counter = Labels.counter(pagerState.currentPage + 1, items.size),
+                                counter = Labels.counter(pagerState.currentPage + 1, items.size)
+                                    .takeIf { items.size > 1 },
                             )
                         }
                         if (isCurrentVideo) {
@@ -458,11 +466,13 @@ private fun ViewerPager(
                                     playback.cycleSpeed()
                                 },
                             )
-                            PillIconButton(
-                                icon = Icons.Filled.PictureInPictureAlt,
-                                contentDescription = "Miniplayer",
-                                onClick = { onMinimize(videoItem) },
-                            )
+                            if (onMinimize != null) {
+                                PillIconButton(
+                                    icon = Icons.Filled.PictureInPictureAlt,
+                                    contentDescription = "Miniplayer",
+                                    onClick = { onMinimize(videoItem) },
+                                )
+                            }
                         }
                     }
 
@@ -479,11 +489,11 @@ private fun ViewerPager(
                             onFavorite = {
                                 interactWithControls()
                                 onFavorite(actionItem)
-                            },
+                            }.takeIf { actionItem.inLibrary },
                             onTrash = {
                                 interactWithControls()
                                 requestTrash(actionItem)
-                            },
+                            }.takeIf { actionItem.inLibrary },
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
@@ -537,7 +547,7 @@ private fun ViewerPager(
                     playback = playback,
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
-                    onMinimize = { onMinimize(item) },
+                    onMinimize = { onMinimize?.invoke(item) ?: onBack() },
                 )
             } else {
                 PhotoPage(
@@ -555,14 +565,14 @@ private fun ViewerPager(
 @Composable
 private fun CounterPill(
     zoomState: ZoomableState?,
-    counter: String,
+    counter: String?,
     modifier: Modifier = Modifier,
 ) {
     val zoom = zoomState?.contentTransformation
         ?.takeIf { it.isSpecified }
         ?.let { Labels.zoomBadge(it.scaleMetadata.userZoom) }
     PillLabel(
-        text = zoom ?: counter,
+        text = zoom ?: counter ?: return,
         modifier = modifier,
         height = 44.dp,
         contentPadding = PaddingValues(horizontal = 16.dp),

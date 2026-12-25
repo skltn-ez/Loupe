@@ -39,6 +39,20 @@ class MediaStoreRepository(
         queryLibrary().items
     }
 
+    override suspend fun findMedia(link: MediaLink): MediaItem? = withContext(Dispatchers.IO) {
+        val onlyThis = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns._ID} = ?")
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(link.id.toString()))
+        }
+        val resolver = context.contentResolver
+        val found = if (link.isVideo) {
+            queryVideos(resolver, onlyThis)
+        } else {
+            queryImages(resolver, onlyThis)
+        }
+        found?.firstOrNull()
+    }
+
     override suspend fun loadTrash(): List<MediaItem> = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val onlyTrashed = Bundle().apply {

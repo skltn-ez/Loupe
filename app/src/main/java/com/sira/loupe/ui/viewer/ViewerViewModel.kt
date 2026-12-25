@@ -22,6 +22,7 @@ data class ViewerUiState(
 class ViewerViewModel(
     private val repository: MediaRepository,
     sourceKey: String,
+    opened: MediaItem?,
     private val onClosed: (viewer: Any) -> Unit,
 ) : ViewModel() {
 
@@ -36,14 +37,14 @@ class ViewerViewModel(
 
     init {
         viewModelScope.launch {
-            val all = repository.loadAllMedia()
+            val all = if (opened == null) repository.loadAllMedia() else emptyList()
             val album = if (source is ViewerSource.Album) {
                 repository.loadAlbum(source.albumId)
             } else {
                 null
             }
             _state.value = ViewerUiState(
-                items = ViewerItems.resolve(source, all, album),
+                items = ViewerItems.resolve(source, all, album, opened),
                 isLoading = false,
             )
         }

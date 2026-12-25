@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -81,12 +80,12 @@ import com.sira.loupe.ui.components.frostSource
 import com.sira.loupe.ui.components.headerClearance
 import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
+import com.sira.loupe.ui.player.rememberPlayback
 import com.sira.loupe.ui.settings.SettingsScreen
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.GrowOrigins
 import com.sira.loupe.ui.theme.LocalGrowOrigins
-import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
@@ -153,27 +152,11 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     val settingsStore = (context.applicationContext as LoupeApp).settingsStore
 
     // Shared by every viewer and the miniplayer, so it lives above both.
-    val playback: PlaybackViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { PlaybackViewModel(context.applicationContext) { settingsStore.settings.value } }
-        },
-    )
-    val settings = LocalSettings.current
-    LaunchedEffect(settings.loop) { playback.applyLoop() }
-    val view = LocalView.current
-    DisposableEffect(view, playback.isPlaying) {
-        view.keepScreenOn = playback.isPlaying
-        onDispose { view.keepScreenOn = false }
-    }
+    val playback = rememberPlayback(settingsStore)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> snapshot = snapshotPermissions(context)
-                Lifecycle.Event.ON_START -> playback.onAppStart()
-                Lifecycle.Event.ON_STOP -> playback.onAppStop()
-                else -> {}
-            }
+            if (event == Lifecycle.Event.ON_RESUME) snapshot = snapshotPermissions(context)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }

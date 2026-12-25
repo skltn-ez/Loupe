@@ -21,6 +21,14 @@ class ViewerItemsTest {
         )
 
     @Test
+    fun `a file opened by another app is on its own`() {
+        val opened = item(9)
+        val source = ViewerSource.decode(ViewerSource.Opened.encode())
+        assertEquals(listOf(opened), ViewerItems.resolve(source, emptyList(), null, opened))
+        assertTrue(ViewerItems.resolve(source, emptyList(), null).isEmpty())
+    }
+
+    @Test
     fun `All resolves the full list unchanged`() {
         val items = listOf(item(3), item(2), item(1))
         val resolved = ViewerItems.resolve(ViewerSource.All, items, null)
