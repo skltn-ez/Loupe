@@ -29,15 +29,24 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 
 val PillShape = RoundedCornerShape(percent = 50)
 
-/** One of Loupe's own icons. */
+/** One of Loupe's own icons, with thinner lines on a plate. */
 @Composable
-fun loupeIcon(@DrawableRes id: Int): ImageVector = ImageVector.vectorResource(id)
+fun loupeIcon(@DrawableRes id: Int): ImageVector {
+    val icon = ImageVector.vectorResource(id)
+    if (LocalPlate.current == null) return icon
+    return remember(icon) { icon.withLines(PLATE_LINES) }
+}
+
+private const val PLATE_LINES = 1.5f
+
+@Composable
+private fun pillStyle(): TextStyle =
+    if (LocalPlate.current == null) LoupeType.pill else LoupeType.plate
 
 /** Icon and label button: glass, or a flat [fill] with [ink] on it. */
 @Composable
@@ -47,9 +56,9 @@ fun PillButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     fill: Color? = null,
-    ink: Color = GlassInk,
+    ink: Color = pillInk(fill),
     height: Dp = 44.dp,
-    style: TextStyle = LoupeType.pill,
+    style: TextStyle = pillStyle(),
     contentPadding: PaddingValues = PaddingValues(
         start = if (icon == null) 16.dp else 13.dp,
         end = 16.dp,
@@ -117,10 +126,10 @@ fun PillIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = GlassInk,
+    fill: Color? = null,
+    tint: Color = pillInk(fill),
     size: Dp = 44.dp,
     iconSize: Dp = if (size <= 44.dp) 20.dp else size * 0.42f,
-    fill: Color? = null,
     width: Dp = size,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -168,14 +177,14 @@ fun PillLabel(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = GlassInk,
+                tint = pillInk(fill),
                 modifier = Modifier.size(16.dp),
             )
         }
         Text(
             text = text,
-            color = GlassInk,
-            style = if (height < 32.dp) LoupeType.tile else LoupeType.pill,
+            color = pillInk(fill),
+            style = if (height < 32.dp) LoupeType.tile else pillStyle(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

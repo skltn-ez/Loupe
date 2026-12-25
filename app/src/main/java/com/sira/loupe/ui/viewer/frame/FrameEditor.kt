@@ -43,10 +43,12 @@ import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
 import com.sira.loupe.data.FrameShape
 import com.sira.loupe.ui.components.IconRow
+import com.sira.loupe.ui.components.LocalPlate
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
@@ -144,6 +146,8 @@ private fun ShapePicker(
     onSelect: (FrameShape) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val solid = LocalPlate.current?.ink ?: Color.White
+    val onSolid = LocalPlate.current?.onInk ?: GlassInk
     Row(
         modifier = modifier
             .frosted(PillShape)
@@ -152,7 +156,7 @@ private fun ShapePicker(
     ) {
         FrameShape.entries.forEach { shape ->
             val fill by animateColorAsState(
-                if (shape == selected) Color.White else Color.White.copy(alpha = 0f),
+                if (shape == selected) solid else solid.copy(alpha = 0f),
                 label = "shapeFill",
             )
             Box(
@@ -172,7 +176,7 @@ private fun ShapePicker(
                 Text(
                     text = shape.label,
                     style = LoupeType.group,
-                    color = GlassInk,
+                    color = if (shape == selected) onSolid else pillInk(),
                     maxLines = 1,
                 )
             }
@@ -208,7 +212,7 @@ fun LockMenu(
                         exit = scaleOut(Motion.menu, 0.9f, MenuOrigin),
                     )
                     .statusBarsPadding()
-                    .padding(start = 16.dp, top = 55.dp)
+                    .padding(start = 16.dp, top = 59.dp)
                     .width(280.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(LocalSkin.current.card)

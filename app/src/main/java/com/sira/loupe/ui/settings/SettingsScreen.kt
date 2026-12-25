@@ -1,6 +1,7 @@
 package com.sira.loupe.ui.settings
 
 import android.provider.Settings
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -398,10 +399,12 @@ private fun SegmentText(text: String) {
 }
 
 @Composable
-fun rotationIcon(rotation: ViewerRotation): ImageVector = loupeIcon(
+fun rotationIcon(rotation: ViewerRotation): ImageVector = loupeIcon(rotationIconId(rotation))
+
+@DrawableRes
+fun rotationIconId(rotation: ViewerRotation): Int =
     when (rotation) {
         ViewerRotation.Auto -> R.drawable.ic_auto
         ViewerRotation.Portrait -> R.drawable.ic_portrait
         ViewerRotation.Landscape -> R.drawable.ic_landscape
-    },
-)
+    }

@@ -37,6 +37,7 @@ object LoupeType {
     val day = style(15, 20, FontWeight.SemiBold)
     val button = style(15, 20, FontWeight.SemiBold)
     val pill = style(13, 18, FontWeight.SemiBold)
+    val plate = style(13, 18, FontWeight.Medium)
     val tile = style(12, 16, FontWeight.SemiBold)
 }
 

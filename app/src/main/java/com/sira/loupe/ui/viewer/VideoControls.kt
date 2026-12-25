@@ -41,18 +41,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
 import com.sira.loupe.data.MediaGrouper
+import com.sira.loupe.ui.components.LocalPlate
 import com.sira.loupe.ui.components.PillIconButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LoupeType
 import kotlin.math.roundToInt
-
-private val TrackColor = Color.Black.copy(alpha = 0.25f)
-private val KnobColor = Color.White
 
 /** Center row: back 10 s, play/pause, forward 10 s. */
 @Composable
@@ -64,39 +63,41 @@ fun PlayControls(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PillIconButton(
             icon = Icons.Filled.Replay10,
             contentDescription = "Back 10 seconds",
             onClick = { onSkip(-PlaybackMath.SKIP_MS) },
-            size = 52.dp,
+            size = 48.dp,
         )
         PillIconButton(
             icon = loupeIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
             contentDescription = if (isPlaying) "Pause" else "Play",
             onClick = onTogglePlay,
-            size = 72.dp,
+            size = 60.dp,
         )
         PillIconButton(
             icon = Icons.Filled.Forward10,
             contentDescription = "Forward 10 seconds",
             onClick = { onSkip(PlaybackMath.SKIP_MS) },
-            size = 52.dp,
+            size = 48.dp,
         )
     }
 }
 
-/** Shows the playback speed and steps to the next one; solid when not 1x. */
+/** Shows the playback speed and steps to the next one; in reversed colors when not 1x. */
 @Composable
 fun SpeedButton(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val changed = speed != 1f
+    val plate = LocalPlate.current
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .pressScale(interactionSource)
             .size(48.dp)
-            .frosted(CircleShape, fill = if (speed == 1f) null else Color.White)
+            .frosted(CircleShape, fill = if (changed) plate?.ink ?: Color.White else null)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -108,14 +109,14 @@ fun SpeedButton(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier
     ) {
         Text(
             text = PlaybackMath.speedLabel(speed),
-            style = LoupeType.pill,
-            color = GlassInk,
+            style = LoupeType.plate,
+            color = if (changed) plate?.onInk ?: GlassInk else pillInk(),
         )
     }
 }
 
 /**
- * Time, track with a white knob, length and, while [looping], the loop icon. Dragging
+ * Time, track with a knob, length and, while [looping], the loop icon. Dragging
  * seeks; [onScrubStart]/[onScrubEnd] bracket the gesture so the host can pause auto-hide.
  */
 @Composable
@@ -141,7 +142,7 @@ fun ScrubberPill(
         Text(
             text = MediaGrouper.formatDuration(positionMs),
             style = LoupeType.tile,
-            color = GlassInk,
+            color = pillInk(),
         )
         ScrubberTrack(
             positionMs = positionMs,
@@ -156,13 +157,13 @@ fun ScrubberPill(
         Text(
             text = MediaGrouper.formatDuration(durationMs),
             style = LoupeType.tile,
-            color = GlassInk,
+            color = pillInk(),
         )
         if (looping) {
             Icon(
                 imageVector = loupeIcon(R.drawable.ic_loop),
                 contentDescription = "Looping",
-                tint = GlassInk,
+                tint = pillInk(),
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -189,6 +190,7 @@ private fun ScrubberTrack(
     fun fractionAt(x: Float, width: Int): Float =
         if (width > 0) (x / width).coerceIn(0f, 1f) else 0f
 
+    val ink = pillInk()
     BoxWithConstraints(modifier = modifier) {
         val widthPx = constraints.maxWidth
 
@@ -196,15 +198,15 @@ private fun ScrubberTrack(
             modifier = Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
-                .height(4.dp)
+                .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(TrackColor),
+                .background(ink.copy(alpha = 0.25f)),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
-                    .height(4.dp)
-                    .background(GlassInk),
+                    .height(3.dp)
+                    .background(ink),
             )
         }
 
@@ -212,16 +214,16 @@ private fun ScrubberTrack(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .offset {
-                    val knobRadius = 8.dp.toPx()
+                    val knobRadius = 6.dp.toPx()
                     IntOffset(
                         x = (fraction * widthPx - knobRadius).roundToInt()
                             .coerceIn(0, (widthPx - knobRadius * 2).roundToInt().coerceAtLeast(0)),
                         y = 0,
                     )
                 }
-                .size(16.dp)
+                .size(12.dp)
                 .clip(CircleShape)
-                .background(KnobColor),
+                .background(ink),
         )
 
         Box(

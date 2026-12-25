@@ -99,16 +99,17 @@ fun SavedPhotoNote(
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val page = constraints
+        val noteBottom = if (maxHeight < STRIP_MIN_HEIGHT) NoteBottom else NoteBottom + 54.dp
         val density = LocalDensity.current
         val bottom = WindowInsets.navigationBars.getBottom(density)
-        val to = remember(photo, page, bottom, density) {
+        val to = remember(photo, page, bottom, noteBottom, density) {
             with(density) {
                 val scale = min(72.dp.toPx() / photo.from.width, 104.dp.toPx() / photo.from.height)
                 val width = photo.from.width * scale
                 val height = photo.from.height * scale
                 Box4(
                     left = 16.dp.toPx() + (72.dp.toPx() - width) / 2,
-                    top = page.maxHeight - bottom - NoteBottom.toPx() - height,
+                    top = page.maxHeight - bottom - noteBottom.toPx() - height,
                     width = width,
                     height = height,
                 )
@@ -142,7 +143,7 @@ fun SavedPhotoNote(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
-                .padding(start = 100.dp, end = 16.dp, bottom = NoteBottom)
+                .padding(start = 100.dp, end = 16.dp, bottom = noteBottom)
                 .widthIn(max = 320.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
@@ -172,8 +173,8 @@ fun SavedPhotoNote(
 
 private const val SHOWN_MS = 4_200L
 
-/** Above the action pill and the scrubber. */
-private val NoteBottom = 128.dp
+/** Above the action pill and the scrubber; the strip between them takes 54dp more. */
+private val NoteBottom = 142.dp
 
 /** The saved photo by itself, over the video it came from. */
 @Composable
@@ -190,6 +191,7 @@ fun SavedPhotoPage(photo: SavedPhoto?, onClose: () -> Unit) {
         if (shown != null) {
             GlassScreen(
                 background = Color.Black,
+                plate = viewerPlate(),
                 overlay = {
                     Row(
                         modifier = Modifier
