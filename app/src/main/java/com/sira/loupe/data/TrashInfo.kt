@@ -11,9 +11,12 @@ object TrashInfo {
             compareByDescending<MediaItem> { it.expiresAt ?: 0L }.thenByDescending { it.id },
         )
 
-    /** Whole days until [item] is deleted, 0 on the last one. Null if Android gave no date. */
+    /**
+     * Days until [item] is deleted, a started one counting in full: 30 just after trashing,
+     * 1 during the last 24 hours, 0 once due. Null if Android gave no date.
+     */
     fun daysLeft(item: MediaItem, nowMs: Long): Int? {
         val seconds = (item.expiresAt ?: return null) - nowMs / 1000L
-        return (seconds / DAY_SECONDS).coerceAtLeast(0L).toInt()
+        return ((seconds + DAY_SECONDS - 1) / DAY_SECONDS).coerceAtLeast(0L).toInt()
     }
 }
