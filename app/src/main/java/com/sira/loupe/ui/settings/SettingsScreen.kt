@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Loop
@@ -81,6 +82,7 @@ fun SettingsScreen(
     hasFullAccess: Boolean,
     onChange: ((LoupeSettings) -> LoupeSettings) -> Unit,
     onManageAccess: () -> Unit,
+    onOpenTrash: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -166,6 +168,11 @@ fun SettingsScreen(
                     title = "Photo access",
                     detail = if (hasFullAccess) "All photos and videos" else "Some photos and videos",
                 ) { PillButton(text = "Manage", onClick = onManageAccess) }
+                SettingRow(
+                    icon = Icons.Outlined.Delete,
+                    title = "Trash",
+                    detail = "Restore deleted items",
+                ) { PillButton(text = "Open", onClick = onOpenTrash) }
                 SettingRow(Icons.Outlined.Info, "Version") {
                     Text(text = version, color = TextSecondary, fontSize = 14.sp)
                 }

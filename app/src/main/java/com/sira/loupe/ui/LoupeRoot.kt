@@ -90,6 +90,8 @@ import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
+import com.sira.loupe.ui.trash.TrashScreen
+import com.sira.loupe.ui.trash.TrashViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
 
 // EdgeBlur gradient: #0E0E0E alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
@@ -291,6 +293,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabStep(): Int {
 }
 
 private const val SETTINGS_ROUTE = "settings"
+private const val TRASH_ROUTE = "trash"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
@@ -464,8 +467,22 @@ private fun LoupeNavHost(
                 hasFullAccess = hasFullAccess,
                 onChange = settingsStore::update,
                 onManageAccess = onManageAccess,
+                onOpenTrash = { navController.navigate(TRASH_ROUTE) { launchSingleTop = true } },
                 onBack = { navController.popBackStack() },
             )
+        }
+        composable(
+            route = TRASH_ROUTE,
+            enterTransition = { Motion.growEnter(GrowOrigin.Center) },
+            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+        ) { backStackEntry ->
+            val viewModel: TrashViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry,
+                factory = viewModelFactory {
+                    initializer { TrashViewModel(repository) }
+                },
+            )
+            TrashScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
         composable(
             route = VIEWER_ROUTE,

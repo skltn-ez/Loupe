@@ -11,6 +11,8 @@ data class MediaItem(
     val height: Int,
     val bucketId: Long?,
     val bucketName: String?,
+    /** When Android deletes it for good, in epoch seconds; only for items in the trash. */
+    val expiresAt: Long? = null,
 )
 
 data class Album(

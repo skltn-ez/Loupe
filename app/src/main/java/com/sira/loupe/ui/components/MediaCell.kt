@@ -42,7 +42,8 @@ import com.sira.loupe.ui.theme.OnAccent
 
 /**
  * Square thumbnail cell with a duration pill on videos. While items are being picked,
- * [selected] is not null and a tap calls [onSelect] instead of opening.
+ * [selected] is not null and a tap calls [onSelect] instead of opening. [note] is an
+ * extra label in the other bottom corner.
  */
 @Composable
 fun MediaCell(
@@ -51,6 +52,7 @@ fun MediaCell(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
+    note: String? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val cell = remember { CellBounds() }
@@ -94,6 +96,15 @@ fun MediaCell(
                 selected = selected,
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .padding(6.dp),
+            )
+        }
+        if (note != null) {
+            PillLabel(
+                text = note,
+                containerColor = GlassLabel,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
                     .padding(6.dp),
             )
         }
