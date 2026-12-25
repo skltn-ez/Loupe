@@ -1,5 +1,6 @@
 package com.sira.loupe.ui.viewer.frame
 
+import android.graphics.Rect as AndroidRect
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -23,7 +24,9 @@ import androidx.compose.ui.util.lerp
 import com.sira.loupe.data.FrameRect
 import com.sira.loupe.data.FrameShape
 import com.sira.loupe.data.LockedFrame
+import com.sira.loupe.ui.player.VideoPlace
 import com.sira.loupe.ui.theme.Motion
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -106,6 +109,22 @@ class VideoFrameState(
             } else {
                 aspect
             }
+        }
+
+    /** Where the picture is on the page, which fills the screen. */
+    internal val placeOnPage: VideoPlace?
+        get() {
+            if (!isLaidOut) return null
+            val box = FrameMath.fitted(shownAspect, page.width, page.height)
+            return VideoPlace(
+                AndroidRect(
+                    box.left.roundToInt(),
+                    box.top.roundToInt(),
+                    (box.left + box.width).roundToInt(),
+                    (box.top + box.height).roundToInt(),
+                ),
+                shownAspect,
+            )
         }
 
     private fun lookOf(view: FrameView): FrameLook {

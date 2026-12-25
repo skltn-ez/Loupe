@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,6 +132,8 @@ fun PillIconButton(
     size: Dp = 44.dp,
     iconSize: Dp = if (size <= 44.dp) 20.dp else size * 0.42f,
     width: Dp = size,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
@@ -138,10 +141,12 @@ fun PillIconButton(
             .pressScale(interactionSource)
             .size(width, size)
             .frosted(PillShape, fill = fill)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 role = Role.Button,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,

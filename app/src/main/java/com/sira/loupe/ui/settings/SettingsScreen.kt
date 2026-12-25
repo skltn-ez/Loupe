@@ -1,5 +1,7 @@
 package com.sira.loupe.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
@@ -37,7 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sira.loupe.R
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.settings.LoupeSettings
@@ -160,6 +166,7 @@ fun SettingsScreen(
                 if (settings.loop) "Starts over at the end" else "Stops at the end",
                 settings.loop,
             ) { on -> onChange { it.copy(loop = on) } }
+            FloatingRow()
         }
         RowGroup("App") {
             LinkRow(
@@ -177,6 +184,29 @@ fun SettingsScreen(
             IconRow(loupeIcon(R.drawable.ic_info), "Version", version)
         }
     }
+}
+
+/** Opens Android's page for the permission that Loupe's own floating video needs. */
+@Composable
+private fun FloatingRow() {
+    val context = LocalContext.current
+    var isAllowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isAllowed = Settings.canDrawOverlays(context)
+    }
+    LinkRow(
+        icon = loupeIcon(R.drawable.ic_mini),
+        title = "Float over other apps",
+        note = if (isAllowed) "With Loupe's own buttons" else "Allow for Loupe's own buttons",
+        onClick = {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.fromParts("package", context.packageName, null),
+                ),
+            )
+        },
+    )
 }
 
 /** A scrolling page with its title beside the floating back button. */

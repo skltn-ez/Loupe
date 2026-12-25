@@ -53,12 +53,15 @@ import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LoupeType
 import kotlin.math.roundToInt
 
-/** Center row: back 10 s, play/pause, forward 10 s. */
+/** Center row: back 10 s, play/pause, forward 10 s. Holding the outer two changes the video. */
 @Composable
 fun PlayControls(
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
     onSkip: (deltaMs: Long) -> Unit,
+    /** Null where there is no such video. */
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -71,6 +74,8 @@ fun PlayControls(
             contentDescription = "Back 10 seconds",
             onClick = { onSkip(-PlaybackMath.SKIP_MS) },
             size = 48.dp,
+            onLongClick = onPrevious,
+            onLongClickLabel = "Previous video",
         )
         PillIconButton(
             icon = loupeIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
@@ -83,6 +88,8 @@ fun PlayControls(
             contentDescription = "Forward 10 seconds",
             onClick = { onSkip(PlaybackMath.SKIP_MS) },
             size = 48.dp,
+            onLongClick = onNext,
+            onLongClickLabel = "Next video",
         )
     }
 }

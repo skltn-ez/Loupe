@@ -1,5 +1,6 @@
 package com.sira.loupe.ui.player
 
+import android.graphics.Rect
 import android.view.TextureView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -15,9 +16,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,9 +51,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.viewinterop.AndroidView
 import com.sira.loupe.R
 import com.sira.loupe.ui.components.PillIconButton
@@ -57,11 +64,11 @@ import com.sira.loupe.ui.components.loupeIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val MiniShape = RoundedCornerShape(16.dp)
+internal val MiniShape = RoundedCornerShape(16.dp)
 
 /** The video under it moves all the time, so its buttons go without the blur. */
 private val MiniButtonFill = Color.White.copy(alpha = 0.6f)
-private val LongEdge = 208.dp
+internal val LongEdge = 208.dp
 
 /** Keeps the miniplayer clear of the nav bar, the back-to-top button and the viewer's bar. */
 private val BottomClearance = 122.dp
@@ -89,15 +96,7 @@ fun MiniPlayer(
     ) { video ->
         if (video != null) {
             // Remembered so the box keeps its shape while it animates out.
-            val aspect = remember(video) {
-                val size = playback.displaySize(video.item)
-                when {
-                    size != null -> size.width / size.height
-                    video.item.width > 0 && video.item.height > 0 ->
-                        video.item.width.toFloat() / video.item.height
-                    else -> 16f / 9f
-                }
-            }
+            val aspect = remember(video) { playback.shownAspect(video.item) }
             MiniPlayerBox(
                 aspect = aspect,
                 playback = playback,
@@ -135,6 +134,13 @@ private fun MiniPlayerBox(
             modifier = Modifier
                 .offset { position.value.round() }
                 .size(width.dp, height.dp)
+                .onGloballyPositioned {
+                    // In the floating window this is somewhere below it.
+                    if (playback.isFloating) return@onGloballyPositioned
+                    val place = it.boundsInWindow().roundToIntRect()
+                        .run { Rect(left, top, right, bottom) }
+                    playback.place = VideoPlace(place, aspect)
+                }
                 .shadow(12.dp, MiniShape)
                 .clip(MiniShape)
                 .background(Color.Black)
@@ -172,36 +178,84 @@ private fun MiniPlayerBox(
                 }
                 .clickable(onClickLabel = "Open video", onClick = onExpand),
         ) {
-            AndroidView(
-                factory = { context ->
-                    TextureView(context).also { playback.surface.attach(it) }
-                },
-                onRelease = { playback.surface.detach(it) },
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .aspectRatio(aspect, matchHeightConstraintsFirst = aspect < width / height),
+            MiniVideoContent(
+                aspect = aspect,
+                playback = playback,
+                // Over other apps, the video is shown elsewhere.
+                holdsVideo = { !playback.isFloating && !playback.isInWindow },
+                onClose = playback::closeMini,
             )
-            PillIconButton(
-                icon = loupeIcon(if (playback.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                contentDescription = if (playback.isPlaying) "Pause" else "Play",
-                onClick = playback::togglePlay,
-                modifier = Modifier.align(Alignment.Center),
-                fill = MiniButtonFill,
-            )
-            PillIconButton(
-                icon = loupeIcon(R.drawable.ic_close),
-                contentDescription = "Close miniplayer",
-                onClick = playback::closeMini,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp),
-                size = 32.dp,
-                iconSize = 16.dp,
-                fill = MiniButtonFill,
-            )
-            MiniProgress(playback, Modifier.align(Alignment.BottomStart))
         }
     }
+}
+
+/** A small video with its buttons: 10 seconds each way, or held, the previous or next video. */
+@Composable
+internal fun BoxScope.MiniVideoContent(
+    aspect: Float,
+    playback: PlaybackViewModel,
+    holdsVideo: () -> Boolean,
+    onClose: () -> Unit,
+) {
+    val (width, height) = PlaybackMath.miniSize(aspect, LongEdge.value)
+    AndroidView(
+        factory = ::TextureView,
+        update = {
+            playback.returns
+            if (holdsVideo()) playback.surface.attach(it)
+        },
+        onRelease = { playback.surface.detach(it) },
+        modifier = Modifier
+            .align(Alignment.Center)
+            .aspectRatio(aspect, matchHeightConstraintsFirst = aspect < width / height),
+    )
+    Row(
+        modifier = Modifier.align(Alignment.Center),
+        // A narrow window has just enough room for the three.
+        horizontalArrangement = Arrangement.spacedBy(if (width < 140f) 2.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PillIconButton(
+            icon = loupeIcon(R.drawable.ic_back10),
+            contentDescription = "Back 10 seconds",
+            onClick = { playback.skip(-PlaybackMath.SKIP_MS) },
+            size = 32.dp,
+            fill = MiniButtonFill,
+            onLongClick = { playback.step(-1) }.takeIf { playback.hasPrevious },
+            onLongClickLabel = "Previous video",
+        )
+        PillIconButton(
+            icon = loupeIcon(
+                if (playback.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
+            ),
+            contentDescription = if (playback.isPlaying) "Pause" else "Play",
+            onClick = playback::togglePlay,
+            size = 36.dp,
+            iconSize = 18.dp,
+            fill = MiniButtonFill,
+        )
+        PillIconButton(
+            icon = loupeIcon(R.drawable.ic_forward10),
+            contentDescription = "Forward 10 seconds",
+            onClick = { playback.skip(PlaybackMath.SKIP_MS) },
+            size = 32.dp,
+            fill = MiniButtonFill,
+            onLongClick = { playback.step(1) }.takeIf { playback.hasNext },
+            onLongClickLabel = "Next video",
+        )
+    }
+    PillIconButton(
+        icon = loupeIcon(R.drawable.ic_close),
+        contentDescription = "Close miniplayer",
+        onClick = onClose,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(6.dp),
+        size = 32.dp,
+        iconSize = 16.dp,
+        fill = MiniButtonFill,
+    )
+    MiniProgress(playback, Modifier.align(Alignment.BottomStart))
 }
 
 @Composable
