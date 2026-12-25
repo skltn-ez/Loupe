@@ -20,7 +20,8 @@ object NavBarMath {
 
     /** The back-to-top button floats this far above the bar. */
     const val TOP_BUTTON_GAP_DP = 8f
-    const val TOP_BUTTON_DP = 48f
+    const val TOP_BUTTON_WIDTH_DP = 64f
+    const val TOP_BUTTON_HEIGHT_DP = 44f
 
     // ---- layout ----
 

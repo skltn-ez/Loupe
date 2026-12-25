@@ -60,8 +60,8 @@ val LoupeTabs = listOf(
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
 
 /**
- * The three tabs on clear glass, always the same size and in the middle. A round back-to-top
- * button floats above it while [showTopButton].
+ * The three tabs on clear glass, always the same size and in the middle. A back-to-top pill
+ * floats above it while [showTopButton].
  */
 @Composable
 fun FloatingNavBar(
@@ -124,7 +124,8 @@ fun FloatingNavBar(
                         scaleX = 0.6f + 0.4f * top
                         scaleY = 0.6f + 0.4f * top
                     },
-                size = NavBarMath.TOP_BUTTON_DP.dp,
+                size = NavBarMath.TOP_BUTTON_HEIGHT_DP.dp,
+                width = NavBarMath.TOP_BUTTON_WIDTH_DP.dp,
                 iconSize = 22.dp,
             )
         }

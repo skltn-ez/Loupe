@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -111,7 +110,7 @@ fun PrimaryButton(
     )
 }
 
-/** Round button: glass, or a flat [fill] where there is nothing to blur. */
+/** Round button, or a pill when [width] is more than [size]: glass, or a flat [fill] where there is nothing to blur. */
 @Composable
 fun PillIconButton(
     icon: ImageVector,
@@ -122,13 +121,14 @@ fun PillIconButton(
     size: Dp = 44.dp,
     iconSize: Dp = if (size <= 44.dp) 20.dp else size * 0.42f,
     fill: Color? = null,
+    width: Dp = size,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .pressScale(interactionSource)
-            .size(size)
-            .frosted(CircleShape, fill = fill)
+            .size(width, size)
+            .frosted(PillShape, fill = fill)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
