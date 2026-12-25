@@ -1,0 +1,4 @@
+# Compiled ahead of time at install, so that the first start and scroll don't wait for it.
+# Compose and the other libraries bring their own profiles.
+HSPLcom/sira/loupe/**->**(**)**
+Lcom/sira/loupe/**;
