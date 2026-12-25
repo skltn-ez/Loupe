@@ -42,6 +42,12 @@ import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.components.ScreenHeader
 import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.grid.DateHandle
+import com.sira.loupe.ui.grid.DateScroll
+import com.sira.loupe.ui.grid.pinchToResize
+import com.sira.loupe.ui.selection.SelectionActions
+import com.sira.loupe.ui.selection.dragToSelect
+import com.sira.loupe.ui.selection.rememberSelection
 import com.sira.loupe.ui.theme.Accent
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.LocalSettings
@@ -54,6 +60,7 @@ fun TimelineScreen(
     videosOnly: Boolean,
     onOpenItem: (MediaItem, GrowOrigin) -> Unit,
     onOpenSettings: (backdropUri: String?) -> Unit,
+    onPhotosPerRow: (Int) -> Unit,
     returnKey: String,
     navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
@@ -89,12 +96,26 @@ fun TimelineScreen(
         }
     }
 
+    val dates = remember(state.entries) { DateScroll.timelineDates(state.entries) }
+    val selection = rememberSelection(state.items)
+    if (navFeed != null) {
+        DisposableEffect(navFeed, selection.isActive) {
+            navFeed.hidden = selection.isActive
+            onDispose { navFeed.hidden = false }
+        }
+    }
+
     val backdropUri = state.items.firstOrNull()?.contentUri
     FrostedScreen(
         backdropUri = backdropUri,
         modifier = modifier,
         overlay = {
-            ScreenHeader(
+            if (selection.isActive) {
+                ScreenHeader(
+                    title = Labels.selected(selection.keys.size),
+                    onClose = selection::clear,
+                )
+            } else ScreenHeader(
                 title = title,
                 count = when {
                     state.isLoading -> null
@@ -104,6 +125,8 @@ fun TimelineScreen(
                 countIcon = if (videosOnly) Icons.Outlined.Videocam else Icons.Outlined.Image,
                 onOpenSettings = { onOpenSettings(backdropUri) },
             )
+            DateHandle(gridState, dates, bottomSpace = 92.dp + bottomInset)
+            SelectionActions(selection, state.items, onTrashed = viewModel::refresh)
         },
     ) {
         when {
@@ -126,7 +149,12 @@ fun TimelineScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = gridModifier,
+                modifier = gridModifier
+                    .pinchToResize(gridState, onPhotosPerRow)
+                    .dragToSelect(gridState, selection) { position ->
+                        (state.entries.getOrNull(position) as? TimelineEntry.Media)
+                            ?.let { Favorites.keyFor(it.item) }
+                    },
             ) {
                 items(
                     items = state.entries,
@@ -158,6 +186,8 @@ fun TimelineScreen(
                         is TimelineEntry.Media -> MediaCell(
                             item = entry.item,
                             onOpen = { from -> onOpenItem(entry.item, from) },
+                            onSelect = { selection.toggle(entry.item) },
+                            selected = selection.selectedOrNull(entry.item),
                             modifier = Modifier.animateItem(),
                         )
                     }

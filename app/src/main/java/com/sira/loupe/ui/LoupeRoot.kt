@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -81,15 +80,17 @@ import com.sira.loupe.ui.components.frostSource
 import com.sira.loupe.ui.components.headerClearance
 import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
+import com.sira.loupe.ui.player.rememberPlayback
 import com.sira.loupe.ui.settings.SettingsScreen
 import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.GrowOrigins
 import com.sira.loupe.ui.theme.LocalGrowOrigins
-import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
+import com.sira.loupe.ui.trash.TrashScreen
+import com.sira.loupe.ui.trash.TrashViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
 
 // EdgeBlur gradient: #0E0E0E alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
@@ -151,27 +152,11 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
     val settingsStore = (context.applicationContext as LoupeApp).settingsStore
 
     // Shared by every viewer and the miniplayer, so it lives above both.
-    val playback: PlaybackViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { PlaybackViewModel(context.applicationContext) { settingsStore.settings.value } }
-        },
-    )
-    val settings = LocalSettings.current
-    LaunchedEffect(settings.loop) { playback.applyLoop() }
-    val view = LocalView.current
-    DisposableEffect(view, playback.isPlaying) {
-        view.keepScreenOn = playback.isPlaying
-        onDispose { view.keepScreenOn = false }
-    }
+    val playback = rememberPlayback(settingsStore)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> snapshot = snapshotPermissions(context)
-                Lifecycle.Event.ON_START -> playback.onAppStart()
-                Lifecycle.Event.ON_STOP -> playback.onAppStop()
-                else -> {}
-            }
+            if (event == Lifecycle.Event.ON_RESUME) snapshot = snapshotPermissions(context)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -225,7 +210,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                 )
             }
             AnimatedVisibility(
-                visible = showNavBar,
+                visible = showNavBar && !navFeed.hidden,
                 enter = Motion.fadeEnter,
                 exit = Motion.fadeExit,
             ) {
@@ -291,6 +276,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabStep(): Int {
 }
 
 private const val SETTINGS_ROUTE = "settings"
+private const val TRASH_ROUTE = "trash"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
@@ -359,6 +345,8 @@ private fun LoupeNavHost(
         settingsBackdrop = backdropUri
         navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
     }
+
+    fun setPhotosPerRow(count: Int) = settingsStore.update { it.copy(photosPerRow = count) }
     val repository = (context.applicationContext as LoupeApp).repository
 
     NavHost(
@@ -396,6 +384,7 @@ private fun LoupeNavHost(
                 videosOnly = false,
                 onOpenItem = { item, from -> openViewer("all", item, from) },
                 onOpenSettings = ::openSettings,
+                onPhotosPerRow = ::setPhotosPerRow,
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -430,6 +419,7 @@ private fun LoupeNavHost(
                 videosOnly = true,
                 onOpenItem = { item, from -> openViewer("videos", item, from) },
                 onOpenSettings = ::openSettings,
+                onPhotosPerRow = ::setPhotosPerRow,
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -451,6 +441,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
                 onOpenItem = { item, from -> openViewer("album-$albumId", item, from) },
+                onPhotosPerRow = ::setPhotosPerRow,
                 returnKey = "album-$albumId",
             )
         }
@@ -464,8 +455,22 @@ private fun LoupeNavHost(
                 hasFullAccess = hasFullAccess,
                 onChange = settingsStore::update,
                 onManageAccess = onManageAccess,
+                onOpenTrash = { navController.navigate(TRASH_ROUTE) { launchSingleTop = true } },
                 onBack = { navController.popBackStack() },
             )
+        }
+        composable(
+            route = TRASH_ROUTE,
+            enterTransition = { Motion.growEnter(GrowOrigin.Center) },
+            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+        ) { backStackEntry ->
+            val viewModel: TrashViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry,
+                factory = viewModelFactory {
+                    initializer { TrashViewModel(repository) }
+                },
+            )
+            TrashScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
         }
         composable(
             route = VIEWER_ROUTE,

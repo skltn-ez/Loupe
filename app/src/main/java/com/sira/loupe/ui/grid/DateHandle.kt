@@ -1,0 +1,186 @@
+package com.sira.loupe.ui.grid
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.UnfoldMore
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.sira.loupe.ui.components.PillLabel
+import com.sira.loupe.ui.components.PillShape
+import com.sira.loupe.ui.components.frosted
+import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.theme.Motion
+import com.sira.loupe.ui.theme.TextPrimary
+import java.time.LocalDate
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+private val HandleHeight = 48.dp
+private const val HIDE_AFTER_MS = 1500L
+
+/** Below this many screens of photos, plain scrolling is quick enough. */
+private const val MIN_SCREENS = 3
+
+/**
+ * Handle on the right edge that shows while the grid scrolls. Dragging it moves through
+ * the whole grid, naming the month and marking the years. [dates] has one day per grid
+ * position.
+ */
+@Composable
+fun BoxScope.DateHandle(gridState: LazyGridState, dates: List<LocalDate>, bottomSpace: Dp) {
+    var dragging by remember { mutableStateOf(false) }
+    var dragPosition by remember { mutableFloatStateOf(0f) }
+    // Fixed during a drag: the number of items on screen varies with the day headers.
+    var dragLastFirst by remember { mutableIntStateOf(0) }
+    var visible by remember { mutableStateOf(false) }
+
+    val lastFirst by remember(gridState) {
+        derivedStateOf {
+            gridState.layoutInfo.run { totalItemsCount - visibleItemsInfo.size }
+        }
+    }
+    val longEnough by remember(gridState) {
+        derivedStateOf {
+            gridState.layoutInfo.run {
+                visibleItemsInfo.isNotEmpty() &&
+                    totalItemsCount >= visibleItemsInfo.size * MIN_SCREENS
+            }
+        }
+    }
+
+    LaunchedEffect(gridState, dragging) {
+        snapshotFlow { gridState.isScrollInProgress || dragging }.collectLatest { moving ->
+            if (moving) {
+                visible = true
+            } else {
+                delay(HIDE_AFTER_MS)
+                visible = false
+            }
+        }
+    }
+    // Only the latest position matters; a slow frame skips the ones in between.
+    LaunchedEffect(gridState, dragging) {
+        if (!dragging) return@LaunchedEffect
+        snapshotFlow { DateScroll.index(dragPosition, dragLastFirst) }
+            .collectLatest { gridState.scrollToItem(it) }
+    }
+
+    AnimatedVisibility(
+        visible = visible && longEnough,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = headerClearance(), bottom = bottomSpace),
+        enter = Motion.fadeEnter,
+        exit = Motion.fadeExit,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxHeight()) {
+            val travel = with(LocalDensity.current) { (maxHeight - HandleHeight).toPx() }
+            fun gridPosition() = when {
+                !gridState.canScrollForward -> 1f
+                else -> DateScroll.position(gridState.firstVisibleItemIndex, lastFirst)
+            }
+            // Read while placing, so scrolling only moves the handle.
+            fun handleY() =
+                ((if (dragging) dragPosition else gridPosition()) * travel).roundToInt()
+
+            if (dragging) {
+                val marks = remember(dates, dragLastFirst, maxHeight) {
+                    DateScroll.yearMarks(dates, dragLastFirst, minGap = 30.dp / maxHeight)
+                }
+                marks.forEach { mark ->
+                    PillLabel(
+                        text = mark.year.toString(),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = (HandleHeight - 22.dp) / 2, end = 52.dp)
+                            .offset { IntOffset(0, (mark.position * travel).roundToInt()) },
+                    )
+                }
+                val date = dates.getOrNull(DateScroll.index(dragPosition, dragLastFirst))
+                if (date != null) {
+                    PillLabel(
+                        text = DateScroll.label(date),
+                        height = 40.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = (HandleHeight - 40.dp) / 2, end = 112.dp)
+                            .offset { IntOffset(0, handleY()) },
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset { IntOffset(0, handleY()) }
+                    .size(48.dp, HandleHeight)
+                    .systemGestureExclusion()
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta ->
+                            if (travel > 0f) {
+                                dragPosition = (dragPosition + delta / travel).coerceIn(0f, 1f)
+                            }
+                        },
+                        startDragImmediately = true,
+                        onDragStarted = {
+                            dragLastFirst = lastFirst
+                            dragPosition = gridPosition()
+                            dragging = true
+                        },
+                        onDragStopped = { dragging = false },
+                    )
+                    // TalkBack scrolls the grid itself.
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .width(28.dp)
+                        .fillMaxHeight()
+                        .frosted(PillShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.UnfoldMore,
+                        contentDescription = null,
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}

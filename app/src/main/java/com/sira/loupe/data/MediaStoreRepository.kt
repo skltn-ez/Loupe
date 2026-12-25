@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
 import com.sira.loupe.data.favorites.FavoritesStore
@@ -38,9 +39,34 @@ class MediaStoreRepository(
         queryLibrary().items
     }
 
-    override suspend fun setFavorite(item: MediaItem, favorite: Boolean) =
+    override suspend fun findMedia(link: MediaLink): MediaItem? = withContext(Dispatchers.IO) {
+        val onlyThis = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns._ID} = ?")
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(link.id.toString()))
+        }
+        val resolver = context.contentResolver
+        val found = if (link.isVideo) {
+            queryVideos(resolver, onlyThis)
+        } else {
+            queryImages(resolver, onlyThis)
+        }
+        found?.firstOrNull()
+    }
+
+    override suspend fun loadTrash(): List<MediaItem> = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val onlyTrashed = Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+        }
+        TrashInfo.sort(
+            queryImages(resolver, onlyTrashed).orEmpty() +
+                queryVideos(resolver, onlyTrashed).orEmpty(),
+        )
+    }
+
+    override suspend fun setFavorites(items: List<MediaItem>, favorite: Boolean) =
         withContext(Dispatchers.IO) {
-            favorites.setFavorite(Favorites.keyFor(item), favorite)
+            favorites.setFavorites(items.mapTo(HashSet()) { Favorites.keyFor(it) }, favorite)
         }
 
     /** Builds the Favorites album and prunes favorite ids no longer in MediaStore. */
@@ -78,14 +104,15 @@ class MediaStoreRepository(
         resolver: ContentResolver,
         collection: Uri,
         projection: Array<String>,
+        args: Bundle?,
     ): Cursor? = try {
-        resolver.query(collection, projection, null, null, null)
+        resolver.query(collection, projection, args, null)
     } catch (e: IllegalArgumentException) {
         Log.w("Loupe", "MediaStore is not ready", e)
         null
     }
 
-    private fun queryImages(resolver: ContentResolver): List<MediaItem>? {
+    private fun queryImages(resolver: ContentResolver, args: Bundle? = null): List<MediaItem>? {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Images.ImageColumns._ID,
@@ -95,9 +122,10 @@ class MediaStoreRepository(
             MediaStore.Images.ImageColumns.HEIGHT,
             MediaStore.Images.ImageColumns.BUCKET_ID,
             MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_EXPIRES,
         )
         val items = mutableListOf<MediaItem>()
-        val result = queryOrNull(resolver, collection, projection) ?: return null
+        val result = queryOrNull(resolver, collection, projection, args) ?: return null
         result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns._ID)
             val takenCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATE_TAKEN)
@@ -106,6 +134,7 @@ class MediaStoreRepository(
             val heightCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.HEIGHT)
             val bucketIdCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_ID)
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME)
+            val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 items += MediaItem(
@@ -119,13 +148,14 @@ class MediaStoreRepository(
                     height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
                     bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null,
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
+                    expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,
                 )
             }
         }
         return items
     }
 
-    private fun queryVideos(resolver: ContentResolver): List<MediaItem>? {
+    private fun queryVideos(resolver: ContentResolver, args: Bundle? = null): List<MediaItem>? {
         val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Video.VideoColumns._ID,
@@ -137,9 +167,10 @@ class MediaStoreRepository(
             MediaStore.Video.VideoColumns.ORIENTATION,
             MediaStore.Video.VideoColumns.BUCKET_ID,
             MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_EXPIRES,
         )
         val items = mutableListOf<MediaItem>()
-        val result = queryOrNull(resolver, collection, projection) ?: return null
+        val result = queryOrNull(resolver, collection, projection, args) ?: return null
         result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns._ID)
             val takenCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.DATE_TAKEN)
@@ -150,6 +181,7 @@ class MediaStoreRepository(
             val orientationCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.ORIENTATION)
             val bucketIdCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_ID)
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME)
+            val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val (width, height) = MediaGrouper.shownSize(
@@ -168,6 +200,7 @@ class MediaStoreRepository(
                     height = height,
                     bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null,
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
+                    expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,
                 )
             }
         }

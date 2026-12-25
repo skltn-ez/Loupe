@@ -1,14 +1,10 @@
 package com.sira.loupe.ui.viewer
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.MediaRepository
-import com.sira.loupe.data.ViewerActions
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.data.ViewerSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +22,7 @@ data class ViewerUiState(
 class ViewerViewModel(
     private val repository: MediaRepository,
     sourceKey: String,
+    opened: MediaItem?,
     private val onClosed: (viewer: Any) -> Unit,
 ) : ViewModel() {
 
@@ -40,30 +37,17 @@ class ViewerViewModel(
 
     init {
         viewModelScope.launch {
-            val all = repository.loadAllMedia()
+            val all = if (opened == null) repository.loadAllMedia() else emptyList()
             val album = if (source is ViewerSource.Album) {
                 repository.loadAlbum(source.albumId)
             } else {
                 null
             }
             _state.value = ViewerUiState(
-                items = ViewerItems.resolve(source, all, album),
+                items = ViewerItems.resolve(source, all, album, opened),
                 isLoading = false,
             )
         }
-    }
-
-    /**
-     * Share the item via ACTION_SEND + chooser with a read grant. [context]
-     * must be the activity: starting from the application context throws.
-     */
-    fun onShare(context: Context, item: MediaItem) {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = ViewerActions.shareMime(item.isVideo)
-            putExtra(Intent.EXTRA_STREAM, Uri.parse(item.contentUri))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(Intent.createChooser(send, null))
     }
 
     /** Toggle the heart; Room flow updates [favoriteIds] for instant UI. */

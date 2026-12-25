@@ -15,7 +15,7 @@ sealed interface TimelineEntry {
 
     /** [index] is the position in the flat, newest-first media list for this source. */
     data class Media(val item: MediaItem, val index: Int) : TimelineEntry {
-        override val key: String get() = "media-${item.id}"
+        override val key: String get() = "media-${Favorites.keyFor(item)}"
     }
 }
 

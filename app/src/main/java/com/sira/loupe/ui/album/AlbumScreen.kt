@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -31,6 +32,12 @@ import com.sira.loupe.ui.components.FrostedScreen
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.ScreenHeader
 import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.grid.DateHandle
+import com.sira.loupe.ui.grid.DateScroll
+import com.sira.loupe.ui.grid.pinchToResize
+import com.sira.loupe.ui.selection.SelectionActions
+import com.sira.loupe.ui.selection.dragToSelect
+import com.sira.loupe.ui.selection.rememberSelection
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.viewer.ReturnToViewedItem
@@ -40,6 +47,7 @@ fun AlbumScreen(
     viewModel: AlbumViewModel,
     onBack: () -> Unit,
     onOpenItem: (MediaItem, GrowOrigin) -> Unit,
+    onPhotosPerRow: (Int) -> Unit,
     returnKey: String,
     modifier: Modifier = Modifier,
 ) {
@@ -65,6 +73,10 @@ fun AlbumScreen(
         if (state.notFound) onBack()
     }
 
+    val items = album?.items.orEmpty()
+    val dates = remember(items) { DateScroll.itemDates(items) }
+    val selection = rememberSelection(items)
+
     val albumIcon = if (album?.isFavorites == true) {
         Icons.Filled.Favorite
     } else {
@@ -75,12 +87,19 @@ fun AlbumScreen(
         backdropUri = album?.cover?.contentUri,
         modifier = modifier,
         overlay = {
-            ScreenHeader(
+            if (selection.isActive) {
+                ScreenHeader(
+                    title = Labels.selected(selection.keys.size),
+                    onClose = selection::clear,
+                )
+            } else ScreenHeader(
                 title = album?.name.orEmpty(),
                 count = album?.let { Labels.items(it.items.size) },
                 countIcon = albumIcon,
                 onBack = onBack,
             )
+            DateHandle(gridState, dates, bottomSpace = 84.dp + bottomInset)
+            SelectionActions(selection, items, onTrashed = viewModel::refresh)
         },
     ) {
         if (album != null && album.items.isEmpty()) {
@@ -100,12 +119,19 @@ fun AlbumScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pinchToResize(gridState, onPhotosPerRow)
+                    .dragToSelect(gridState, selection) { position ->
+                        items.getOrNull(position)?.let(Favorites::keyFor)
+                    },
             ) {
-                items(album.items, key = { it.id }) { item ->
+                items(items, key = Favorites::keyFor) { item ->
                     MediaCell(
                         item = item,
                         onOpen = { from -> onOpenItem(item, from) },
+                        onSelect = { selection.toggle(item) },
+                        selected = selection.selectedOrNull(item),
                         modifier = Modifier.animateItem(),
                     )
                 }

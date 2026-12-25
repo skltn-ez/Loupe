@@ -33,14 +33,14 @@ import com.sira.loupe.ui.theme.Motion
 /**
  * Bottom-center pill group per the viewer wireframes: Share, Favorite
  * (heart filled with accent when on), Trash. Shows/hides with the other
- * controls; on videos it sits above the scrubber pill.
+ * controls; an action without a callback is left out. On videos it sits above the scrubber pill.
  */
 @Composable
 fun ViewerActionBar(
     isFavorite: Boolean,
     onShare: () -> Unit,
-    onFavorite: () -> Unit,
-    onTrash: () -> Unit,
+    onFavorite: (() -> Unit)?,
+    onTrash: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     // The heart settles with a small bounce when turned on.
@@ -61,14 +61,14 @@ fun ViewerActionBar(
             contentDescription = "Share",
             onClick = onShare,
         )
-        ActionIcon(
+        if (onFavorite != null) ActionIcon(
             icon = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
             contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
             tint = if (isFavorite) Accent else Color.White,
             onClick = onFavorite,
             iconScale = heartScale,
         )
-        ActionIcon(
+        if (onTrash != null) ActionIcon(
             icon = Icons.Filled.Delete,
             contentDescription = "Move to trash",
             onClick = onTrash,

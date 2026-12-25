@@ -23,6 +23,14 @@ object Labels {
     fun items(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "item", "items", locale)
 
+    /** Header while picking items, e.g. "3 selected". */
+    fun selected(count: Int, locale: Locale = Locale.getDefault()): String =
+        "${count(count, locale)} selected"
+
+    /** Time left in the trash, e.g. "12 days"; "Today" on the last one. */
+    fun daysLeft(days: Int, locale: Locale = Locale.getDefault()): String =
+        if (days <= 0) "Today" else countLabel(days, "day", "days", locale)
+
     fun albums(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "album", "albums", locale)
 

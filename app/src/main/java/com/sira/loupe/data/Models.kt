@@ -11,7 +11,16 @@ data class MediaItem(
     val height: Int,
     val bucketId: Long?,
     val bucketName: String?,
-)
+    /** When Android deletes it for good, in epoch seconds; only for items in the trash. */
+    val expiresAt: Long? = null,
+) {
+    /** False for a file another app opened that isn't in the phone's library. */
+    val inLibrary: Boolean get() = id != OUTSIDE_LIBRARY_ID
+
+    companion object {
+        const val OUTSIDE_LIBRARY_ID = -1L
+    }
+}
 
 data class Album(
     val id: Long,

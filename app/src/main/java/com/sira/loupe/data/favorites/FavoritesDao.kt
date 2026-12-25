@@ -10,10 +10,7 @@ import kotlinx.coroutines.flow.Flow
 interface FavoritesDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entity: FavoriteEntity)
-
-    @Query("DELETE FROM favorites WHERE mediaId = :mediaId")
-    suspend fun delete(mediaId: Long)
+    suspend fun upsertAll(entities: List<FavoriteEntity>)
 
     @Query("DELETE FROM favorites WHERE mediaId IN (:mediaIds)")
     suspend fun deleteAll(mediaIds: List<Long>)
