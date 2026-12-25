@@ -96,6 +96,8 @@ import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.trash.TrashScreen
 import com.sira.loupe.ui.trash.TrashViewModel
+import com.sira.loupe.ui.viewer.Opening
+import com.sira.loupe.ui.viewer.OpeningOverlay
 import com.sira.loupe.ui.viewer.ViewerScreen
 import kotlinx.coroutines.launch
 
@@ -252,6 +254,14 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                     }
                 }
             }
+            growOrigins.opening?.let { opening ->
+                OpeningOverlay(opening, onDone = { growOrigins.opening = null })
+                // Went back before it was done.
+                DisposableEffect(opening, currentRoute) {
+                    val inViewer = currentRoute == VIEWER_ROUTE
+                    onDispose { if (inViewer && growOrigins.opening === opening) growOrigins.opening = null }
+                }
+            }
             MiniPlayer(
                 playback = playback,
                 onExpand = { video ->
@@ -362,8 +372,16 @@ private fun LoupeNavHost(
     val growOrigins = LocalGrowOrigins.current
     val tabShift = with(LocalDensity.current) { 32.dp.roundToPx() }
 
-    fun openViewer(source: String, item: MediaItem, from: GrowOrigin) {
-        growOrigins.openViewer(Favorites.keyFor(item), from)
+    val frameStore = (context.applicationContext as LoupeApp).frameStore
+
+    fun openViewer(source: String, item: MediaItem, from: GrowOrigin, items: List<MediaItem>) {
+        // A second tap while the first is still opening.
+        if (growOrigins.opening != null) return
+        val key = Favorites.keyFor(item)
+        growOrigins.openViewer(key, from)
+        growOrigins.handOver(source, items)
+        val part = if (item.isVideo) frameStore.get(key)?.rect else null
+        growOrigins.opening = Opening.of(context, item, from.tile, part)
         navController.navigate(viewerRoute(source, item)) { launchSingleTop = true }
     }
 
@@ -407,7 +425,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 title = "Pictures",
                 videosOnly = false,
-                onOpenItem = { item, from -> openViewer("all", item, from) },
+                onOpenItem = { item, from -> openViewer("all", item, from, viewModel.state.value.items) },
                 onOpenSettings = ::openSettings,
                 onPhotoSize = ::setPhotoSize,
                 returnKey = "all",
@@ -442,7 +460,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 title = "Videos",
                 videosOnly = true,
-                onOpenItem = { item, from -> openViewer("videos", item, from) },
+                onOpenItem = { item, from -> openViewer("videos", item, from, viewModel.state.value.items) },
                 onOpenSettings = ::openSettings,
                 onPhotoSize = ::setPhotoSize,
                 returnKey = "videos",
@@ -465,7 +483,10 @@ private fun LoupeNavHost(
             AlbumScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
-                onOpenItem = { item, from -> openViewer("album-$albumId", item, from) },
+                onOpenItem = { item, from ->
+                    val items = viewModel.state.value.album?.items.orEmpty()
+                    openViewer("album-$albumId", item, from, items)
+                },
                 onPhotoSize = ::setPhotoSize,
                 returnKey = "album-$albumId",
             )
@@ -533,7 +554,13 @@ private fun LoupeNavHost(
                 navArgument("source") { type = NavType.StringType },
                 navArgument("startKey") { type = NavType.LongType },
             ),
-            enterTransition = { Motion.growEnter(growOrigins.viewerEnter) },
+            enterTransition = {
+                if (growOrigins.opening != null) {
+                    Motion.openEnter
+                } else {
+                    Motion.growEnter(growOrigins.viewerEnter)
+                }
+            },
             popExitTransition = { Motion.growExit(growOrigins.viewerExit) },
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"

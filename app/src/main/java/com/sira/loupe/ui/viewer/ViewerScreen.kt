@@ -161,7 +161,13 @@ fun ViewerScreen(
     val viewModel: ViewerViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
-                ViewerViewModel(repository, source, opened, playback::onViewerClosed)
+                ViewerViewModel(
+                    repository = repository,
+                    sourceKey = source,
+                    opened = opened,
+                    listed = growOrigins.takeItems(source),
+                    onClosed = playback::onViewerClosed,
+                )
             }
         },
     )
@@ -202,6 +208,7 @@ fun ViewerScreen(
                     ViewerReturnBus.post(source, item)
                     growOrigins.onViewed(Favorites.keyFor(item))
                 },
+                onPictureShown = { item -> growOrigins.onShown(Favorites.keyFor(item)) },
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
                 onShare = { item -> shareMedia(context, listOf(item)) },
                 onFavorite = viewModel::onToggleFavorite,
@@ -220,6 +227,7 @@ private fun ViewerPager(
     onOpenVideo: (MediaItem) -> Unit,
     onMinimize: ((MediaItem) -> Unit)?,
     onItemViewed: (MediaItem) -> Unit,
+    onPictureShown: (MediaItem) -> Unit,
     isFavorite: (MediaItem) -> Boolean,
     onShare: (MediaItem) -> Unit,
     onFavorite: (MediaItem) -> Unit,
@@ -781,6 +789,7 @@ private fun ViewerPager(
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
                     onMinimize = { onMinimize?.invoke(item) ?: onBack() },
+                    onShown = { onPictureShown(item) },
                 )
             } else {
                 PhotoPage(
@@ -788,6 +797,7 @@ private fun ViewerPager(
                     page = page,
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
+                    onShown = { onPictureShown(item) },
                 )
             }
         }
@@ -837,11 +847,18 @@ private fun PhotoPage(
     page: Int,
     zoomStates: MutableMap<Int, ZoomableState>,
     onSingleTap: () -> Unit,
+    /** There is a picture on the page, if only a small one at first. */
+    onShown: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val doubleTapZoom by rememberUpdatedState(LocalSettings.current.doubleTapZoom)
     val zoomableState = rememberFittedZoomState()
     val imageState = rememberZoomableImageState(zoomableState)
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(imageState) {
+        snapshotFlow { imageState.isImageDisplayed || imageState.isPlaceholderDisplayed }
+            .collect { shown -> if (shown) currentOnShown() }
+    }
 
     SideEffect {
         zoomStates[page] = zoomableState
@@ -877,6 +894,7 @@ private fun VideoPage(
     zoomStates: MutableMap<Int, ZoomableState>,
     onSingleTap: () -> Unit,
     onMinimize: () -> Unit,
+    onShown: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -984,6 +1002,7 @@ private fun VideoPage(
                 model = rememberFullPicture(item),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                onState = { if (it.painter != null) onShown() },
                 modifier = Modifier.fillMaxSize(),
             )
             if (isLive || hasPicture) {

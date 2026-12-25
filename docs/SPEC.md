@@ -244,9 +244,11 @@ while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 
 ## Motion
 Snappy springs, shared via `ui/theme/Motion.kt`, so an interrupted move carries on
-smoothly. Tabs slide 32dp the way the nav lens moves; the viewer and albums grow out of the
-tapped thumbnail or cover and shrink back into it (the viewer returns to the middle if you
-swiped to another item). Appearance slides in from the right over settings. Pills and
+smoothly. Tabs slide 32dp the way the nav lens moves; albums grow out of the tapped cover.
+A tapped photo or video grows from its tile to its place in the viewer while the grid darkens
+(`ui/viewer/Opening.kt`). Its thumbnail stays on top until the viewer has its own picture there,
+and the viewer uses the grid's list, so no black or spinner shows in between. Both shrink back
+on close (the viewer to the middle if you swiped to another item). Appearance slides in from the right over settings. Pills and
 thumbnails spring down slightly while pressed (nav bar cells excepted).
 
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
