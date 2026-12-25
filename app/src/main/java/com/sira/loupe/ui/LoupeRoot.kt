@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -216,10 +217,10 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalFrost provides navFeed.frost) {
+                        val showTopButton = navFeed.page?.isFarDown == true
                         FloatingNavBar(
                             selectedRoute = shownTab,
                             onTabSelected = { route ->
-                                navFeed.unfold()
                                 if (route == currentRoute) {
                                     scope.launch { navFeed.page?.scrollToTop?.invoke() }
                                 } else {
@@ -227,14 +228,17 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                                 }
                             },
                             onBackToTop = {
-                                navFeed.unfold()
                                 scope.launch { navFeed.page?.scrollToTop?.invoke() }
                             },
-                            compact = navFeed.compact,
-                            showTopButton = navFeed.page?.isFarDown == true,
+                            showTopButton = showTopButton,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                         if (!snapshot.hasFull) {
+                            // Makes room for the back-to-top button.
+                            val above by animateDpAsState(
+                                targetValue = if (showTopButton) 138.dp else 82.dp,
+                                label = "accessPill",
+                            )
                             PillButton(
                                 text = "Allow all photos and videos",
                                 icon = loupeIcon(R.drawable.ic_image),
@@ -242,7 +246,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .navigationBarsPadding()
-                                    .padding(bottom = 82.dp),
+                                    .padding(bottom = above),
                             )
                         }
                     }

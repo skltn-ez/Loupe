@@ -138,7 +138,7 @@ Hearts are dropped when an item is trashed and do not come back.
 - Photo size: Small / Medium / Large aim for rows of 105 / 180 / 235dp, with at most 6 / 6 / 2
   photos in a row. Pinching a grid changes it too (saved, same as the setting); the pinched row
   stays in place. Trash has no pinch.
-- Back to top: a round button beside the nav bar once a tab is scrolled 420dp down. Tapping the
+- Back to top: a round button above the nav bar once a tab is scrolled 420dp down. Tapping the
   current tab does the same.
 - A handle on the right edge shows while scrolling, in grids at least 3 screens long (not in
   trash). Dragging it moves through the whole grid, naming the month and marking where each
@@ -211,17 +211,15 @@ version; this file is authoritative for look and behaviour). Nav bar behaviour r
 Floating, centred, intrinsic-width pill over tab content; hidden on every other page and
 while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 - slot = clamp((screenWidth − 106) / 3, 56, 88); width = slot*3 + 8; pad 4;
-  height 58 normal / 48 compact; corner radius = height/2.
+  height 58; corner radius = height/2. The size never changes.
 - Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
-- Back-to-top button: as tall as the bar, 8dp beside it. The bar moves left so that both stay
-  centred as one group.
+- Back-to-top button: 48dp, in the middle, 8dp above the bar. The bar stays where it is. The
+  miniplayer and the date handle keep clear of it.
 - Cells: text only, 15sp, same colour selected or not; one shared white lens pill springs
   between tabs (dampingRatio 0.73, stiffness 420), stretches with velocity,
   grows on press.
 - Long-press 220ms + drag = slide-to-select (selects on release); plain tap
   selects immediately; the current tab goes to the top. No haptics, no ripple, no tap scale.
-- Compact on scroll: delta > 4 down / < -4 up, near-top always full; spring
-  (dampingRatio 0.9, stiffness 600) fold (height, slot x0.86, labels stay).
 
 ## Motion
 Snappy springs, shared via `ui/theme/Motion.kt`, so an interrupted move carries on

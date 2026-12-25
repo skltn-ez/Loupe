@@ -34,9 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,10 +73,6 @@ fun AlbumsScreen(
     val state by viewModel.state.collectAsState()
     val gridState = rememberLazyGridState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val nearTopPx = with(LocalDensity.current) { 24.dp.toPx() }
-    val scrollConnection = remember(navFeed, gridState) {
-        navFeed.connection { gridState.scrolledFromTop() < nearTopPx }
-    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val frost = remember { FrostState() }
     navFeed.ReportPage(
@@ -97,7 +91,6 @@ fun AlbumsScreen(
             .fillMaxSize()
             .frostSource(frost)
             .background(LocalSkin.current.background)
-            .nestedScroll(scrollConnection)
             .topEdgeFade { gridState.scrolledFromTop() },
     ) {
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {

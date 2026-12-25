@@ -11,14 +11,16 @@ object NavBarMath {
 
     const val TAB_COUNT = 3
     const val PAD_DP = 4f
-    const val HEIGHT_NORMAL_DP = 58f
-    const val HEIGHT_COMPACT_DP = 48f
+    const val HEIGHT_DP = 58f
     const val MIN_SLOT_DP = 56f
     const val MAX_SLOT_DP = 88f
 
-    /** Side margins, the bar's own padding, and the back-to-top button with its gap. */
-    const val SIDE_RESERVE_DP = 32f + 8f + 66f
+    /** What the tabs leave free of a narrow screen's width, the bar's own padding included. */
+    const val SIDE_RESERVE_DP = 106f
+
+    /** The back-to-top button floats this far above the bar. */
     const val TOP_BUTTON_GAP_DP = 8f
+    const val TOP_BUTTON_DP = 48f
 
     // ---- layout ----
 
@@ -27,21 +29,6 @@ object NavBarMath {
 
     fun barWidthDp(slot: Float, tabCount: Int = TAB_COUNT): Float =
         slot * tabCount + 2 * PAD_DP
-
-    fun barHeightDp(fold: Float): Float {
-        val f = fold.coerceIn(0f, 1f)
-        return HEIGHT_NORMAL_DP + (HEIGHT_COMPACT_DP - HEIGHT_NORMAL_DP) * f
-    }
-
-    /** Compact fold scales slots 1 -> 0.86. */
-    fun compactSlotScale(fold: Float): Float = 1f - 0.14f * fold.coerceIn(0f, 1f)
-
-    /**
-     * How far the bar moves left of the middle to make room for the back-to-top button, so
-     * that both stay centered as one group. [shown] runs from 0 to 1.
-     */
-    fun barShiftDp(barHeight: Float, shown: Float): Float =
-        (barHeight + TOP_BUTTON_GAP_DP) * shown / 2f
 
     // ---- lens geometry ----
 
@@ -74,17 +61,4 @@ object NavBarMath {
     /** Proximity of item [index] to fractional [lens] position, 0..1. */
     fun nearFor(lens: Float, index: Int): Float =
         (1f - abs(lens - index)).coerceIn(0f, 1f)
-
-    // ---- compact-on-scroll state machine ----
-
-    /**
-     * Fold decision per scroll delta: >4 down -> compact, <-4 up -> full,
-     * near top -> always full, otherwise keep current state.
-     */
-    fun nextCompact(compact: Boolean, scrollDelta: Float, nearTop: Boolean): Boolean = when {
-        nearTop -> false
-        scrollDelta > 4f -> true
-        scrollDelta < -4f -> false
-        else -> compact
-    }
 }

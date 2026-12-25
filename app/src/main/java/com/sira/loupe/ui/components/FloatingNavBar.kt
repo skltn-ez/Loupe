@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
 import com.sira.loupe.ui.theme.GlassInk
@@ -61,8 +60,8 @@ val LoupeTabs = listOf(
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
 
 /**
- * The three tabs on clear glass, with a round back-to-top button beside it while
- * [showTopButton]. The two stay centered as one group.
+ * The three tabs on clear glass, always the same size and in the middle. A round back-to-top
+ * button floats above it while [showTopButton].
  */
 @Composable
 fun FloatingNavBar(
@@ -70,17 +69,10 @@ fun FloatingNavBar(
     onTabSelected: (String) -> Unit,
     onBackToTop: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
     showTopButton: Boolean = false,
 ) {
     val selectedIndex = LoupeTabs.indexOfFirst { it.route == selectedRoute }
         .coerceAtLeast(0)
-    val fold by animateFloatAsState(
-        targetValue = if (compact) 1f else 0f,
-        animationSpec = Motion.navFold,
-        label = "navFold",
-    )
-
     val top by animateFloatAsState(
         targetValue = if (showTopButton) 1f else 0f,
         animationSpec = Motion.topButton,
@@ -94,13 +86,10 @@ fun FloatingNavBar(
             .padding(bottom = 12.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val slot = NavBarMath.slotForScreenWidth(maxWidth.value) *
-            NavBarMath.compactSlotScale(fold)
+        val slot = NavBarMath.slotForScreenWidth(maxWidth.value)
         val barWidth = NavBarMath.barWidthDp(slot)
-        val barHeight = NavBarMath.barHeightDp(fold)
+        val barHeight = NavBarMath.HEIGHT_DP
         val slotDp = slot.dp
-        val barHeightDp = barHeight.dp
-        val barShift = NavBarMath.barShiftDp(barHeight, top).dp
 
         // Shared lens: fractional tab position, springs between tabs.
         val lens = remember { Animatable(selectedIndex.toFloat()) }
@@ -128,28 +117,23 @@ fun FloatingNavBar(
                 contentDescription = "Back to top",
                 onClick = onBackToTop,
                 modifier = Modifier
-                    .offset {
-                        val x = (barWidth.dp + NavBarMath.TOP_BUTTON_GAP_DP.dp) / 2
-                        IntOffset(x.roundToPx(), 0)
-                    }
+                    .padding(bottom = (barHeight + NavBarMath.TOP_BUTTON_GAP_DP).dp)
                     .graphicsLayer {
                         alpha = top.coerceIn(0f, 1f)
+                        translationY = (1f - top) * 12.dp.toPx()
                         scaleX = 0.6f + 0.4f * top
                         scaleY = 0.6f + 0.4f * top
                     },
-                size = barHeightDp,
+                size = NavBarMath.TOP_BUTTON_DP.dp,
                 iconSize = 22.dp,
             )
         }
         Box(
             modifier = Modifier
-                .offset { IntOffset(-barShift.roundToPx(), 0) }
                 .width(barWidth.dp)
-                .height(barHeightDp)
+                .height(barHeight.dp)
                 .frosted(PillShape)
                 .pointerInput(Unit) {
-                    // Not keyed on slot: it changes every frame of the fold, and a
-                    // restart there would swallow taps.
                     // Tap = select now; long-press 220ms + drag = slide-to-select
                     // (lens follows finger 1:1, commits on release).
                     awaitEachGesture {

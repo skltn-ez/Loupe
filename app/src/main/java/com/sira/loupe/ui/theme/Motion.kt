@@ -29,7 +29,6 @@ object Motion {
     val sheet = spring<Float>(dampingRatio = 0.86f, stiffness = 520f)
     val topButton = spring<Float>(dampingRatio = 0.85f, stiffness = 700f)
     val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
-    val navFold = spring<Float>(dampingRatio = 0.9f, stiffness = 600f)
 
     // Viewer controls.
     val fadeEnter: EnterTransition = fadeIn(spring(stiffness = 800f))
