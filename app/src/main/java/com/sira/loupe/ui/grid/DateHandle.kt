@@ -1,9 +1,8 @@
 package com.sira.loupe.ui.grid
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -104,7 +107,12 @@ fun BoxScope.DateHandle(gridState: LazyListState, dates: List<LocalDate>, bottom
         enter = Motion.fadeEnter,
         exit = Motion.fadeExit,
     ) {
-        BoxWithConstraints(Modifier.fillMaxHeight()) {
+        val bounds = remember { HandleBounds() }
+        BoxWithConstraints(
+            Modifier
+                .fillMaxHeight()
+                .onPlaced { bounds.track = it },
+        ) {
             val travel = with(LocalDensity.current) { (maxHeight - HandleHeight).toPx() }
             fun gridPosition() = when {
                 !gridState.canScrollForward -> 1f
@@ -148,21 +156,31 @@ fun BoxScope.DateHandle(gridState: LazyListState, dates: List<LocalDate>, bottom
                     .offset { IntOffset(0, handleY()) }
                     .size(48.dp, HandleHeight)
                     .systemGestureExclusion()
-                    .draggable(
-                        orientation = Orientation.Vertical,
-                        state = rememberDraggableState { delta ->
-                            if (travel > 0f) {
-                                dragPosition = (dragPosition + delta / travel).coerceIn(0f, 1f)
-                            }
-                        },
-                        startDragImmediately = true,
-                        onDragStarted = {
+                    .onPlaced { bounds.handle = it }
+                    .pointerInput(gridState, travel) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
                             dragLastFirst = lastFirst
                             dragPosition = gridPosition()
+                            // The handle moves under the finger, so measure on the still track.
+                            val grabbedAt = bounds.trackY(down.position) - dragPosition * travel
                             dragging = true
-                        },
-                        onDragStopped = { dragging = false },
-                    )
+                            try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val finger = event.changes.firstOrNull { it.id == down.id }
+                                    if (finger != null && travel > 0f) {
+                                        val top = bounds.trackY(finger.position) - grabbedAt
+                                        dragPosition = (top / travel).coerceIn(0f, 1f)
+                                        finger.consume()
+                                    }
+                                } while (finger?.pressed == true)
+                            } finally {
+                                dragging = false
+                            }
+                        }
+                    }
                     // TalkBack scrolls the grid itself.
                     .clearAndSetSemantics {},
                 contentAlignment = Alignment.CenterEnd,
@@ -184,5 +202,17 @@ fun BoxScope.DateHandle(gridState: LazyListState, dates: List<LocalDate>, bottom
                 }
             }
         }
+    }
+}
+
+private class HandleBounds {
+    var track: LayoutCoordinates? = null
+    var handle: LayoutCoordinates? = null
+
+    /** Height in the track of a point given in the handle's own coordinates. */
+    fun trackY(inHandle: Offset): Float {
+        val from = handle?.takeIf { it.isAttached } ?: return inHandle.y
+        val to = track?.takeIf { it.isAttached } ?: return inHandle.y
+        return to.localPositionOf(from, inHandle).y
     }
 }

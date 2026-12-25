@@ -42,7 +42,7 @@ object Labels {
     fun selected(count: Int, locale: Locale = Locale.getDefault()): String =
         "${count(count, locale)} selected"
 
-    /** Time left in the trash, e.g. "12 days"; "Today" on the last one. */
+    /** Time left in the trash, e.g. "12 days"; "Today" once it is due. */
     fun daysLeft(days: Int, locale: Locale = Locale.getDefault()): String =
         if (days <= 0) "Today" else countLabel(days, "day", "days", locale)
 

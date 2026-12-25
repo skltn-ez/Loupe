@@ -1,12 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An L made of two photo tiles, with a round lens in its corner. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,30 L78,54 L54,78 L30,54 Z" />
+        android:pathData="M36,32H45.5A4,4 0 0 1 49.5,36V72A4,4 0 0 1 45.5,76H36A4,4 0 0 1 32,72V36A4,4 0 0 1 36,32Z" />
     <path
-        android:fillColor="#00000000"
-        android:pathData="M54,42 L66,54 L54,66 L42,54 Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,58.5H72A4,4 0 0 1 76,62.5V72A4,4 0 0 1 72,76H56A4,4 0 0 1 52,72V62.5A4,4 0 0 1 56,58.5Z" />
+    <path android:pathData="M64,32A12,12 0 1 1 64,56A12,12 0 1 1 64,32Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="68.8"
+                android:endY="56"
+                android:startX="56.8"
+                android:startY="32"
+                android:type="linear">
+                <item android:color="#FFD9A0" android:offset="0" />
+                <item android:color="#FF8F6B" android:offset="0.5" />
+                <item android:color="#B9508F" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
