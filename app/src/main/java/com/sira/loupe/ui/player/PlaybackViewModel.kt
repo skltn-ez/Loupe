@@ -58,10 +58,10 @@ class PlaybackViewModel(
 
         override fun onVideoSizeChanged(videoSize: VideoSize) = updateSize(videoSize)
 
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY && loadedSize == null) {
-                updateSize(player.videoSize)
-            }
+        // A video as big as the one before it reports no change. Until its first frame is out,
+        // the player still answers with the size of the one before.
+        override fun onRenderedFirstFrame() {
+            if (loadedSize == null) updateSize(player.videoSize)
         }
 
         override fun onPlayerError(error: PlaybackException) {

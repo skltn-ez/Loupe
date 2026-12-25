@@ -856,7 +856,9 @@ private fun VideoPage(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (isActive) {
+            // Only once the player has this video: given a surface earlier, it draws the video it
+            // still holds there, and the one just swiped away flashes over this page.
+            if (isActive && playback.isLoaded(item)) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     var w = maxWidth
                     var h = w / aspect
