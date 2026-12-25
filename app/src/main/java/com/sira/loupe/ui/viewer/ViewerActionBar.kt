@@ -28,15 +28,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
+import com.sira.loupe.ui.components.LocalPlate
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.components.pressScale
-import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.Motion
 
 /**
- * Glass pill with the actions for what is on screen, or for a selection in a grid. An
+ * Pill with the actions for what is on screen, or for a selection in a grid. An
  * action without a callback is left out.
  */
 @Composable
@@ -57,20 +58,25 @@ fun ViewerActionBar(
         animationSpec = Motion.heartPop,
         label = "heartScale",
     )
+    // On glass a white pill marks a favorite too; on a plate the filled heart says enough.
+    val onPlate = LocalPlate.current != null
     val heartFill by animateColorAsState(
-        if (isFavorite) Color.White else Color.White.copy(alpha = 0f),
+        if (isFavorite && !onPlate) Color.White else Color.White.copy(alpha = 0f),
         label = "heartFill",
     )
     // Six actions fit across a phone only when each is a little narrower.
-    val cell = if (onToggleMute != null) 55.dp else 64.dp
+    val cell = when {
+        onToggleMute != null -> 50.dp
+        onPlate -> 66.dp
+        else -> 64.dp
+    }
     Row(
         modifier = modifier
             .frosted(PillShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = if (onPlate) 10.dp else 4.dp, vertical = if (onPlate) 6.dp else 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (onPlate) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ActionIcon(loupeIcon(R.drawable.ic_share), "Share", onShare, cell)
         if (onFavorite != null) {
             ActionIcon(
                 icon = loupeIcon(if (isFavorite) R.drawable.ic_heart_fill else R.drawable.ic_heart),
@@ -100,6 +106,7 @@ fun ViewerActionBar(
         if (onDetails != null) {
             ActionIcon(loupeIcon(R.drawable.ic_info), "Details", onDetails, cell)
         }
+        ActionIcon(loupeIcon(R.drawable.ic_share), "Share", onShare, cell)
         if (onTrash != null) {
             ActionIcon(loupeIcon(R.drawable.ic_trash), "Move to trash", onTrash, cell)
         }
@@ -135,7 +142,7 @@ private fun RowScope.ActionIcon(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = GlassInk,
+            tint = pillInk(),
             modifier = Modifier
                 .size(22.dp)
                 .graphicsLayer {

@@ -51,6 +51,8 @@ fun GlassScreen(
     background: Color = LocalSkin.current.background,
     /** Passed in where glass outside this screen blurs it too. */
     frost: FrostState = remember { FrostState() },
+    /** Plain pills in [overlay] in place of glass. */
+    plate: Plate? = null,
     overlay: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -64,7 +66,7 @@ fun GlassScreen(
                 content = content,
             )
         }
-        CompositionLocalProvider(LocalFrost provides frost) { overlay() }
+        CompositionLocalProvider(LocalFrost provides frost, LocalPlate provides plate) { overlay() }
     }
 }
 

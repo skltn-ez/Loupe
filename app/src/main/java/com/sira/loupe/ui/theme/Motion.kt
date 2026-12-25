@@ -29,6 +29,7 @@ object Motion {
     val menu = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
     val sheet = spring<Float>(dampingRatio = 0.86f, stiffness = 520f)
     val topButton = spring<Float>(dampingRatio = 0.85f, stiffness = 700f)
+    val strip = spring<Float>(dampingRatio = 1f, stiffness = 260f, visibilityThreshold = 0.004f)
     val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
 
     // Viewer controls.

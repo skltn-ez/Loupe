@@ -78,24 +78,30 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.R
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.PhotoSaver
 import com.sira.loupe.data.ViewerItems
-import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.DarkPlate
 import com.sira.loupe.ui.components.GlassScreen
+import com.sira.loupe.ui.components.LightPlate
 import com.sira.loupe.ui.components.PillIconButton
 import com.sira.loupe.ui.components.PillLabel
+import com.sira.loupe.ui.components.Plate
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.thumbnailKey
 import com.sira.loupe.ui.player.MiniVideo
 import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.detectVideoGestures
+import com.sira.loupe.ui.settings.rotationIconId
 import com.sira.loupe.ui.shareMedia
 import com.sira.loupe.ui.theme.LocalGrowOrigins
 import com.sira.loupe.ui.theme.LocalSettings
+import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.viewer.frame.FrameEditor
 import com.sira.loupe.ui.viewer.frame.FrameMath
@@ -125,6 +131,13 @@ private const val REST_OFFSET = 0.01f
 
 /** The pager came to rest on [page]. A new one every time, also for the same page. */
 private class PagerRest(val page: Int)
+
+/** On a phone held sideways the strip would reach the buttons in the middle. */
+internal val STRIP_MIN_HEIGHT = 480.dp
+
+/** The viewer's pills: light or dark as the theme is, over a page that is always black. */
+@Composable
+internal fun viewerPlate(): Plate = if (LocalSkin.current.isLight) LightPlate else DarkPlate
 
 /** Pixels, more than any screen has. */
 private const val HUGE = 100_000f
@@ -212,6 +225,7 @@ private fun ViewerPager(
         initialPage = ViewerItems.startPage(items, startKey),
     ) { items.size }
     val scope = rememberCoroutineScope()
+    val strip = rememberPhotoStripState(pagerState)
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
 
@@ -466,6 +480,7 @@ private fun ViewerPager(
 
     GlassScreen(
         background = Color.Black,
+        plate = viewerPlate(),
         overlay = {
             AnimatedVisibility(
                 visible = controlsVisible && !playback.boosted && !editingFrame,
@@ -473,11 +488,9 @@ private fun ViewerPager(
                 enter = Motion.fadeEnter,
                 exit = Motion.fadeExit,
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val hasStrip = items.size > 1 && maxHeight >= STRIP_MIN_HEIGHT
                     TopControls(
-                        // One item needs no count, only its zoom.
-                        counter = Labels.counter(pagerState.currentPage + 1, items.size)
-                            .takeIf { items.size > 1 },
                         zoomState = zoomStates[pagerState.currentPage],
                         zoomed = zoomed,
                         frame = currentFrame,
@@ -493,6 +506,8 @@ private fun ViewerPager(
                         onRotate = {
                             interactWithControls()
                             rotationMode = rotationMode.next()
+                            savedPhoto = null
+                            toast = ViewerToast(rotationMode.note, rotationIconId(rotationMode))
                         },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -525,44 +540,15 @@ private fun ViewerPager(
                             .animateEnterExit(Motion.controlsBottomEnter, Motion.controlsBottomExit)
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            .padding(bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        val actionItem = items.getOrNull(pagerState.settledPage)
-                        if (actionItem != null) {
-                            ViewerActionBar(
-                                isFavorite = isFavorite(actionItem),
-                                onShare = {
-                                    interactWithControls()
-                                    onShare(actionItem)
-                                },
-                                onFavorite = {
-                                    interactWithControls()
-                                    onFavorite(actionItem)
-                                }.takeIf { actionItem.inLibrary },
-                                onTrash = {
-                                    interactWithControls()
-                                    requestTrash(actionItem)
-                                }.takeIf { actionItem.inLibrary },
-                                muted = playback.muted,
-                                onToggleMute = {
-                                    interactWithControls()
-                                    playback.toggleMute()
-                                }.takeIf { actionItem.isVideo },
-                                onSaveFrame = {
-                                    interactWithControls()
-                                    saveFrame(actionItem, frameOf(actionItem))
-                                }.takeIf { actionItem.isVideo },
-                                onDetails = {
-                                    interactWithControls()
-                                    savedPhoto = null
-                                    detailsOf = actionItem
-                                },
-                            )
-                        }
                         if (currentVideo != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 ScrubberPill(
                                     position = { positionMs },
                                     duration = { durationMs },
@@ -599,6 +585,42 @@ private fun ViewerPager(
                                     )
                                 }
                             }
+                        }
+                        if (hasStrip) {
+                            PhotoStrip(items, strip, onTouch = ::interactWithControls)
+                        }
+                        val actionItem = items.getOrNull(pagerState.settledPage)
+                        if (actionItem != null) {
+                            ViewerActionBar(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                isFavorite = isFavorite(actionItem),
+                                onShare = {
+                                    interactWithControls()
+                                    onShare(actionItem)
+                                },
+                                onFavorite = {
+                                    interactWithControls()
+                                    onFavorite(actionItem)
+                                }.takeIf { actionItem.inLibrary },
+                                onTrash = {
+                                    interactWithControls()
+                                    requestTrash(actionItem)
+                                }.takeIf { actionItem.inLibrary },
+                                muted = playback.muted,
+                                onToggleMute = {
+                                    interactWithControls()
+                                    playback.toggleMute()
+                                }.takeIf { actionItem.isVideo },
+                                onSaveFrame = {
+                                    interactWithControls()
+                                    saveFrame(actionItem, frameOf(actionItem))
+                                }.takeIf { actionItem.isVideo },
+                                onDetails = {
+                                    interactWithControls()
+                                    savedPhoto = null
+                                    detailsOf = actionItem
+                                },
+                            )
                         }
                     }
                 }
@@ -730,6 +752,18 @@ private fun rememberFittedZoomState(): ZoomableState {
     return state
 }
 
+/** The picture itself, with its thumbnail in its place until it has loaded. */
+@Composable
+private fun rememberFullPicture(item: MediaItem): ImageRequest {
+    val context = LocalContext.current
+    return remember(context, item.contentUri) {
+        ImageRequest.Builder(context)
+            .data(item.contentUri)
+            .placeholderMemoryCacheKey(thumbnailKey(item.contentUri))
+            .build()
+    }
+}
+
 @Composable
 private fun PhotoPage(
     item: MediaItem,
@@ -747,7 +781,7 @@ private fun PhotoPage(
     }
 
     ZoomableAsyncImage(
-        model = item.contentUri,
+        model = rememberFullPicture(item),
         state = imageState,
         contentDescription = null,
         modifier = Modifier.fillMaxSize(),
@@ -880,7 +914,7 @@ private fun VideoPage(
                 .then(with(frame) { Modifier.framed() }),
         ) {
             AsyncImage(
-                model = item.contentUri,
+                model = rememberFullPicture(item),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),

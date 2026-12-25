@@ -19,9 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -38,10 +36,9 @@ import com.sira.loupe.ui.viewer.frame.VideoFrameState
 import kotlinx.coroutines.delay
 import me.saket.telephoto.zoomable.ZoomableState
 
-/** Back, where you are or how far you zoomed, the video's frame lock, and rotation. */
+/** Back, how far you zoomed, the video's frame lock, and rotation. */
 @Composable
 fun TopControls(
-    counter: String?,
     zoomState: ZoomableState?,
     zoomed: Boolean,
     frame: VideoFrameState?,
@@ -66,6 +63,8 @@ fun TopControls(
             icon = loupeIcon(R.drawable.ic_back),
             contentDescription = "Back",
             onClick = onBack,
+            size = TopHeight,
+            iconSize = 22.dp,
         )
         val isLocked = frame?.view == FrameView.Locked
         when {
@@ -74,32 +73,32 @@ fun TopControls(
                 text = "Locked",
                 icon = loupeIcon(R.drawable.ic_lock),
                 onClick = onOpenLockMenu,
-                fill = Color.White,
+                height = TopHeight,
             )
-            counter != null -> PillLabel(counter)
         }
         if (canReturn) {
             PillButton(
                 text = "Back to frame",
                 icon = loupeIcon(R.drawable.ic_lock),
                 onClick = onBackToFrame,
+                height = TopHeight,
             )
         } else if (zoomed && frame != null) {
-            PillButton(text = "Lock", icon = loupeIcon(R.drawable.ic_lock), onClick = onLock)
-        }
-        Spacer(Modifier.weight(1f))
-        val rotationLabel = "Rotation, ${rotation.label}"
-        if (canReturn) {
-            // No room for the word next to the wider pills.
-            PillIconButton(rotationIcon(rotation), rotationLabel, onRotate)
-        } else {
             PillButton(
-                text = rotation.label,
-                icon = rotationIcon(rotation),
-                onClick = onRotate,
-                modifier = Modifier.semantics { contentDescription = rotationLabel },
+                text = "Lock",
+                icon = loupeIcon(R.drawable.ic_lock),
+                onClick = onLock,
+                height = TopHeight,
             )
         }
+        Spacer(Modifier.weight(1f))
+        PillIconButton(
+            icon = rotationIcon(rotation),
+            contentDescription = "Rotation, ${rotation.label}",
+            onClick = onRotate,
+            size = TopHeight,
+            iconSize = 22.dp,
+        )
     }
 }
 
@@ -112,8 +111,8 @@ private fun ZoomPill(zoomState: ZoomableState) {
     PillLabel(
         text = zoom ?: "1×",
         icon = loupeIcon(R.drawable.ic_zoom),
+        height = TopHeight,
         contentPadding = PaddingValues(start = 13.dp, end = 16.dp),
-        fill = Color.White,
     )
 }
 
@@ -150,5 +149,7 @@ fun BoxScope.ViewerToastPill(toast: ViewerToast?, onGone: () -> Unit) {
         )
     }
 }
+
+private val TopHeight = 48.dp
 
 private const val TOAST_MS = 2_600L

@@ -53,7 +53,11 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
   zoomed, clamped to edges.
 - Zoomed (>1x): pager swipe disabled. At 1x: swipe to next/previous item.
 - Swiping away resets that item's zoom. Single tap toggles controls. While zoomed, the top
-  row shows how far instead of the position in the list.
+  row shows how far.
+- Photo strip above the action pill: small pictures (27 x 36dp) of what comes before and after,
+  the one on screen in the middle and a little bigger. It follows the pager. Drag, flick or tap
+  it to go further; nothing plays until it is still. Hidden for a single item and on screens
+  under 480dp high (a phone held sideways).
 - Video: zooming never pauses playback; play/pause/seek/loop never reset zoom.
 
 ## Video
@@ -62,9 +66,9 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Render with TextureView (Compose transforms don't apply to SurfaceView).
 - Loops and autoplays when the page settles, sound on; each can be changed in settings.
   With looping off, play at the end starts over.
-- Controls (glass, auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
+- Controls (auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
   at the bottom the scrubber with time and length (and a loop icon while looping), with speed
-  (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is in the action pill above.
+  (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is in the action pill below.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
 - Size the picture from the decoder, not MediaStore, which can report portrait videos
@@ -96,12 +100,12 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Keeps playing while browsing and viewing photos; opening another video replaces it.
 - In-app only: playback pauses when Loupe goes to the background.
 
-## Orientation pill (photos + videos)
-Cycles Auto -> Portrait lock -> Landscape lock. Lasts while viewer is open; each viewer
+## Orientation button (photos + videos)
+Cycles Auto -> Portrait lock -> Landscape lock, with a short note saying which. Lasts while viewer is open; each viewer
 starts at the rotation picked in settings (Auto by default).
 
 ## Actions (pill buttons in viewer)
-One glass pill at the bottom; mute and save this frame show for videos only.
+One pill at the bottom, the same place for photos and videos; mute and save this frame show for videos only.
 - Share: ACTION_SEND with content URI.
 - Favorite: in-app only (Room), heart toggle.
 - Mute, save this frame: see "Video".
@@ -177,7 +181,9 @@ Refresh on resume.
 ## UI (design rules — all phases)
 Every button is a fully rounded pill or circle, minimal text, no app bars, edge-to-edge with
 correct insets. Screens have a plain background in the theme's colour. The viewer is always
-black, whatever the theme; its sheets and menus use the theme's card colour.
+black, whatever the theme; its pills are plain and nearly solid, light grey in a light theme and
+dark grey in a dark one, with thin icons (`components/Plate.kt`), modelled on Samsung Gallery. A speed other than 1x and
+the chosen frame shape show in reversed colours. Its sheets and menus use the theme's card colour.
 
 Themes (`ui/theme/Color.kt`): each of the six colour sets has a light and a dark version, a
 `Skin` with every colour a screen uses. Black is the dark version on a pure black background,
@@ -186,12 +192,12 @@ with cards and buttons one step darker. Default: Aurora + Black.
 Font: Albert Sans (`ui/theme/Type.kt`), bundled in four weights, digits of one width. SIL Open
 Font License, `docs/licenses/albert-sans-OFL.txt`.
 
-Clear light glass (`Modifier.frosted`, `ui/components/Frost.kt`), the same in every theme:
+Clear light glass (`Modifier.frosted`, `ui/components/Frost.kt`), the same in every theme (not in
+the viewer, see above):
 - Over scrolling content or media: 27dp blur of what is behind, white at 48%, 1.5dp white edge
   at 50%, soft shadow, `#0B0C0E` text and icons.
 - In the miniplayer: white at 60%, no blur, because the video under it moves all the time.
-- Selected tab or segment, and a pill that is on (locked, zoomed, speed other than 1x): solid
-  white. On glass, the selected one also has a faint dark edge (`Modifier.selectedOnGlass`), so
+- Selected tab or segment: solid white. On glass, the selected one also has a faint dark edge (`Modifier.selectedOnGlass`), so
   that it shows when pale photos make the glass almost white.
 - `GlassScreen` records its content once; glass outside the content redraws the part behind it,
   blurred once at a quarter of the size and shared by every pill. Glass inside the content gets no blur.

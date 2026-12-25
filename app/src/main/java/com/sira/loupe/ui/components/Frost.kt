@@ -65,12 +65,13 @@ private val ShadowColor = Color.Black.copy(alpha = 0.5f)
 fun Modifier.frostSource(state: FrostState): Modifier = this then FrostSourceElement(state)
 
 /**
- * Clear light glass in [shape], for [GlassInk] text and icons. [fill] replaces it with a
- * flat color.
+ * Clear light glass in [shape], or the screen's [LocalPlate], for text and icons in [pillInk].
+ * [fill] replaces it with a flat color.
  */
 @Composable
 fun Modifier.frosted(shape: Shape, fill: Color? = null): Modifier {
-    if (fill != null) return clip(shape).background(fill)
+    val flat = fill ?: LocalPlate.current?.fill
+    if (flat != null) return clip(shape).background(flat)
     val frost = LocalFrost.current
     val glass = if (frost == null) {
         clip(shape)

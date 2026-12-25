@@ -24,13 +24,19 @@ fun thumbnailRequest(context: Context, uri: String): ImageRequest.Builder =
 
 /** Cropped thumbnail that fades in on first load (cached ones show at once). */
 @Composable
-fun Thumbnail(uri: String, contentDescription: String?) {
+fun Thumbnail(
+    uri: String,
+    contentDescription: String?,
+    /** Pixels to load it at, where that isn't the size it is shown at. */
+    side: Int? = null,
+) {
     val context = LocalContext.current
-    val request = remember(context, uri) {
+    val request = remember(context, uri, side) {
         thumbnailRequest(context, uri)
             // One loaded for a smaller tile fills in until the sharper one is ready.
             .placeholderMemoryCacheKey(thumbnailKey(uri))
             .crossfade(Motion.THUMBNAIL_FADE_MS)
+            .apply { if (side != null) size(side) }
             .build()
     }
     AsyncImage(
