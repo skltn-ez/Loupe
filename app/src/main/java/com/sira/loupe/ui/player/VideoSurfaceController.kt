@@ -6,21 +6,27 @@ import androidx.media3.common.Player
 
 /**
  * Binds the single player to the TextureView showing it: a viewer page or the miniplayer.
- * Identity-checked so a stale view's detach can never clear a newer binding.
+ * Identity-checked so a stale view's detach can never clear a newer binding. A view that is
+ * let go keeps the last picture it got.
  */
 internal class VideoSurfaceController(private val player: Player) {
     private var bound: TextureView? = null
 
     fun attach(textureView: TextureView) {
+        if (bound === textureView) return
         bound = textureView
         player.setVideoTextureView(textureView)
     }
 
     fun detach(textureView: TextureView) {
-        if (bound === textureView) {
-            bound = null
-            player.setVideoTextureView(null)
-        }
+        if (bound === textureView) release()
+    }
+
+    /** Leaves the player without a view until the next [attach]. */
+    fun release() {
+        if (bound == null) return
+        bound = null
+        player.setVideoTextureView(null)
     }
 
     /** The picture on screen right now at [width] by [height], or null before the first one. */
