@@ -68,7 +68,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** Crops, turns and straightens a photo: it moves under a frame, and its corners can be pulled. */
+/** Crops, turns and straightens a photo, or a video on one of its frames: it moves under a frame, and its corners can be pulled. */
 @Composable
 fun CropEditor(
     state: CropState,

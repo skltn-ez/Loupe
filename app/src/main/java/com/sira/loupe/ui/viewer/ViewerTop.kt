@@ -36,7 +36,7 @@ import com.sira.loupe.ui.viewer.frame.VideoFrameState
 import kotlinx.coroutines.delay
 import me.saket.telephoto.zoomable.ZoomableState
 
-/** Back, how far you zoomed, the video's frame lock, and rotation. */
+/** Back, how far you zoomed, the video's frame lock and sound, and rotation. */
 @Composable
 fun TopControls(
     zoomState: ZoomableState?,
@@ -49,6 +49,8 @@ fun TopControls(
     onBackToFrame: () -> Unit,
     onRotate: () -> Unit,
     modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    onToggleMute: (() -> Unit)? = null,
 ) {
     val canReturn = frame?.locked != null && (zoomed || frame.view == FrameView.Whole)
     Row(
@@ -68,7 +70,7 @@ fun TopControls(
         )
         val isLocked = frame?.view == FrameView.Locked
         when {
-            zoomed && zoomState != null -> ZoomPill(zoomState)
+            zoomed && zoomState != null -> if (!canReturn) ZoomPill(zoomState)
             isLocked -> PillButton(
                 text = "Locked",
                 icon = loupeIcon(R.drawable.ic_lock),
@@ -92,13 +94,25 @@ fun TopControls(
             )
         }
         Spacer(Modifier.weight(1f))
-        PillIconButton(
-            icon = rotationIcon(rotation),
-            contentDescription = "Rotation, ${rotation.label}",
-            onClick = onRotate,
-            size = TopHeight,
-            iconSize = 22.dp,
-        )
+        if (onToggleMute != null) {
+            PillIconButton(
+                icon = loupeIcon(if (muted) R.drawable.ic_muted else R.drawable.ic_sound),
+                contentDescription = if (muted) "Unmute" else "Mute",
+                onClick = onToggleMute,
+                size = TopHeight,
+                iconSize = 22.dp,
+            )
+        }
+        // A zoomed video needs the room for its zoom and lock pills.
+        if (!zoomed || frame == null) {
+            PillIconButton(
+                icon = rotationIcon(rotation),
+                contentDescription = "Rotation, ${rotation.label}",
+                onClick = onRotate,
+                size = TopHeight,
+                iconSize = 22.dp,
+            )
+        }
     }
 }
 
