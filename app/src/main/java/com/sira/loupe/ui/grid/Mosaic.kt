@@ -1,5 +1,6 @@
 package com.sira.loupe.ui.grid
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +41,10 @@ import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import kotlin.math.roundToInt
+
+/** Half a screen of rows is built before it scrolls in, and as much is kept behind. */
+@OptIn(ExperimentalFoundationApi::class)
+private val RowsKeptReady = LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.5f)
 
 /** Items in the list before the first row: the screen's title. */
 private const val TITLE_ITEMS = 1
@@ -116,6 +122,7 @@ class MosaicState internal constructor(val list: LazyListState) {
  * Breaks [content] into rows with [layout] and keeps the scroll position. Returns the
  * state and the rows; the rows change when the window's width or the photo size does.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun <T> rememberMosaic(
     content: T,
@@ -127,7 +134,7 @@ fun <T> rememberMosaic(
     val rows = remember(content, width, size) {
         if (width > 0f) layout(content, width, size) else emptyList()
     }
-    val list = rememberLazyListState()
+    val list = rememberLazyListState(cacheWindow = RowsKeptReady)
     val state = remember(list) { MosaicState(list) }
     SideEffect { state.update(rows, width to size, density) }
     return state to rows
