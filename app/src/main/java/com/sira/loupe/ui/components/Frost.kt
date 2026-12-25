@@ -74,13 +74,16 @@ fun Modifier.frosted(shape: Shape, fill: Color? = null): Modifier {
     return glass.border(1.dp, EdgeBrush, shape)
 }
 
-private data class FrostSourceElement(val state: FrostState) :
+// Not a data class: its generated copy() crashes the Compose lint check.
+private class FrostSourceElement(val state: FrostState) :
     ModifierNodeElement<FrostSourceNode>() {
     override fun create() = FrostSourceNode(state)
     override fun update(node: FrostSourceNode) = node.update(state)
     override fun InspectorInfo.inspectableProperties() {
         name = "frostSource"
     }
+    override fun equals(other: Any?) = other is FrostSourceElement && other.state == state
+    override fun hashCode() = state.hashCode()
 }
 
 private class FrostSourceNode(private var state: FrostState) :
@@ -126,7 +129,8 @@ private class FrostSourceNode(private var state: FrostState) :
     }
 }
 
-private data class FrostedElement(val state: FrostState) : ModifierNodeElement<FrostedNode>() {
+// Not a data class, for the same reason as [FrostSourceElement].
+private class FrostedElement(val state: FrostState) : ModifierNodeElement<FrostedNode>() {
     override fun create() = FrostedNode(state)
     override fun update(node: FrostedNode) {
         node.state = state
@@ -135,6 +139,8 @@ private data class FrostedElement(val state: FrostState) : ModifierNodeElement<F
     override fun InspectorInfo.inspectableProperties() {
         name = "frosted"
     }
+    override fun equals(other: Any?) = other is FrostedElement && other.state == state
+    override fun hashCode() = state.hashCode()
 }
 
 private class FrostedNode(var state: FrostState) :
