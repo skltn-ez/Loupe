@@ -18,6 +18,9 @@ class NavScrollFeed {
     var compact by mutableStateOf(false)
         private set
 
+    /** True while a tab shows its own controls where the nav bar floats. */
+    var hidden by mutableStateOf(false)
+
     fun onScrollDelta(delta: Float, nearTop: Boolean) {
         compact = NavBarMath.nextCompact(compact, delta, nearTop)
     }

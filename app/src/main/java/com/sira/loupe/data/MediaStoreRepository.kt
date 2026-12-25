@@ -38,9 +38,9 @@ class MediaStoreRepository(
         queryLibrary().items
     }
 
-    override suspend fun setFavorite(item: MediaItem, favorite: Boolean) =
+    override suspend fun setFavorites(items: List<MediaItem>, favorite: Boolean) =
         withContext(Dispatchers.IO) {
-            favorites.setFavorite(Favorites.keyFor(item), favorite)
+            favorites.setFavorites(items.mapTo(HashSet()) { Favorites.keyFor(it) }, favorite)
         }
 
     /** Builds the Favorites album and prunes favorite ids no longer in MediaStore. */

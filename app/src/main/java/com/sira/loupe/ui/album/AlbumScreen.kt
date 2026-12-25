@@ -31,6 +31,9 @@ import com.sira.loupe.ui.components.FrostedScreen
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.ScreenHeader
 import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.selection.SelectionActions
+import com.sira.loupe.ui.selection.dragToSelect
+import com.sira.loupe.ui.selection.rememberSelection
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.viewer.ReturnToViewedItem
@@ -65,6 +68,9 @@ fun AlbumScreen(
         if (state.notFound) onBack()
     }
 
+    val items = album?.items.orEmpty()
+    val selection = rememberSelection(items)
+
     val albumIcon = if (album?.isFavorites == true) {
         Icons.Filled.Favorite
     } else {
@@ -75,12 +81,18 @@ fun AlbumScreen(
         backdropUri = album?.cover?.contentUri,
         modifier = modifier,
         overlay = {
-            ScreenHeader(
+            if (selection.isActive) {
+                ScreenHeader(
+                    title = Labels.selected(selection.keys.size),
+                    onClose = selection::clear,
+                )
+            } else ScreenHeader(
                 title = album?.name.orEmpty(),
                 count = album?.let { Labels.items(it.items.size) },
                 countIcon = albumIcon,
                 onBack = onBack,
             )
+            SelectionActions(selection, items, onTrashed = viewModel::refresh)
         },
     ) {
         if (album != null && album.items.isEmpty()) {
@@ -100,12 +112,18 @@ fun AlbumScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .dragToSelect(gridState, selection) { position ->
+                        items.getOrNull(position)?.let(Favorites::keyFor)
+                    },
             ) {
-                items(album.items, key = { it.id }) { item ->
+                items(items, key = Favorites::keyFor) { item ->
                     MediaCell(
                         item = item,
                         onOpen = { from -> onOpenItem(item, from) },
+                        onSelect = { selection.toggle(item) },
+                        selected = selection.selectedOrNull(item),
                         modifier = Modifier.animateItem(),
                     )
                 }

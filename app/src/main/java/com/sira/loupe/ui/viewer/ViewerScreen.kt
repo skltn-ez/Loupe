@@ -78,6 +78,7 @@ import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.shareMedia
 import com.sira.loupe.ui.components.FrostedScreen
 import com.sira.loupe.ui.components.PillBackButton
 import com.sira.loupe.ui.components.PillButton
@@ -158,7 +159,7 @@ fun ViewerScreen(
                     growOrigins.onViewed(Favorites.keyFor(item))
                 },
                 isFavorite = { item -> Favorites.keyFor(item) in favoriteIds },
-                onShare = { item -> viewModel.onShare(context, item) },
+                onShare = { item -> shareMedia(context, listOf(item)) },
                 onFavorite = viewModel::onToggleFavorite,
                 onTrashConfirmed = viewModel::removeItem,
             )

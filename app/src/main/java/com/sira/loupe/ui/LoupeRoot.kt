@@ -225,7 +225,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                 )
             }
             AnimatedVisibility(
-                visible = showNavBar,
+                visible = showNavBar && !navFeed.hidden,
                 enter = Motion.fadeEnter,
                 exit = Motion.fadeExit,
             ) {

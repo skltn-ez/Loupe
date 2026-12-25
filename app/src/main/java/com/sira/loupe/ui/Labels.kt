@@ -23,6 +23,10 @@ object Labels {
     fun items(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "item", "items", locale)
 
+    /** Header while picking items, e.g. "3 selected". */
+    fun selected(count: Int, locale: Locale = Locale.getDefault()): String =
+        "${count(count, locale)} selected"
+
     fun albums(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "album", "albums", locale)
 

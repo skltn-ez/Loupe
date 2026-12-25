@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -98,13 +99,14 @@ private fun PhotoBackdrop(uri: String?) {
     }
 }
 
-/** Floating top row: optional back button, title, count, optional settings button. */
+/** Floating top row: optional back or close button, title, count, optional settings button. */
 @Composable
 fun BoxScope.ScreenHeader(
     title: String,
     count: String? = null,
     countIcon: ImageVector? = null,
     onBack: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
 ) {
     // Keeps the status bar readable over bright photos.
@@ -129,6 +131,13 @@ fun BoxScope.ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) PillBackButton(onClick = onBack)
+        if (onClose != null) {
+            PillIconButton(
+                icon = Icons.Filled.Close,
+                contentDescription = "Cancel selection",
+                onClick = onClose,
+            )
+        }
         Box(modifier = Modifier.weight(1f)) {
             if (title.isNotEmpty()) PillTitle(title)
         }

@@ -10,11 +10,12 @@ class FavoritesStore(private val dao: FavoritesDao) {
 
     suspend fun keysSnapshot(): Set<Long> = dao.keysSnapshot().toSet()
 
-    suspend fun setFavorite(mediaId: Long, favorite: Boolean) {
+    suspend fun setFavorites(mediaIds: Set<Long>, favorite: Boolean) {
         if (favorite) {
-            dao.upsert(FavoriteEntity(mediaId = mediaId, addedAt = System.currentTimeMillis()))
+            val now = System.currentTimeMillis()
+            dao.upsertAll(mediaIds.map { FavoriteEntity(mediaId = it, addedAt = now) })
         } else {
-            dao.delete(mediaId)
+            deleteKeys(mediaIds)
         }
     }
 

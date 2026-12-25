@@ -8,5 +8,7 @@ interface MediaRepository {
     suspend fun loadAlbums(): List<Album>
     suspend fun loadAlbum(albumId: Long): Album?
     suspend fun loadAllMedia(): List<MediaItem>
-    suspend fun setFavorite(item: MediaItem, favorite: Boolean)
+    suspend fun setFavorite(item: MediaItem, favorite: Boolean) =
+        setFavorites(listOf(item), favorite)
+    suspend fun setFavorites(items: List<MediaItem>, favorite: Boolean)
 }
