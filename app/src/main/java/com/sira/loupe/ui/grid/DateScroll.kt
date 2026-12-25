@@ -7,8 +7,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /** Where the date handle sits and what it points at. Positions run from 0 (top) to 1. */
 object DateScroll {

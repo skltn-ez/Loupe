@@ -6,7 +6,6 @@ import com.sira.loupe.settings.PhotoSize
 import java.time.LocalDate
 import kotlin.math.ln
 import kotlin.math.min
-import kotlinx.coroutines.flow.map
 
 /** One full-width strip of a grid, laid out in dp. */
 sealed interface MosaicRow {

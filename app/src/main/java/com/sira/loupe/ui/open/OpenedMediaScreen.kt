@@ -19,7 +19,6 @@ import com.sira.loupe.data.MediaLink
 import com.sira.loupe.data.MediaRepository
 import com.sira.loupe.data.ViewerSource
 import com.sira.loupe.ui.player.rememberPlayback
-import com.sira.loupe.ui.theme.Color.Black
 import com.sira.loupe.ui.viewer.ViewerScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

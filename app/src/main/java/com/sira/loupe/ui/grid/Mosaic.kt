@@ -39,7 +39,6 @@ import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.first
 
 /** Items in the list before the first row: the screen's title. */
 private const val TITLE_ITEMS = 1

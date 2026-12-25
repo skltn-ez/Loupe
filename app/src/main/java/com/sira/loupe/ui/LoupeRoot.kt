@@ -98,8 +98,6 @@ import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.trash.TrashScreen
 import com.sira.loupe.ui.trash.TrashViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // Android 14+ must also be asked for the "selected photos" permission. Without
