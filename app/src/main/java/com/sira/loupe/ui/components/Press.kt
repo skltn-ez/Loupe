@@ -13,12 +13,12 @@ import com.sira.loupe.ui.theme.Motion
 @Composable
 fun Modifier.pressScale(
     interactionSource: InteractionSource,
-    pressedScale: Float = 0.92f,
+    pressedScale: Float = 0.9f,
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale = animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = Motion.press,
+        animationSpec = if (pressed) Motion.pressDown else Motion.pressRelease,
         label = "pressScale",
     )
     return graphicsLayer {

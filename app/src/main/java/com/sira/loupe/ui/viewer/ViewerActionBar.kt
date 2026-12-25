@@ -1,20 +1,14 @@
 package com.sira.loupe.ui.viewer
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
@@ -30,10 +24,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.sira.loupe.ui.components.PillShape
+import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.theme.Accent
-
-private val ActionBarBg = Color(0x8C000000) // rgba(0,0,0,0.55)
+import com.sira.loupe.ui.theme.Motion
 
 /**
  * Bottom-center pill group per the viewer wireframes: Share, Favorite
@@ -51,14 +46,13 @@ fun ViewerActionBar(
     // The heart settles with a small bounce when turned on.
     val heartScale = animateFloatAsState(
         targetValue = if (isFavorite) 1.15f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = 700f),
+        animationSpec = Motion.heartPop,
         label = "heartScale",
     )
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(ActionBarBg)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .frosted(PillShape)
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -67,7 +61,6 @@ fun ViewerActionBar(
             contentDescription = "Share",
             onClick = onShare,
         )
-        Spacer(modifier = Modifier.width(4.dp))
         ActionIcon(
             icon = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
             contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
@@ -75,7 +68,6 @@ fun ViewerActionBar(
             onClick = onFavorite,
             iconScale = heartScale,
         )
-        Spacer(modifier = Modifier.width(4.dp))
         ActionIcon(
             icon = Icons.Filled.Delete,
             contentDescription = "Move to trash",
@@ -96,8 +88,8 @@ private fun ActionIcon(
     Box(
         modifier = Modifier
             .pressScale(interactionSource)
-            .size(44.dp)
-            .clip(CircleShape)
+            .size(64.dp, 44.dp)
+            .clip(PillShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,

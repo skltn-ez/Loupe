@@ -1,27 +1,25 @@
 package com.sira.loupe.ui.albums
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -37,34 +35,38 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
-import com.sira.loupe.ui.Labels
-import com.sira.loupe.ui.components.EmptyState
-import com.sira.loupe.ui.components.NavScrollFeed
-import com.sira.loupe.ui.components.PillCount
-import com.sira.loupe.ui.components.PillLabel
-import com.sira.loupe.ui.components.Thumbnail
-import com.sira.loupe.ui.components.pressScale
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sira.loupe.data.Album
+import com.sira.loupe.ui.Labels
+import com.sira.loupe.ui.components.CellBounds
+import com.sira.loupe.ui.components.EmptyState
+import com.sira.loupe.ui.components.FrostedScreen
+import com.sira.loupe.ui.components.NavScrollFeed
+import com.sira.loupe.ui.components.PillLabel
+import com.sira.loupe.ui.components.ScreenHeader
+import com.sira.loupe.ui.components.Thumbnail
+import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.theme.Accent
-import com.sira.loupe.ui.theme.GridBackground
+import com.sira.loupe.ui.theme.GlassLabel
+import com.sira.loupe.ui.theme.GrowOrigin
 
 @Composable
 fun AlbumsScreen(
     viewModel: AlbumsViewModel,
-    onOpenAlbum: (Long) -> Unit,
+    onOpenAlbum: (Long, GrowOrigin) -> Unit,
+    onOpenSettings: (backdropUri: String?) -> Unit,
     navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -92,37 +94,28 @@ fun AlbumsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(GridBackground)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Albums",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val backdropUri = state.albums.firstNotNullOfOrNull { it.cover }?.contentUri
+    FrostedScreen(
+        backdropUri = backdropUri,
+        modifier = modifier,
+        overlay = {
+            ScreenHeader(
+                title = "Albums",
+                count = if (state.isLoading) {
+                    null
+                } else {
+                    Labels.albums(state.albums.count { !it.isFavorites })
+                },
+                countIcon = Icons.Outlined.PhotoAlbum,
+                onOpenSettings = { onOpenSettings(backdropUri) },
             )
-            Spacer(modifier = Modifier.weight(1f))
-            if (!state.isLoading) {
-                PillCount(
-                    text = Labels.albums(state.albums.count { !it.isFavorites }),
-                    icon = Icons.Outlined.PhotoAlbum,
-                )
-            }
-        }
+        },
+    ) {
         when {
-            state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Accent)
-            }
+            state.isLoading -> CircularProgressIndicator(
+                color = Accent,
+                modifier = Modifier.align(Alignment.Center),
+            )
             state.albums.isEmpty() -> EmptyState(
                 text = "No media found",
                 icon = Icons.Outlined.PhotoAlbum,
@@ -132,7 +125,7 @@ fun AlbumsScreen(
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(
                     start = 12.dp,
-                    top = 12.dp,
+                    top = headerClearance() + 4.dp,
                     end = 12.dp,
                     bottom = 92.dp + bottomInset,
                 ),
@@ -143,7 +136,7 @@ fun AlbumsScreen(
                 items(state.albums, key = { it.id }) { album ->
                     AlbumCard(
                         album = album,
-                        onClick = { onOpenAlbum(album.id) },
+                        onOpen = { from -> onOpenAlbum(album.id, from) },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -153,11 +146,17 @@ fun AlbumsScreen(
 }
 
 @Composable
-private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AlbumCard(
+    album: Album,
+    onOpen: (GrowOrigin) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val interactionSource = remember { MutableInteractionSource() }
+    val cell = remember { CellBounds() }
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
+                .onPlaced { cell.coordinates = it }
                 .pressScale(interactionSource, pressedScale = 0.96f)
                 .fillMaxWidth()
                 .aspectRatio(1f)
@@ -166,7 +165,7 @@ private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Mo
                 .clickable(
                     interactionSource = interactionSource,
                     indication = LocalIndication.current,
-                    onClick = onClick,
+                    onClick = { onOpen(cell.growOrigin()) },
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -188,8 +187,7 @@ private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Mo
                 } else {
                     Icons.Outlined.PhotoLibrary
                 },
-                iconSize = 12.dp,
-                backgroundColor = Color.Black.copy(alpha = 0.6f),
+                containerColor = GlassLabel,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)

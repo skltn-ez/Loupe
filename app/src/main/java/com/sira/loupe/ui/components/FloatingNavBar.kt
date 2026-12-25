@@ -3,10 +3,7 @@ package com.sira.loupe.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +21,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
@@ -44,6 +40,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
@@ -57,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sira.loupe.R
 import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.Motion
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -72,18 +71,11 @@ val LoupeTabs = listOf(
     LoupeTab(route = "videos", label = "Videos", icon = R.drawable.ic_nav_videos),
 )
 
-// Classic nav chrome: #1C1C1C @ 0.85, 1dp white@0.09 border, dual soft shadows.
-private val NavBarBackground = Color(0xD91C1C1C)
-private val NavBarBorder = Color.White.copy(alpha = 0.09f)
 private val ShadowOuter = Color(0x73000000) // black @ 0.45
 private val ShadowInner = Color(0x4D000000) // black @ 0.30
-private val PillShape = RoundedCornerShape(percent = 50)
-private val InactiveTint = Color(0xFF9CA3AF)
-private val LensRest = Color(0x337AA7FF) // accent @ 0.20
+private val InactiveTint = Color(0xFFC9CED6)
 private val LensPressed = Color.White.copy(alpha = 0.12f)
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
-private val LensSpringSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
-private val CompactEase = CubicBezierEasing(0.42f, 0f, 0.58f, 1f) // ease-in-out-cubic
 
 @Composable
 fun FloatingNavBar(
@@ -96,7 +88,7 @@ fun FloatingNavBar(
         .coerceAtLeast(0)
     val fold by animateFloatAsState(
         targetValue = if (compact) 1f else 0f,
-        animationSpec = tween(200, easing = CompactEase),
+        animationSpec = Motion.navFold,
         label = "navFold",
     )
 
@@ -121,7 +113,7 @@ fun FloatingNavBar(
         LaunchedEffect(selectedIndex) {
             lens.animateTo(
                 targetValue = selectedIndex.toFloat(),
-                animationSpec = LensSpringSpec,
+                animationSpec = Motion.navLens,
             )
         }
         val stretch = NavBarMath.stretchForVelocity(kotlin.math.abs(lens.velocity))
@@ -153,9 +145,7 @@ fun FloatingNavBar(
                     ambientColor = ShadowInner,
                     spotColor = ShadowInner,
                 )
-                .clip(PillShape)
-                .background(NavBarBackground)
-                .border(1.dp, NavBarBorder, PillShape)
+                .frosted(PillShape)
                 .pointerInput(Unit) {
                     // Not keyed on slot: it changes every frame of the fold, and a
                     // restart there would swallow taps.
@@ -215,7 +205,7 @@ fun FloatingNavBar(
                                 lens.snapTo(dragLens)
                                 lens.animateTo(
                                     target.toFloat(),
-                                    LensSpringSpec,
+                                    Motion.navLens,
                                     initialVelocity = dragVelocity,
                                 )
                             }
@@ -276,7 +266,7 @@ private fun LensPill(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(height / 2)
-    val fill = lerpColor(LensRest, LensPressed, press)
+    val fill = lerpColor(Accent.copy(alpha = 0.2f), LensPressed, press)
     val borderAlpha = 0.06f + 0.25f * press
     Box(
         modifier = modifier
@@ -332,6 +322,13 @@ private fun NavCell(
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(),
             modifier = Modifier
                 .alpha(labelAlpha)
+                // Gives up its height as it fades, so the icon ends up centered.
+                .layout { measurable, constraints ->
+                    val label = measurable.measure(constraints)
+                    layout(label.width, (label.height * labelAlpha).roundToInt()) {
+                        label.place(0, 0)
+                    }
+                }
                 .padding(top = 2.dp),
         )
     }

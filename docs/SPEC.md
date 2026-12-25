@@ -21,13 +21,14 @@ Package layout (`com.sira.loupe`):
 
 ## Screens
 Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid
-and Viewer:
+Settings and Viewer:
 1. **Pictures** (start tab) — all images + videos as a timeline grouped by local day.
 2. **Albums** — grid of albums from MediaStore (images + videos grouped by bucket):
    cover, name, count. "Favorites" pinned first.
 3. **Videos** — videos only, same timeline layout as Pictures.
-4. Album — 3-column thumbnail grid, newest first; videos show a duration pill.
+4. Album — thumbnail grid, 3 per row unless settings say otherwise, newest first; videos show a duration pill.
 5. Viewer — pager over the media source it was opened from.
+6. Settings — opened by the gear pill on each tab. See "Settings".
 
 ## Media model
 `id`, `contentUri`, `isVideo`, `dateTaken` (nullable; fallback `dateAdded`),
@@ -37,7 +38,8 @@ unit-testable functions. Album grid cover = newest item. Queries off the main
 thread; reload on app resume.
 
 ## Zoom (core) — identical for photos and videos
-- Double-tap: 1x <-> 2.5x centred on tap point, animated. Pinch: 1x–6x. Drag pans when
+- Double-tap: 1x <-> 2.5x (2x or 3x in settings) centred on tap point, animated. Pinch: 1x–6x
+  (further if full resolution needs it). 1x is the fitted picture, whatever its size. Drag pans when
   zoomed, clamped to edges.
 - Zoomed (>1x): pager swipe disabled. At 1x: swipe to next/previous item.
 - Swiping away resets that item's zoom. Single tap toggles controls.
@@ -47,7 +49,8 @@ thread; reload on app resume.
 - One ExoPlayer instance for the whole app (`ui/player`), attached to the current viewer
   page or the miniplayer; other pages show thumbnail.
 - Render with TextureView (Compose transforms don't apply to SurfaceView).
-- Always loop (REPEAT_MODE_ONE), autoplay when page settles.
+- Loops and autoplays when the page settles, sound on; each can be changed in settings.
+  With looping off, play at the end starts over.
 - Controls (pills, auto-hide 3s): play/pause, back/forward 10s, scrubber + time, mute,
   rotation, speed (1x -> 1.5x -> 2x -> 0.5x), miniplayer.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
@@ -66,14 +69,27 @@ thread; reload on app resume.
 - In-app only: playback pauses when Loupe goes to the background.
 
 ## Orientation pill (photos + videos)
-Cycles Auto -> Portrait lock -> Landscape lock. Lasts while viewer is open; back to
-Auto on exit.
+Cycles Auto -> Portrait lock -> Landscape lock. Lasts while viewer is open; each viewer
+starts at the rotation picked in settings (Auto by default).
 
 ## Actions (pill buttons in viewer)
 - Share: ACTION_SEND with content URI.
 - Favorite: in-app only (Room), heart toggle.
 - Delete: MediaStore.createTrashRequest (system confirm, recoverable 30 days), then
   remove from pager.
+
+## Settings
+Saved on every change (`settings/`, SharedPreferences) and applied at once. Unknown stored
+values read as the default.
+- Look: accent (blue `#7AA7FF` / green `#8FD3B6` / orange `#F2B880`), photos per row
+  (**3** / 4 / 5).
+- Viewer: double-tap zoom (2x / **2.5x** / 3x), starting rotation (**Auto** / Portrait /
+  Landscape).
+- Videos: play automatically (**on**), start muted (**off**), loop (**on**). Start muted
+  only picks how a viewer starts: muting by hand lasts from video to video. A video coming
+  back from the miniplayer keeps its play and mute state.
+- App: photo access (re-requests, or opens app settings when access is already full),
+  version.
 
 ## Permissions
 READ_MEDIA_IMAGES + READ_MEDIA_VIDEO (runtime). If only partial access
@@ -82,10 +98,25 @@ that re-requests. If denied: centered message + pill that opens app settings.
 Refresh on resume.
 
 ## UI (design rules — all phases)
-DARK ONLY. Grids `#0E0E0E`, viewer pure black. All buttons fully rounded pills; over
-media they are translucent black (~50%) with white icons. One calm accent colour,
-minimal text, no heavy app bars, edge-to-edge with correct insets. Shared
-`PillButton`, `PillIconButton`, `PillLabel` in `ui/components`.
+DARK ONLY. Every button is a fully rounded pill of frosted glass, minimal text, no app
+bars, edge-to-edge with correct insets. Screens and the viewer sit on a blurred, dimmed
+copy of a photo (the newest one; in the viewer, the current one) over `#0E0E0E`. The
+copy is blurred once, at 64px, never live: each pill draws it again.
+
+Frosted glass (`Modifier.frosted`, `ui/components/Frost.kt`):
+- Over scrolling content or media: 20dp blur of what is behind, saturation 1.8, brightness
+  0.68, `#181A20` at 44%, white sheen 16% -> 6%, 1dp white edge at 13-16%.
+- On the already blurred backdrop (day headers, settings cards): white at 12%, no blur.
+- On thumbnails and in the miniplayer: `#181A20` at 56%, no blur, so scrolling stays cheap.
+- Selected tab: accent at 20%. Selected setting and the one main action on a screen: solid
+  accent, `#0E0E0E` text.
+- `FrostedScreen` records its content once; pills outside the content redraw the part
+  behind them. A pill inside the content must not blur it.
+
+Sizes: buttons 44dp, title 44dp, header counts and day headers 32dp, thumbnail labels 22dp,
+viewer action group 52dp. The header (title, count, gear or back) floats over the content.
+Shared parts are in `ui/components`: `FrostedScreen`, `ScreenHeader`, `PillButton`,
+`PillIconButton`, `PillLabel`.
 
 Visual reference: `docs/wireframes/` (static mockups; this file is authoritative
 for behaviour). Nav bar behaviour reference:
@@ -96,25 +127,26 @@ Floating, centred, intrinsic-width pill over tab content; hidden on Album grid a
 Viewer. Loupe values (3 tabs: Pictures | Albums | Videos):
 - slot = clamp((screenWidth − 42) / 3, 52, 78); width = slot*3 + 10; pad 5;
   height 64 normal / 50 compact; corner radius = height/2.
-- Background #1C1C1C @ 0.85 (no backdrop blur — dark-only simplification), 1dp
-  border white @ 0.09, two stacked shadows (black 0.45 blur 30 y12; black 0.30
+- Frosted glass (see "UI"), two stacked shadows (black 0.45 blur 30 y12; black 0.30
   blur 4 y1).
 - Bottom = navigation-bar inset + 12dp. Edge fade behind bar: #0E0E0E vertical
   gradient, height 104dp + inset, alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
   [0,0.2,0.42,0.64,0.84,1].
 - Cells: outline icon 21dp (22 compact) over 10.5sp label; tint lerps
-  #9CA3AF -> accent #7AA7FF by lens proximity; one shared lens pill springs
-  between tabs (dampingRatio 0.8, stiffness 700), stretches with velocity,
+  #C9CED6 -> accent by lens proximity; one shared lens pill springs
+  between tabs (dampingRatio 0.73, stiffness 420), stretches with velocity,
   grows on press.
 - Long-press 220ms + drag = slide-to-select (selects on release); plain tap
   selects immediately. No haptics, no ripple, no tap scale.
-- Compact on scroll: delta > 4 down / < -4 up, near-top always full; 200ms
-  ease-in-out-cubic fold (height, slot x0.8, labels fade).
+- Compact on scroll: delta > 4 down / < -4 up, near-top always full; spring
+  (dampingRatio 0.9, stiffness 600) fold (height, slot x0.8, labels fade).
 
 ## Motion
-Quick and quiet, shared via `ui/theme/Motion.kt`: enter 200ms, exit 140ms. Tabs
-cross-fade, albums slide in slightly, the viewer grows out of the grid. Pills and
-thumbnails spring down slightly while pressed (nav bar cells excepted).
+Snappy springs, shared via `ui/theme/Motion.kt`, so an interrupted move carries on
+smoothly. Tabs slide 32dp the way the nav lens moves; the viewer and albums grow out of the
+tapped thumbnail or cover and shrink back into it (the viewer returns to the middle if you
+swiped to another item). Pills and thumbnails spring down slightly while pressed (nav bar
+cells excepted).
 
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
 Compose, player resize mode `FIT` for video) — never cropped or stretched. Applies
@@ -142,10 +174,12 @@ Editing, search, timeline, cloud sync, trimming, saving zoomed frames.
   Portrait -> Landscape, back to Auto when leaving viewer). Immersive mode when
   controls hidden.
 - **nav-classic:** DONE — Classic floating nav bar port (see "Nav bar" above).
-- **Phase 4 (this phase):** viewer action bar — Share (ACTION_SEND with
+- **Phase 4:** DONE — viewer action bar — Share (ACTION_SEND with
   content URI + read grant, via chooser), Favorite (in-app only, Room
   `favorites(mediaId PK, addedAt)`, heart toggles instantly, Favorites album
   pinned first with newest-favorite cover and pruned stale ids), Trash
   (`MediaStore.createTrashRequest` system confirmation; on confirm remove from
   pager immediately — next item, or previous if last, back if empty — and drop
   from favorites; never permanent delete).
+- **0.5 (this phase):** polish, built-in video player with miniplayer, frosted look,
+  settings.

@@ -8,12 +8,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.ViewModel
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.sira.loupe.data.MediaItem
-import androidx.media3.common.MediaItem as ExoMediaItem
+import com.sira.loupe.settings.LoupeSettings
 
 /** The video in the miniplayer, and where the viewer should reopen it. */
 data class MiniVideo(val item: MediaItem, val source: String)
@@ -22,7 +23,10 @@ data class MiniVideo(val item: MediaItem, val source: String)
  * Owns the app's single player. Scoped to the activity rather than the viewer,
  * so a video keeps playing while it moves between the viewer and the miniplayer.
  */
-class PlaybackViewModel(private val appContext: Context) : ViewModel() {
+class PlaybackViewModel(
+    private val appContext: Context,
+    private val settings: () -> LoupeSettings,
+) : ViewModel() {
 
     private var exoPlayer: ExoPlayer? = null
     val player: Player get() = exoPlayer ?: createPlayer().also { exoPlayer = it }
@@ -72,7 +76,6 @@ class PlaybackViewModel(private val appContext: Context) : ViewModel() {
     }
 
     private fun createPlayer(): ExoPlayer = ExoPlayer.Builder(appContext).build().apply {
-        repeatMode = Player.REPEAT_MODE_ONE
         setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -101,11 +104,14 @@ class PlaybackViewModel(private val appContext: Context) : ViewModel() {
         val fromMini = mini?.item?.contentUri == item.contentUri
         mini = null
         if (fromMini) return
+        // Muting by hand lasts from video to video, so the setting only picks the start.
+        if (loadedUri == null) applyMute(settings().startMuted)
         loadedUri = item.contentUri
         loadedSize = null
+        applyLoop()
         player.setMediaItem(ExoMediaItem.fromUri(item.contentUri))
         player.prepare()
-        player.play()
+        player.playWhenReady = settings().autoplay
     }
 
     fun minimize(video: MiniVideo) {
@@ -130,17 +136,21 @@ class PlaybackViewModel(private val appContext: Context) : ViewModel() {
         loadedSize = null
         boosted = false
         speed = 1f
-        muted = false
         exoPlayer?.run {
             stop()
             clearMediaItems()
-            volume = 1f
             setPlaybackSpeed(1f)
         }
     }
 
     fun togglePlay() {
-        if (player.isPlaying) player.pause() else player.play()
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            // Only reachable with looping off: play again from the start.
+            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+            player.play()
+        }
     }
 
     fun skip(deltaMs: Long) {
@@ -149,9 +159,17 @@ class PlaybackViewModel(private val appContext: Context) : ViewModel() {
         )
     }
 
-    fun toggleMute() {
-        muted = !muted
-        player.volume = if (muted) 0f else 1f
+    fun toggleMute() = applyMute(!muted)
+
+    private fun applyMute(mute: Boolean) {
+        muted = mute
+        player.volume = if (mute) 0f else 1f
+    }
+
+    /** Picks up the loop setting, also for a video already in the miniplayer. */
+    fun applyLoop() {
+        exoPlayer?.repeatMode =
+            if (settings().loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
     fun cycleSpeed() {
