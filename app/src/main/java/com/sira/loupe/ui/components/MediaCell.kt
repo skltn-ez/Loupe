@@ -47,7 +47,7 @@ import com.sira.loupe.ui.theme.Motion
 
 private val MarkFill = Color.Black.copy(alpha = 0.35f)
 private val TileTextStyle = LoupeType.tile.copy(
-    shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), blurRadius = 8f),
+    shadow = Shadow(Color.Black, Offset.Zero, blurRadius = 4f),
 )
 
 /**
@@ -109,9 +109,9 @@ fun MediaCell(
             ) {
                 if (favorite) {
                     Icon(
-                        imageVector = loupeIcon(R.drawable.ic_heart_fill),
+                        imageVector = loupeIcon(R.drawable.ic_heart_badge),
                         contentDescription = "Favorite",
-                        tint = Color.White,
+                        tint = Color.Unspecified,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -147,7 +147,7 @@ private fun selectedScale(selected: Boolean?): Modifier {
     }
 }
 
-/** Small text on a photo, kept readable by its shadow. */
+/** Small text on a photo, kept readable by a tight dark edge, on pale photos too. */
 @Composable
 private fun TileText(text: String, modifier: Modifier = Modifier) {
     Text(text = text, modifier = modifier, color = Color.White, style = TileTextStyle, maxLines = 1)
