@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour icon for Android's themed icons; the system tints it. Same shapes as the foreground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,32H45.5A4,4 0 0 1 49.5,36V72A4,4 0 0 1 45.5,76H36A4,4 0 0 1 32,72V36A4,4 0 0 1 36,32Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,58.5H72A4,4 0 0 1 76,62.5V72A4,4 0 0 1 72,76H56A4,4 0 0 1 52,72V62.5A4,4 0 0 1 56,58.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,32A12,12 0 1 1 64,56A12,12 0 1 1 64,32Z" />
+</vector>
