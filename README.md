@@ -56,11 +56,11 @@ LOUPE_KEY_ALIAS=...
 LOUPE_KEY_PASSWORD=...
 ```
 
-Then:
+Then (on Windows, use `gradlew.bat` in place of `sh gradlew`):
 
 ```sh
-./gradlew testDebugUnitTest lintDebug   # tests and lint
-./gradlew assembleRelease               # app/build/outputs/apk/release/
+sh gradlew testDebugUnitTest lintDebug   # tests and lint
+sh gradlew assembleRelease               # app/build/outputs/apk/release/
 ```
 
 ## Built with
