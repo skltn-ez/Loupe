@@ -26,24 +26,27 @@ object PlaybackMath {
         return if (durationMs > 0) target.coerceAtMost(durationMs) else target
     }
 
-    enum class Drag { Undecided, Down, Other }
+    enum class Drag { Undecided, Down, Up, Other }
 
-    /** Only a clearly downward drag on an unzoomed video moves it toward the miniplayer. */
+    /** Only a clearly vertical drag on an unzoomed video moves it: down to close, up to minimize. */
     fun classifyDrag(dx: Float, dy: Float, slop: Float, zoomed: Boolean): Drag = when {
         hypot(dx, dy) <= slop -> Drag.Undecided
-        !zoomed && dy > 0f && dy > 2f * abs(dx) -> Drag.Down
+        !zoomed && abs(dy) > 2f * abs(dx) -> if (dy > 0f) Drag.Down else Drag.Up
         else -> Drag.Other
     }
 
-    /** Released far enough, or flicked down; an upward flick always cancels. */
-    fun shouldMinimize(
+    /**
+     * Released far enough, or flicked onwards; a flick back always cancels. Distance and
+     * [velocity] count in the direction of the drag.
+     */
+    fun isSwipeDone(
         dragPx: Float,
-        velocityY: Float,
+        velocity: Float,
         distancePx: Float,
         flingVelocity: Float,
     ): Boolean = when {
-        velocityY <= -flingVelocity -> false
-        velocityY >= flingVelocity -> true
+        velocity <= -flingVelocity -> false
+        velocity >= flingVelocity -> true
         else -> dragPx >= distancePx
     }
 

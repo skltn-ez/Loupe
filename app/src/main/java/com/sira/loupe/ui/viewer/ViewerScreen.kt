@@ -96,6 +96,7 @@ import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.thumbnailKey
 import com.sira.loupe.ui.player.MiniVideo
 import com.sira.loupe.ui.player.PlaybackMath
+import com.sira.loupe.ui.player.PlaybackMath.Drag
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.detectVideoGestures
 import com.sira.loupe.ui.settings.rotationIconId
@@ -788,7 +789,8 @@ private fun ViewerPager(
                     playback = playback,
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
-                    onMinimize = { onMinimize?.invoke(item) ?: onBack() },
+                    onClose = onBack,
+                    onMinimize = onMinimize?.let { minimize -> { minimize(item) } },
                     onShown = { onPictureShown(item) },
                 )
             } else {
@@ -893,7 +895,9 @@ private fun VideoPage(
     playback: PlaybackViewModel,
     zoomStates: MutableMap<Int, ZoomableState>,
     onSingleTap: () -> Unit,
-    onMinimize: () -> Unit,
+    onClose: () -> Unit,
+    /** Null where there is no miniplayer. */
+    onMinimize: (() -> Unit)?,
     onShown: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -933,7 +937,10 @@ private fun VideoPage(
     }
 
     val dragY = remember { Animatable(0f) }
+    val currentOnClose by rememberUpdatedState(onClose)
     val currentOnMinimize by rememberUpdatedState(onMinimize)
+    // One swipe closes only one screen, also when a second follows while this one fades.
+    var isClosing by remember { mutableStateOf(false) }
     val gestures = if (isActive) {
         Modifier.pointerInput(playback, zoomableState) {
             detectVideoGestures(
@@ -944,11 +951,15 @@ private fun VideoPage(
                     playback.setBoost(on)
                 },
                 onDrag = { y -> scope.launch { dragY.snapTo(y) } },
-                onDragEnd = { minimize ->
-                    if (minimize) {
-                        currentOnMinimize()
-                    } else {
-                        scope.launch { dragY.animateTo(0f) }
+                canMinimize = { currentOnMinimize != null },
+                onDragEnd = { swiped ->
+                    when (swiped) {
+                        Drag.Down -> if (!isClosing) {
+                            isClosing = true
+                            currentOnClose()
+                        }
+                        Drag.Up -> currentOnMinimize?.invoke()
+                        else -> scope.launch { dragY.animateTo(0f) }
                     }
                 },
             )
@@ -973,7 +984,7 @@ private fun VideoPage(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val scale = 1f - 0.5f * (dragY.value / size.height).coerceIn(0f, 1f)
+                    val scale = 1f - 0.5f * (abs(dragY.value) / size.height).coerceIn(0f, 1f)
                     translationY = dragY.value
                     scaleX = scale
                     scaleY = scale

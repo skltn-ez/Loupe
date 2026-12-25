@@ -36,21 +36,23 @@ class PlaybackMathTest {
     }
 
     @Test
-    fun `only a clearly downward unzoomed drag minimizes`() {
+    fun `only a clearly vertical unzoomed drag moves the video`() {
         assertEquals(Drag.Undecided, PlaybackMath.classifyDrag(2f, 5f, 18f, zoomed = false))
         assertEquals(Drag.Down, PlaybackMath.classifyDrag(3f, 30f, 18f, zoomed = false))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, 30f, 18f, zoomed = true))
-        assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = false))
+        assertEquals(Drag.Up, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = false))
+        assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = true))
+        assertEquals(Drag.Other, PlaybackMath.classifyDrag(25f, -30f, 18f, zoomed = false))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(25f, 30f, 18f, zoomed = false))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(30f, 2f, 18f, zoomed = false))
     }
 
     @Test
-    fun `release minimizes on distance or a downward flick`() {
-        assertTrue(PlaybackMath.shouldMinimize(300f, 0f, 240f, 1600f))
-        assertFalse(PlaybackMath.shouldMinimize(100f, 0f, 240f, 1600f))
-        assertTrue(PlaybackMath.shouldMinimize(100f, 2000f, 240f, 1600f))
-        assertFalse(PlaybackMath.shouldMinimize(300f, -2000f, 240f, 1600f))
+    fun `a swipe counts by distance or a flick onwards`() {
+        assertTrue(PlaybackMath.isSwipeDone(300f, 0f, 240f, 1600f))
+        assertFalse(PlaybackMath.isSwipeDone(100f, 0f, 240f, 1600f))
+        assertTrue(PlaybackMath.isSwipeDone(100f, 2000f, 240f, 1600f))
+        assertFalse(PlaybackMath.isSwipeDone(300f, -2000f, 240f, 1600f))
     }
 
     @Test
