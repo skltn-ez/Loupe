@@ -102,6 +102,7 @@ import com.sira.loupe.ui.viewer.frame.FrameMath
 import com.sira.loupe.ui.viewer.frame.FrameView
 import com.sira.loupe.ui.viewer.frame.LockMenu
 import com.sira.loupe.ui.viewer.frame.VideoFrameState
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -118,6 +119,12 @@ import me.saket.telephoto.zoomable.zoomable
 
 private const val MAX_ZOOM = 6f
 private const val ZOOM_EPSILON = 0.001f
+
+/** Share of a page's width within which the pager counts as still. */
+private const val REST_OFFSET = 0.01f
+
+/** The pager came to rest on [page]. A new one every time, also for the same page. */
+private class PagerRest(val page: Int)
 
 /** Pixels, more than any screen has. */
 private const val HUGE = 100_000f
@@ -251,9 +258,18 @@ private fun ViewerPager(
         }
     }
 
-    // Swiping away resets the previous page's zoom to 1x, and its frame.
-    LaunchedEffect(pagerState.settledPage, items.size) {
-        val settled = pagerState.settledPage
+    // The settled page can change while pages still slide, so what they show waits for this.
+    var rest by remember { mutableStateOf(PagerRest(pagerState.currentPage)) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow {
+            !pagerState.isScrollInProgress &&
+                abs(pagerState.currentPageOffsetFraction) < REST_OFFSET
+        }.collect { resting -> if (resting) rest = PagerRest(pagerState.currentPage) }
+    }
+
+    // Once swiped away, the previous page's zoom goes back to 1x, and so does its frame.
+    LaunchedEffect(rest, items.size) {
+        val settled = rest.page
         zoomStates.forEach { (page, zoomState) ->
             if (page != settled) {
                 scope.launch { zoomState.resetZoom() }
@@ -261,8 +277,8 @@ private fun ViewerPager(
         }
         val settledKey = items.getOrNull(settled)?.let(Favorites::keyFor)
         frames.forEach { (key, frame) -> if (key != settledKey) frame.reset() }
-        lockMenuOpen = false
     }
+    LaunchedEffect(pagerState.settledPage, items.size) { lockMenuOpen = false }
 
     // Derived, so a pinch redraws the photo without rebuilding the whole screen.
     val zoomed by remember {
@@ -670,6 +686,7 @@ private fun ViewerPager(
                     item = item,
                     page = page,
                     isActive = page == pagerState.settledPage,
+                    rest = rest,
                     frame = frameOf(item),
                     playback = playback,
                     zoomStates = zoomStates,
@@ -753,6 +770,7 @@ private fun VideoPage(
     item: MediaItem,
     page: Int,
     isActive: Boolean,
+    rest: PagerRest,
     frame: VideoFrameState,
     playback: PlaybackViewModel,
     zoomStates: MutableMap<Int, ZoomableState>,
@@ -767,8 +785,19 @@ private fun VideoPage(
         zoomStates[page] = zoomableState
     }
 
-    // The decoder's size once known; MediaStore's is only a first guess.
-    val displaySize = playback.displaySize(item)
+    // The decoder's size once known; MediaStore's is only a first guess. Kept when the player
+    // moves on, so that the page slides away in the same shape.
+    var displaySize by remember { mutableStateOf<Size?>(null) }
+    playback.displaySize(item)?.let { if (it != displaySize) displaySize = it }
+
+    // The page gets the player only once that has its video: given a view earlier, it draws the
+    // video it still holds there. Swiped away, the view keeps its last picture until the page
+    // is off the screen.
+    val isLive = isActive && playback.isLoaded(item) && playback.mini == null
+    var hasPicture by remember { mutableStateOf(false) }
+    if (isLive && !hasPicture) hasPicture = true
+    LaunchedEffect(rest) { if (rest.page != page) hasPicture = false }
+
     val aspect = displaySize?.let { it.width / it.height } ?: videoAspect(item)
 
     // Feed telephoto the shape on show so that pan and zoom bounds match the picture. The
@@ -856,9 +885,7 @@ private fun VideoPage(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
-            // Only once the player has this video: given a surface earlier, it draws the video it
-            // still holds there, and the one just swiped away flashes over this page.
-            if (isActive && playback.isLoaded(item)) {
+            if (isLive || hasPicture) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     var w = maxWidth
                     var h = w / aspect
@@ -867,9 +894,8 @@ private fun VideoPage(
                         w = h * aspect
                     }
                     AndroidView(
-                        factory = { context ->
-                            TextureView(context).also { playback.surface.attach(it) }
-                        },
+                        factory = ::TextureView,
+                        update = { if (isLive) playback.surface.attach(it) },
                         onRelease = { playback.surface.detach(it) },
                         modifier = Modifier
                             .size(w, h)

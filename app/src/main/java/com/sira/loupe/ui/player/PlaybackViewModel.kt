@@ -106,6 +106,8 @@ class PlaybackViewModel(
         if (fromMini) return
         // Muting by hand lasts from video to video, so the setting only picks the start.
         if (loadedUri == null) applyMute(settings().startMuted)
+        // The last video's page keeps its picture, and nothing of this one is drawn there.
+        if (!isLoaded(item)) surface.release()
         loadedUri = item.contentUri
         loadedSize = null
         applyLoop()
