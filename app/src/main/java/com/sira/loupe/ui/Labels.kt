@@ -1,7 +1,9 @@
 package com.sira.loupe.ui
 
+import com.sira.loupe.data.MediaItem
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
 /** Locale-aware count labels, e.g. "1 item", "0 videos", "2,341 items". */
 object Labels {
@@ -22,6 +24,19 @@ object Labels {
 
     fun items(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "item", "items", locale)
+
+    fun photos(count: Int, locale: Locale = Locale.getDefault()): String =
+        countLabel(count, "photo", "photos", locale)
+
+    /** What a grid holds, e.g. "12 photos, 1 video". */
+    fun summary(items: List<MediaItem>, locale: Locale = Locale.getDefault()): String {
+        val videos = items.count { it.isVideo }
+        val photos = items.size - videos
+        return listOfNotNull(
+            photos(photos, locale).takeIf { photos > 0 || videos == 0 },
+            videos(videos, locale).takeIf { videos > 0 },
+        ).joinToString(", ")
+    }
 
     /** Header while picking items, e.g. "3 selected". */
     fun selected(count: Int, locale: Locale = Locale.getDefault()): String =
@@ -54,5 +69,25 @@ object Labels {
             String.format(Locale.US, "%.1f", rounded)
         }
         return "$number×"
+    }
+
+    /** Picture size in pixels, e.g. "4032 × 3024". */
+    fun pixels(width: Int, height: Int): String = "$width × $height"
+
+    /** File size the way the phone's own apps count it, e.g. "3.1 MB", "840 KB". */
+    fun fileSize(bytes: Long, locale: Locale = Locale.getDefault()): String {
+        val units = listOf("B", "KB", "MB", "GB", "TB")
+        var value = bytes.toDouble()
+        var unit = 0
+        while (value >= 999.5 && unit < units.lastIndex) {
+            value /= 1000
+            unit++
+        }
+        val number = if (unit >= 2 && value < 99.95) {
+            String.format(locale, "%.1f", value)
+        } else {
+            String.format(locale, "%.0f", value)
+        }
+        return "$number ${units[unit]}"
     }
 }

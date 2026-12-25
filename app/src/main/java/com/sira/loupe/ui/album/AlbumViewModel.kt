@@ -3,7 +3,6 @@ package com.sira.loupe.ui.album
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sira.loupe.data.Album
-import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.MediaRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

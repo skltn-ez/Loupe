@@ -1,86 +1,90 @@
 package com.sira.loupe.ui.settings
 
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.animation.core.animateRectAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Loop
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.ScreenRotation
-import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.sira.loupe.settings.AccentChoice
+import com.sira.loupe.R
+import com.sira.loupe.data.MediaItem
 import com.sira.loupe.settings.LoupeSettings
+import com.sira.loupe.settings.PhotoSize
 import com.sira.loupe.ui.Labels
-import com.sira.loupe.ui.components.FrostedScreen
-import com.sira.loupe.ui.components.PillButton
+import com.sira.loupe.ui.components.BackButton
+import com.sira.loupe.ui.components.FrostState
+import com.sira.loupe.ui.components.IconRow
+import com.sira.loupe.ui.components.LocalFrost
 import com.sira.loupe.ui.components.PillShape
-import com.sira.loupe.ui.components.ScreenHeader
-import com.sira.loupe.ui.components.frosted
-import com.sira.loupe.ui.components.headerClearance
-import com.sira.loupe.ui.components.pressScale
-import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.components.RowGroup
+import com.sira.loupe.ui.components.Segments
+import com.sira.loupe.ui.components.Thumbnail
+import com.sira.loupe.ui.components.frostSource
+import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.topEdgeFade
+import com.sira.loupe.ui.grid.MosaicLayout
+import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LocalSettings
+import com.sira.loupe.ui.theme.LocalSkin
+import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
-import com.sira.loupe.ui.theme.OnAccent
-import com.sira.loupe.ui.theme.TextPrimary
-import com.sira.loupe.ui.theme.TextSecondary
 import com.sira.loupe.ui.viewer.ViewerRotation
 
-private val CardShape = RoundedCornerShape(28.dp)
-
+/** [recent] are the newest photos, for the two previews. */
 @Composable
 fun SettingsScreen(
-    backdropUri: String?,
+    recent: List<MediaItem>,
     hasFullAccess: Boolean,
     onChange: ((LoupeSettings) -> LoupeSettings) -> Unit,
+    onOpenAppearance: () -> Unit,
     onManageAccess: () -> Unit,
     onOpenTrash: () -> Unit,
     onBack: () -> Unit,
@@ -91,143 +95,138 @@ fun SettingsScreen(
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
-    FrostedScreen(
-        backdropUri = backdropUri,
-        modifier = modifier,
-        overlay = { ScreenHeader(title = "Settings", onBack = onBack) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp)
-                .padding(top = headerClearance(), bottom = 24.dp)
-                .navigationBarsPadding(),
-        ) {
-            Section("Look") {
-                SettingRow(Icons.Outlined.Palette, "Accent") {
-                    Choices {
-                        AccentChoice.entries.forEach { choice ->
-                            AccentDot(
-                                choice = choice,
-                                selected = choice == settings.accent,
-                                onClick = { onChange { it.copy(accent = choice) } },
-                            )
-                        }
-                    }
-                }
-                SettingRow(Icons.Outlined.GridView, "Photos per row") {
-                    Choices {
-                        LoupeSettings.PHOTOS_PER_ROW.forEach { count ->
-                            ChoicePill(count.toString(), count == settings.photosPerRow) {
-                                onChange { it.copy(photosPerRow = count) }
-                            }
-                        }
-                    }
+    SettingsPage(title = "Settings", onBack = onBack, modifier = modifier) {
+        RowGroup("Look") {
+            LinkRow(
+                icon = loupeIcon(R.drawable.ic_theme),
+                title = "Appearance",
+                note = "${settings.colors.label} colours, ${settings.theme.summary}",
+                onClick = onOpenAppearance,
+            )
+        }
+        RowGroup("Photos") {
+            IconRow(loupeIcon(R.drawable.ic_albums), "Photo size", settings.photoSize.label)
+            PhotoSizePreview(recent.drop(1), settings.photoSize) { size ->
+                onChange { it.copy(photoSize = size) }
+            }
+            IconRow(
+                loupeIcon(R.drawable.ic_zoom),
+                "Double-tap zoom",
+                "${Labels.zoomBadge(settings.doubleTapZoom)} when you double-tap",
+            )
+            ZoomPreview(recent.firstOrNull { !it.isVideo }, settings.doubleTapZoom) { zoom ->
+                onChange { it.copy(doubleTapZoom = zoom) }
+            }
+            IconRow(rotationIcon(settings.rotation), "Rotation", settings.rotation.label) {
+                Segments(
+                    count = ViewerRotation.entries.size,
+                    selected = settings.rotation.ordinal,
+                    onSelect = { index ->
+                        onChange { it.copy(rotation = ViewerRotation.entries[index]) }
+                    },
+                    cellWidth = 46.dp,
+                    track = LocalSkin.current.tile,
+                    pill = LocalSkin.current.primary,
+                    label = { ViewerRotation.entries[it].label },
+                ) { index, selected ->
+                    Icon(
+                        imageVector = rotationIcon(ViewerRotation.entries[index]),
+                        contentDescription = null,
+                        tint = if (selected) LocalSkin.current.onPrimary else LocalSkin.current.text,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
-            Section("Viewer") {
-                SettingRow(Icons.Outlined.ZoomIn, "Double-tap zoom") {
-                    Choices {
-                        LoupeSettings.DOUBLE_TAP_ZOOMS.forEach { zoom ->
-                            ChoicePill(
-                                text = Labels.zoomBadge(zoom).orEmpty(),
-                                selected = zoom == settings.doubleTapZoom,
-                            ) { onChange { it.copy(doubleTapZoom = zoom) } }
-                        }
-                    }
-                }
-                // Three words need the full width.
-                SettingRow(Icons.Outlined.ScreenRotation, "Rotation")
-                Choices(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                    ViewerRotation.entries.forEach { rotation ->
-                        ChoicePill(
-                            text = rotation.label,
-                            selected = rotation == settings.rotation,
-                            modifier = Modifier.weight(1f),
-                        ) { onChange { it.copy(rotation = rotation) } }
-                    }
-                }
-            }
-            Section("Videos") {
-                SwitchRow(Icons.Outlined.PlayArrow, "Play automatically", settings.autoplay) { on ->
-                    onChange { it.copy(autoplay = on) }
-                }
-                SwitchRow(
-                    Icons.AutoMirrored.Outlined.VolumeOff,
-                    "Start muted",
-                    settings.startMuted,
-                ) { on -> onChange { it.copy(startMuted = on) } }
-                SwitchRow(Icons.Outlined.Loop, "Loop", settings.loop) { on ->
-                    onChange { it.copy(loop = on) }
-                }
-            }
-            Section("App") {
-                SettingRow(
-                    icon = Icons.Outlined.PhotoLibrary,
-                    title = "Photo access",
-                    detail = if (hasFullAccess) "All photos and videos" else "Some photos and videos",
-                ) { PillButton(text = "Manage", onClick = onManageAccess) }
-                SettingRow(
-                    icon = Icons.Outlined.Delete,
-                    title = "Trash",
-                    detail = "Restore deleted items",
-                ) { PillButton(text = "Open", onClick = onOpenTrash) }
-                SettingRow(Icons.Outlined.Info, "Version") {
-                    Text(text = version, color = TextSecondary, fontSize = 14.sp)
-                }
-            }
+        }
+        RowGroup("Videos") {
+            SwitchRow(
+                loupeIcon(R.drawable.ic_play),
+                "Play automatically",
+                if (settings.autoplay) "When you open a video" else "Tap play to start",
+                settings.autoplay,
+            ) { on -> onChange { it.copy(autoplay = on) } }
+            SwitchRow(
+                loupeIcon(R.drawable.ic_muted),
+                "Start muted",
+                if (settings.startMuted) "Sound off at first" else "Sound on",
+                settings.startMuted,
+            ) { on -> onChange { it.copy(startMuted = on) } }
+            SwitchRow(
+                loupeIcon(R.drawable.ic_loop),
+                "Loop",
+                if (settings.loop) "Starts over at the end" else "Stops at the end",
+                settings.loop,
+            ) { on -> onChange { it.copy(loop = on) } }
+        }
+        RowGroup("App") {
+            LinkRow(
+                icon = loupeIcon(R.drawable.ic_image),
+                title = "Photo access",
+                note = if (hasFullAccess) "All photos and videos" else "Some photos and videos",
+                onClick = onManageAccess,
+            )
+            LinkRow(
+                icon = loupeIcon(R.drawable.ic_trash),
+                title = "Trash",
+                note = "Restore deleted items",
+                onClick = onOpenTrash,
+            )
+            IconRow(loupeIcon(R.drawable.ic_info), "Version", version)
         }
     }
 }
 
+/** A scrolling page with its title beside the floating back button. */
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(
-        text = title,
-        color = TextSecondary,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .padding(start = 18.dp, top = 14.dp, bottom = 8.dp)
-            .semantics { heading() },
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .frosted(CardShape)
-            .padding(vertical = 4.dp),
-        content = content,
-    )
+internal fun SettingsPage(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = rememberScrollState()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(LocalSkin.current.background),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .topEdgeFade { scroll.value.toFloat() }
+                .verticalScroll(scroll)
+                .statusBarsPadding()
+                .padding(top = 3.dp, bottom = 32.dp)
+                .navigationBarsPadding(),
+        ) {
+            Text(
+                text = title,
+                style = LoupeType.pageTitle,
+                color = LocalSkin.current.text,
+                modifier = Modifier
+                    .padding(start = 74.dp, end = 16.dp)
+                    .semantics { heading() },
+            )
+            content()
+        }
+        BackButton(onBack)
+    }
 }
 
 @Composable
-private fun SettingRow(
-    icon: ImageVector,
-    title: String,
-    modifier: Modifier = Modifier,
-    detail: String? = null,
-    trailing: @Composable () -> Unit = {},
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun LinkRow(icon: ImageVector, title: String, note: String, onClick: () -> Unit) {
+    IconRow(
+        icon = icon,
+        title = title,
+        note = note,
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
         Icon(
-            imageVector = icon,
+            imageVector = loupeIcon(R.drawable.ic_next),
             contentDescription = null,
-            tint = TextPrimary,
-            modifier = Modifier.size(20.dp),
+            tint = LocalSkin.current.quiet,
+            modifier = Modifier.size(18.dp),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, color = TextPrimary, fontSize = 15.sp)
-            if (detail != null) Text(text = detail, color = TextSecondary, fontSize = 12.sp)
-        }
-        trailing()
     }
 }
 
@@ -235,120 +234,171 @@ private fun SettingRow(
 private fun SwitchRow(
     icon: ImageVector,
     title: String,
+    note: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    SettingRow(
+    IconRow(
         icon = icon,
         title = title,
+        note = note,
         modifier = Modifier.toggleable(
             value = checked,
             role = Role.Switch,
             onValueChange = onCheckedChange,
         ),
-    ) { PillSwitch(checked) }
+    ) { LoupeSwitch(checked) }
 }
 
 /** Drawing only; the whole row is the touch target. */
 @Composable
-private fun PillSwitch(checked: Boolean) {
+private fun LoupeSwitch(checked: Boolean) {
+    val skin = LocalSkin.current
     val position = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = Motion.switch,
         label = "switch",
     )
-    val track by animateColorAsState(
-        targetValue = if (checked) Accent else Color.White.copy(alpha = 0.16f),
-        label = "switchTrack",
-    )
+    val track by animateColorAsState(if (checked) skin.accent else skin.off, label = "switchTrack")
     Box(
         modifier = Modifier
-            .size(50.dp, 30.dp)
-            .clip(PillShape)
-            .background(track)
-            .padding(3.dp),
+            .size(56.dp, 34.dp)
+            .background(track, PillShape)
+            .padding(4.dp),
     ) {
         Box(
             modifier = Modifier
-                .graphicsLayer { translationX = position.value * 20.dp.toPx() }
-                .size(24.dp)
-                .background(Color.White, CircleShape),
+                .graphicsLayer { translationX = position.value * 22.dp.toPx() }
+                .size(26.dp)
+                .background(if (checked) skin.knob else Color.White, CircleShape),
         )
     }
 }
 
-@Composable
-private fun Choices(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier = modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
+private val PreviewHeight = 190.dp
+private val Glide = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
 
+/** Photos behind a glass control. */
 @Composable
-private fun ChoicePill(
-    text: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+private fun Preview(
+    control: @Composable () -> Unit,
+    photos: @Composable BoxScope.() -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val fill by animateColorAsState(
-        targetValue = if (selected) Accent else Color.White.copy(alpha = 0.08f),
-        label = "choiceFill",
-    )
+    val frost = remember { FrostState() }
     Box(
-        modifier = modifier
-            .pressScale(interactionSource)
-            .height(40.dp)
-            .frosted(PillShape, fill = fill)
-            .selectable(
-                selected = selected,
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(start = 8.dp, top = 2.dp, end = 8.dp, bottom = 6.dp)
+            .fillMaxWidth()
+            .height(PreviewHeight)
+            .clip(RoundedCornerShape(20.dp)),
     ) {
-        Text(
-            text = text,
-            color = if (selected) OnAccent else TextPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .frostSource(frost)
+                .background(LocalSkin.current.tile),
+            content = photos,
         )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
+        ) {
+            CompositionLocalProvider(LocalFrost provides frost, content = control)
+        }
     }
 }
 
 @Composable
-private fun AccentDot(choice: AccentChoice, selected: Boolean, onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .pressScale(interactionSource)
-            .size(44.dp)
-            .clip(CircleShape)
-            .selectable(
-                selected = selected,
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = choice.label }
-            .then(
-                if (selected) Modifier.border(2.dp, Color.White, CircleShape) else Modifier,
-            ),
-        contentAlignment = Alignment.Center,
+private fun PhotoSizePreview(
+    items: List<MediaItem>,
+    size: PhotoSize,
+    onChange: (PhotoSize) -> Unit,
+) {
+    Preview(
+        control = {
+            Segments(
+                count = PhotoSize.entries.size,
+                selected = size.ordinal,
+                onSelect = { onChange(PhotoSize.entries[it]) },
+                cellWidth = 64.dp,
+                label = { PhotoSize.entries[it].label },
+            ) { index, _ -> SegmentText(PhotoSize.entries[index].short) }
+        },
     ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .background(Color(choice.argb), CircleShape),
-        )
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+            val rows = remember(items, size, maxWidth) {
+                MosaicLayout.rows(items, maxWidth.value, size)
+            }
+            var top = 0f
+            rows.forEach { row ->
+                row.tiles.forEach { tile ->
+                    key(tile.item.contentUri) {
+                        val bounds by animateRectAsState(
+                            Rect(Offset(tile.x, top), Size(tile.width, tile.height)),
+                            tween(320, easing = Glide),
+                            label = "previewTile",
+                        )
+                        Box(
+                            Modifier
+                                .offset(bounds.left.dp, bounds.top.dp)
+                                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                                .size(bounds.width.dp, bounds.height.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                        ) { Thumbnail(tile.item.contentUri, contentDescription = null) }
+                    }
+                }
+                top += row.height + MosaicLayout.GAP
+            }
+        }
     }
 }
+
+@Composable
+private fun ZoomPreview(photo: MediaItem?, zoom: Float, onChange: (Float) -> Unit) {
+    val scale = animateFloatAsState(zoom, tween(320, easing = Glide), label = "previewZoom")
+    val zooms = LoupeSettings.DOUBLE_TAP_ZOOMS
+    Preview(
+        control = {
+            Segments(
+                count = zooms.size,
+                selected = zooms.indexOf(zoom),
+                onSelect = { onChange(zooms[it]) },
+                cellWidth = 64.dp,
+                label = { Labels.zoomBadge(zooms[it]).orEmpty() },
+            ) { index, _ -> SegmentText(Labels.zoomBadge(zooms[index]).orEmpty()) }
+        },
+    ) {
+        if (photo != null) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        transformOrigin = TransformOrigin(0.62f, 0.46f)
+                    },
+            ) { Thumbnail(photo.contentUri, contentDescription = null) }
+        }
+    }
+}
+
+@Composable
+private fun SegmentText(text: String) {
+    // The cell around it already says its label.
+    Text(
+        text = text,
+        style = LoupeType.button,
+        color = GlassInk,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
+}
+
+@Composable
+fun rotationIcon(rotation: ViewerRotation): ImageVector = loupeIcon(
+    when (rotation) {
+        ViewerRotation.Auto -> R.drawable.ic_auto
+        ViewerRotation.Portrait -> R.drawable.ic_portrait
+        ViewerRotation.Landscape -> R.drawable.ic_landscape
+    },
+)

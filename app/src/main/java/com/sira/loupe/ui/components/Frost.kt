@@ -1,7 +1,5 @@
 package com.sira.loupe.ui.components
 
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
@@ -11,12 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -32,7 +30,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.ui.theme.GlassFill
-import com.sira.loupe.ui.theme.GlassOnBackdrop
+import com.sira.loupe.ui.theme.GlassRim
 import kotlin.math.ceil
 
 /**
@@ -47,31 +45,25 @@ class FrostState {
 /** What pills blur here. Null inside the source itself, where they get a plain light fill. */
 val LocalFrost = compositionLocalOf<FrostState?> { null }
 
-private val EdgeBrush = Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.13f)),
-)
-private val SheenBrush = Brush.verticalGradient(
-    listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.06f)),
-)
+private val ShadowColor = Color.Black.copy(alpha = 0.5f)
 
 fun Modifier.frostSource(state: FrostState): Modifier = this then FrostSourceElement(state)
 
 /**
- * Frosted glass in [shape]. [fill] replaces the glass with a flat color, for pills on
- * thumbnails or for a solid main action.
+ * Clear light glass in [shape], for [GlassInk] text and icons. [fill] replaces it with a
+ * flat color.
  */
 @Composable
 fun Modifier.frosted(shape: Shape, fill: Color? = null): Modifier {
+    if (fill != null) return clip(shape).background(fill)
     val frost = LocalFrost.current
-    val glass = when {
-        fill != null -> clip(shape).background(fill)
-        frost == null -> clip(shape).background(GlassOnBackdrop)
-        else -> clip(shape)
+    val glass = if (frost == null) {
+        clip(shape)
+    } else {
+        shadow(8.dp, shape, ambientColor = ShadowColor, spotColor = ShadowColor)
             .then(FrostedElement(frost))
-            .background(GlassFill)
-            .background(SheenBrush)
     }
-    return glass.border(1.dp, EdgeBrush, shape)
+    return glass.background(GlassFill).border(1.5.dp, GlassRim, shape)
 }
 
 // Not a data class: its generated copy() crashes the Compose lint check.
@@ -181,7 +173,9 @@ private class FrostedNode(var state: FrostState) :
         if (source != null && blurred != null && offset != Offset.Unspecified) {
             if (effectDensity != density) {
                 effectDensity = density
-                blurred.renderEffect = frostEffect(BLUR_DP * density * SCALE)
+                val radius = BLUR_DP * density * SCALE
+                blurred.renderEffect =
+                    BlurEffect(radius, radius, TileMode.Clamp)
             }
             // Wider than the pill, so the blur has real pixels to pull in at the edges.
             val margin = BLUR_DP * density
@@ -203,23 +197,10 @@ private class FrostedNode(var state: FrostState) :
     }
 
     private companion object {
-        const val BLUR_DP = 20f
+        /** The mockup's 16px CSS blur: Android's radius is about 1.7 times that. */
+        const val BLUR_DP = 27f
 
         /** Blurring a third-size copy looks the same and costs a ninth of the pixels. */
         const val SCALE = 1f / 3f
-        const val SATURATION = 1.8f
-        const val BRIGHTNESS = 0.68f
-
-        fun frostEffect(radius: Float) = RenderEffect.createColorFilterEffect(
-            android.graphics.ColorMatrixColorFilter(
-                ColorMatrix().apply {
-                    setToSaturation(SATURATION)
-                    for (row in 0..2) for (column in 0..2) {
-                        this[row, column] = this[row, column] * BRIGHTNESS
-                    }
-                }.values,
-            ),
-            RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP),
-        ).asComposeRenderEffect()
     }
 }

@@ -3,7 +3,6 @@ package com.sira.loupe.ui.selection
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,31 +20,32 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import com.sira.loupe.ui.grid.MosaicState
 
 private val EdgeSize = 72.dp
 private val ScrollPerSecond = 1400.dp
 
 /**
  * Long-press an item to pick it, then drag to pick everything up to the finger.
- * Holding near the top or bottom scrolls on. [keyAt] is null for grid positions
+ * Holding near the top or bottom scrolls on. [keyAt] is null for positions
  * that hold no item.
  */
 @Composable
 fun Modifier.dragToSelect(
-    gridState: LazyGridState,
+    mosaic: MosaicState,
     selection: SelectionViewModel,
     keyAt: (position: Int) -> Long?,
 ): Modifier {
     val haptics = LocalHapticFeedback.current
     val currentKeyAt by rememberUpdatedState(keyAt)
-    val drag = remember(gridState, selection) { SelectionDrag(gridState, selection) }
+    val drag = remember(mosaic, selection) { SelectionDrag(mosaic, selection) }
 
     LaunchedEffect(drag, drag.scrollSpeed != 0f) {
         if (drag.scrollSpeed == 0f) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
-            gridState.scrollBy(drag.scrollSpeed * drag.maxScroll * (now - last) / 1e9f)
+            mosaic.list.scrollBy(drag.scrollSpeed * drag.maxScroll * (now - last) / 1e9f)
             last = now
             drag.selectUnderFinger(currentKeyAt)
         }
@@ -90,7 +90,7 @@ private suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange): 
     } ?: true
 
 private class SelectionDrag(
-    private val gridState: LazyGridState,
+    private val mosaic: MosaicState,
     private val selection: SelectionViewModel,
 ) {
     var scrollSpeed by mutableFloatStateOf(0f)
@@ -102,7 +102,7 @@ private class SelectionDrag(
     private var finger = Offset.Zero
 
     fun start(position: Offset, keyAt: (Int) -> Long?): Boolean {
-        val index = positionAt(position)?.takeIf { keyAt(it) != null } ?: return false
+        val index = mosaic.itemAt(position)?.takeIf { keyAt(it) != null } ?: return false
         before = selection.keys
         anchor = index
         finger = position
@@ -112,7 +112,7 @@ private class SelectionDrag(
 
     fun moveTo(position: Offset, edge: Float, keyAt: (Int) -> Long?) {
         finger = position
-        val layout = gridState.layoutInfo
+        val layout = mosaic.list.layoutInfo
         scrollSpeed = DragSelection.scrollSpeed(
             y = position.y,
             top = layout.beforeContentPadding.toFloat(),
@@ -124,22 +124,11 @@ private class SelectionDrag(
 
     fun selectUnderFinger(keyAt: (Int) -> Long?) {
         // Between two cells: keep what the last one picked.
-        val current = positionAt(finger) ?: return
+        val current = mosaic.itemAt(finger) ?: return
         selection.select(DragSelection.select(before, anchor, current, keyAt))
     }
 
     fun end() {
         scrollSpeed = 0f
-    }
-
-    private fun positionAt(position: Offset): Int? {
-        val layout = gridState.layoutInfo
-        // Cells are placed from below the top padding.
-        val x = position.x
-        val y = position.y + layout.viewportStartOffset
-        return layout.visibleItemsInfo.firstOrNull {
-            x >= it.offset.x && x < it.offset.x + it.size.width &&
-                y >= it.offset.y && y < it.offset.y + it.size.height
-        }?.index
     }
 }

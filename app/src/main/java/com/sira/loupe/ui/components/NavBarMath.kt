@@ -4,18 +4,21 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Pure layout/gesture math for the Classic floating nav bar.
+ * Pure layout/gesture math for the floating nav bar.
  * See docs/reference/NAVBAR-ANIMATION.md (Classic style, adapted to 3 tabs).
  */
 object NavBarMath {
 
     const val TAB_COUNT = 3
-    const val PAD_DP = 5f
-    const val HEIGHT_NORMAL_DP = 64f
-    const val HEIGHT_COMPACT_DP = 50f
-    const val MIN_SLOT_DP = 52f
-    const val MAX_SLOT_DP = 78f
-    const val SIDE_RESERVE_DP = 42f
+    const val PAD_DP = 4f
+    const val HEIGHT_NORMAL_DP = 58f
+    const val HEIGHT_COMPACT_DP = 48f
+    const val MIN_SLOT_DP = 56f
+    const val MAX_SLOT_DP = 88f
+
+    /** Side margins, the bar's own padding, and the back-to-top button with its gap. */
+    const val SIDE_RESERVE_DP = 32f + 8f + 66f
+    const val TOP_BUTTON_GAP_DP = 8f
 
     // ---- layout ----
 
@@ -30,14 +33,15 @@ object NavBarMath {
         return HEIGHT_NORMAL_DP + (HEIGHT_COMPACT_DP - HEIGHT_NORMAL_DP) * f
     }
 
-    /** Compact fold scales slots 1 -> 0.8. */
-    fun compactSlotScale(fold: Float): Float = 1f - 0.2f * fold.coerceIn(0f, 1f)
+    /** Compact fold scales slots 1 -> 0.86. */
+    fun compactSlotScale(fold: Float): Float = 1f - 0.14f * fold.coerceIn(0f, 1f)
 
-    fun labelOpacity(fold: Float): Float =
-        (1f - fold.coerceIn(0f, 1f) * 1.8f).coerceIn(0f, 1f)
-
-    /** Icon size lerps 21 -> 22 across the fold. */
-    fun iconSizeDp(fold: Float): Float = 21f + fold.coerceIn(0f, 1f)
+    /**
+     * How far the bar moves left of the middle to make room for the back-to-top button, so
+     * that both stay centered as one group. [shown] runs from 0 to 1.
+     */
+    fun barShiftDp(barHeight: Float, shown: Float): Float =
+        (barHeight + TOP_BUTTON_GAP_DP) * shown / 2f
 
     // ---- lens geometry ----
 

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -14,19 +15,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,18 +33,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,8 +63,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.sira.loupe.LoupeApp
+import com.sira.loupe.R
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
+import com.sira.loupe.settings.PhotoSize
 import com.sira.loupe.settings.SettingsStore
 import com.sira.loupe.ui.album.AlbumScreen
 import com.sira.loupe.ui.album.AlbumViewModel
@@ -76,36 +78,27 @@ import com.sira.loupe.ui.components.LocalFrost
 import com.sira.loupe.ui.components.LoupeTabs
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
+import com.sira.loupe.ui.components.PillShape
+import com.sira.loupe.ui.components.PrimaryButton
 import com.sira.loupe.ui.components.frostSource
-import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.rememberPlayback
+import com.sira.loupe.ui.settings.AppearanceScreen
 import com.sira.loupe.ui.settings.SettingsScreen
-import com.sira.loupe.ui.theme.GridBackground
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.GrowOrigins
 import com.sira.loupe.ui.theme.LocalGrowOrigins
+import com.sira.loupe.ui.theme.LocalSkin
+import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.trash.TrashScreen
 import com.sira.loupe.ui.trash.TrashViewModel
 import com.sira.loupe.ui.viewer.ViewerScreen
-
-// EdgeBlur gradient: #0E0E0E alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
-// [0,0.2,0.42,0.64,0.84,1] x shade 0.6, applied bottom-up so the scrim is
-// strongest nearest the bar.
-private val NavEdgeFade = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0f to Color(0xFF0E0E0E).copy(alpha = 0f),
-        0.2f to Color(0xFF0E0E0E).copy(alpha = 0.03f),
-        0.42f to Color(0xFF0E0E0E).copy(alpha = 0.102f),
-        0.64f to Color(0xFF0E0E0E).copy(alpha = 0.228f),
-        0.84f to Color(0xFF0E0E0E).copy(alpha = 0.372f),
-        1f to Color(0xFF0E0E0E).copy(alpha = 0.492f),
-    ),
-)
+import kotlinx.coroutines.launch
 
 // Android 14+ must also be asked for the "selected photos" permission. Without
 // it a partial choice temporarily reports the other two as granted, which looks
@@ -184,6 +177,18 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
         if (currentRoute != null && showNavBar) shownTab = currentRoute
     }
 
+    // The viewer is black in every theme, so it always gets white status bar icons.
+    val darkIcons = LocalSkin.current.isLight && currentRoute != VIEWER_ROUTE
+    val activity = LocalActivity.current
+    LaunchedEffect(activity, darkIcons) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            isAppearanceLightStatusBars = darkIcons
+            isAppearanceLightNavigationBars = darkIcons
+        }
+    }
+    val scope = rememberCoroutineScope()
+
     when {
         !snapshot.hasAny -> PermissionDeniedScreen(
             onOpenSettings = ::openAppSettings,
@@ -215,32 +220,34 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
                 exit = Motion.fadeExit,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    val bottomInset =
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    // Edge fade: strongest scrim at the bottom (just above the bar),
-                    // transparent at the top of the 104dp strip.
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(104.dp + bottomInset)
-                            .background(NavEdgeFade),
-                    )
                     CompositionLocalProvider(LocalFrost provides frost) {
                         FloatingNavBar(
                             selectedRoute = shownTab,
+                            onTabSelected = { route ->
+                                navFeed.unfold()
+                                if (route == currentRoute) {
+                                    scope.launch { navFeed.page?.scrollToTop?.invoke() }
+                                } else {
+                                    navigateToTab(navController, route)
+                                }
+                            },
+                            onBackToTop = {
+                                navFeed.unfold()
+                                scope.launch { navFeed.page?.scrollToTop?.invoke() }
+                            },
                             compact = navFeed.compact,
-                            onTabSelected = { route -> navigateToTab(navController, route) },
+                            showTopButton = navFeed.page?.isFarDown == true,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                         if (!snapshot.hasFull) {
                             PillButton(
-                                text = "Allow all media",
-                                icon = Icons.Outlined.PhotoLibrary,
+                                text = "Allow all photos and videos",
+                                icon = loupeIcon(R.drawable.ic_image),
                                 onClick = { permissionLauncher.launch(mediaPermissions) },
                                 modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = headerClearance()),
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(bottom = 82.dp),
                             )
                         }
                     }
@@ -275,7 +282,11 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabStep(): Int {
     return if (index(targetState) >= index(initialState)) 1 else -1
 }
 
+/** Enough photos to fill the previews in settings. */
+private const val PREVIEW_ITEMS = 13
+
 private const val SETTINGS_ROUTE = "settings"
+private const val APPEARANCE_ROUTE = "appearance"
 private const val TRASH_ROUTE = "trash"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
 
@@ -294,29 +305,47 @@ private fun snapshotPermissions(context: Context): PermissionSnapshot {
 
 @Composable
 private fun PermissionDeniedScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+    val skin = LocalSkin.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(GridBackground)
+            .background(skin.background)
             .statusBarsPadding()
-            .padding(32.dp),
+            .padding(36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = "Loupe needs permission to show your photos and videos.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-        Box(modifier = Modifier.padding(top = 24.dp)) {
-            PillButton(
-                text = "Open settings",
-                onClick = onOpenSettings,
-                icon = Icons.Outlined.Settings,
-                primary = true,
+        Box(
+            modifier = Modifier
+                .size(112.dp, 64.dp)
+                .background(skin.card, PillShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = loupeIcon(R.drawable.ic_image),
+                contentDescription = null,
+                tint = skin.text,
+                modifier = Modifier.size(30.dp),
             )
         }
+        Text(
+            text = "Photo access is off",
+            style = LoupeType.sheetTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = skin.text,
+            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+        )
+        Text(
+            text = "Loupe needs access to photos and videos to show your gallery.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = skin.quiet,
+            textAlign = TextAlign.Center,
+        )
+        PrimaryButton(
+            text = "Open settings",
+            onClick = onOpenSettings,
+            icon = loupeIcon(R.drawable.ic_gear),
+            modifier = Modifier.padding(top = 28.dp),
+        )
     }
 }
 
@@ -333,20 +362,17 @@ private fun LoupeNavHost(
     val context = LocalContext.current
     val growOrigins = LocalGrowOrigins.current
     val tabShift = with(LocalDensity.current) { 32.dp.roundToPx() }
-    // The newest photo colors the settings screen too.
-    var settingsBackdrop by remember { mutableStateOf<String?>(null) }
 
     fun openViewer(source: String, item: MediaItem, from: GrowOrigin) {
         growOrigins.openViewer(Favorites.keyFor(item), from)
         navController.navigate(viewerRoute(source, item)) { launchSingleTop = true }
     }
 
-    fun openSettings(backdropUri: String?) {
-        settingsBackdrop = backdropUri
+    fun openSettings() {
         navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
     }
 
-    fun setPhotosPerRow(count: Int) = settingsStore.update { it.copy(photosPerRow = count) }
+    fun setPhotoSize(size: PhotoSize) = settingsStore.update { it.copy(photoSize = size) }
     val repository = (context.applicationContext as LoupeApp).repository
 
     NavHost(
@@ -380,11 +406,11 @@ private fun LoupeNavHost(
             )
             TimelineScreen(
                 viewModel = viewModel,
-                title = "Loupe",
+                title = "Pictures",
                 videosOnly = false,
                 onOpenItem = { item, from -> openViewer("all", item, from) },
                 onOpenSettings = ::openSettings,
-                onPhotosPerRow = ::setPhotosPerRow,
+                onPhotoSize = ::setPhotoSize,
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -419,7 +445,7 @@ private fun LoupeNavHost(
                 videosOnly = true,
                 onOpenItem = { item, from -> openViewer("videos", item, from) },
                 onOpenSettings = ::openSettings,
-                onPhotosPerRow = ::setPhotosPerRow,
+                onPhotoSize = ::setPhotoSize,
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -441,21 +467,51 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
                 onOpenItem = { item, from -> openViewer("album-$albumId", item, from) },
-                onPhotosPerRow = ::setPhotosPerRow,
+                onPhotoSize = ::setPhotoSize,
                 returnKey = "album-$albumId",
             )
         }
         composable(
             route = SETTINGS_ROUTE,
             enterTransition = { Motion.growEnter(GrowOrigin.Center) },
+            exitTransition = {
+                if (targetState.destination.route == APPEARANCE_ROUTE) {
+                    Motion.pageBelowExit
+                } else {
+                    ExitTransition.KeepUntilTransitionsFinished
+                }
+            },
+            popEnterTransition = {
+                if (initialState.destination.route == APPEARANCE_ROUTE) {
+                    Motion.pageBelowEnter
+                } else {
+                    EnterTransition.None
+                }
+            },
             popExitTransition = { Motion.growExit(GrowOrigin.Center) },
         ) {
+            val recent by produceState(emptyList<MediaItem>()) {
+                value = repository.loadAllMedia().take(PREVIEW_ITEMS)
+            }
             SettingsScreen(
-                backdropUri = settingsBackdrop,
+                recent = recent,
                 hasFullAccess = hasFullAccess,
                 onChange = settingsStore::update,
+                onOpenAppearance = {
+                    navController.navigate(APPEARANCE_ROUTE) { launchSingleTop = true }
+                },
                 onManageAccess = onManageAccess,
                 onOpenTrash = { navController.navigate(TRASH_ROUTE) { launchSingleTop = true } },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = APPEARANCE_ROUTE,
+            enterTransition = { Motion.pageEnter },
+            popExitTransition = { Motion.pageExit },
+        ) {
+            AppearanceScreen(
+                onChange = settingsStore::update,
                 onBack = { navController.popBackStack() },
             )
         }

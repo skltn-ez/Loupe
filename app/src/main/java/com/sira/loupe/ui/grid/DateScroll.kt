@@ -1,8 +1,6 @@
 package com.sira.loupe.ui.grid
 
 import com.sira.loupe.data.MediaGrouper
-import com.sira.loupe.data.MediaItem
-import com.sira.loupe.data.TimelineEntry
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -17,20 +15,21 @@ object DateScroll {
 
     private val monthFormat = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 
-    /** The day of every grid position, headers included. */
-    fun timelineDates(entries: List<TimelineEntry>): List<LocalDate> {
-        var date = LocalDate.ofEpochDay(0)
-        return entries.map { entry ->
-            if (entry is TimelineEntry.Header) date = entry.date
-            date
-        }
-    }
-
-    fun itemDates(
-        items: List<MediaItem>,
+    /** The day of every position in the list, the title above the [rows] included. */
+    fun rowDates(
+        rows: List<MosaicRow>,
         zone: ZoneId = ZoneId.systemDefault(),
-    ): List<LocalDate> = items.map {
-        Instant.ofEpochMilli(MediaGrouper.effectiveTimestamp(it)).atZone(zone).toLocalDate()
+    ): List<LocalDate> {
+        val dates = rows.map { row ->
+            when (row) {
+                is MosaicRow.Day -> row.date
+                is MosaicRow.Photos ->
+                    Instant.ofEpochMilli(MediaGrouper.effectiveTimestamp(row.tiles.first().item))
+                        .atZone(zone)
+                        .toLocalDate()
+            }
+        }
+        return if (dates.isEmpty()) dates else listOf(dates.first()) + dates
     }
 
     /** E.g. "Mar 2023". */

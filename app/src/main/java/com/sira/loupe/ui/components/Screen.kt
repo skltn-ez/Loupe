@@ -1,0 +1,179 @@
+package com.sira.loupe.ui.components
+
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.sira.loupe.R
+import com.sira.loupe.ui.theme.LocalSkin
+import com.sira.loupe.ui.theme.LoupeType
+
+/** Space a screen leaves at its top for the row of floating buttons. */
+@Composable
+fun headerClearance(): Dp =
+    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
+
+/**
+ * A plain screen. Glass in [overlay] blurs whatever [content] shows behind it; glass
+ * inside [content] gets no blur.
+ */
+@Composable
+fun GlassScreen(
+    modifier: Modifier = Modifier,
+    background: Color = LocalSkin.current.background,
+    overlay: @Composable BoxScope.() -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val frost = remember { FrostState() }
+    Box(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalFrost provides null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .frostSource(frost)
+                    .background(background),
+                content = content,
+            )
+        }
+        CompositionLocalProvider(LocalFrost provides frost) { overlay() }
+    }
+}
+
+/** Big title of a tab with what is in it; scrolls away with the content. */
+@Composable
+fun TabTitle(
+    title: String,
+    summary: String,
+    onOpenSettings: () -> Unit,
+    /** While the selection header is in its place. */
+    hidden: Boolean = false,
+) {
+    Row(
+        modifier = Modifier
+            .hiddenIf(hidden)
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 16.dp, top = 9.dp, end = 3.dp, bottom = 6.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = LoupeType.tabTitle,
+                color = LocalSkin.current.text,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(text = summary, style = LoupeType.count, color = LocalSkin.current.quiet)
+        }
+        PillIconButton(
+            icon = loupeIcon(R.drawable.ic_gear),
+            contentDescription = "Settings",
+            onClick = onOpenSettings,
+            // Level with the title.
+            modifier = Modifier.offset(y = (-5).dp),
+            size = 48.dp,
+            iconSize = 22.dp,
+            tint = LocalSkin.current.text,
+            fill = Color.Transparent,
+        )
+    }
+}
+
+/** Title of an album or the trash, beside the floating back button. */
+@Composable
+fun AlbumTitle(title: String, summary: String, hidden: Boolean = false) {
+    Column(
+        modifier = Modifier
+            .hiddenIf(hidden)
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 74.dp, end = 16.dp, bottom = 14.dp)
+            .heightIn(min = 50.dp),
+    ) {
+        Text(
+            text = title,
+            style = LoupeType.albumTitle,
+            color = LocalSkin.current.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(text = summary, style = LoupeType.count, color = LocalSkin.current.quiet)
+    }
+}
+
+/** Keeps its space, but can't be seen, tapped or read out. */
+private fun Modifier.hiddenIf(hidden: Boolean): Modifier = if (hidden) {
+    alpha(0f)
+        .clearAndSetSemantics {}
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+} else {
+    this
+}
+
+/** Floating back button, in the same place on every page. */
+@Composable
+fun BoxScope.BackButton(onClick: () -> Unit) {
+    PillIconButton(
+        icon = loupeIcon(R.drawable.ic_back),
+        contentDescription = "Back",
+        onClick = onClick,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .statusBarsPadding()
+            .padding(start = 16.dp, top = 3.dp),
+        tint = LocalSkin.current.text,
+        fill = LocalSkin.current.button,
+    )
+}
+
+/** While items are picked: a way out, and how many there are. */
+@Composable
+fun BoxScope.SelectionHeader(text: String, onClose: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PillIconButton(
+            icon = loupeIcon(R.drawable.ic_close),
+            contentDescription = "Cancel selection",
+            onClick = onClose,
+        )
+        PillLabel(text = text)
+    }
+}

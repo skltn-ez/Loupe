@@ -1,5 +1,6 @@
 package com.sira.loupe.ui.player
 
+import android.graphics.Bitmap
 import android.view.TextureView
 import androidx.media3.common.Player
 
@@ -21,4 +22,8 @@ internal class VideoSurfaceController(private val player: Player) {
             player.setVideoTextureView(null)
         }
     }
+
+    /** The picture on screen right now at [width] by [height], or null before the first one. */
+    fun picture(width: Int, height: Int): Bitmap? =
+        bound?.takeIf { it.isAvailable }?.getBitmap(width, height)
 }

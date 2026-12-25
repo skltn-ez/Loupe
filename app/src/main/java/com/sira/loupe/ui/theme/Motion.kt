@@ -10,7 +10,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.unit.IntOffset
 
 /** Shared motion. Everything is a spring, so an interrupted move carries on smoothly. */
@@ -23,11 +25,24 @@ object Motion {
     val switch = spring<Float>(dampingRatio = 0.7f, stiffness = 700f)
     val doubleTapZoom = spring<Float>(dampingRatio = 0.88f, stiffness = 460f)
     val navLens = spring<Float>(dampingRatio = 0.73f, stiffness = 420f)
+    val menu = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
+    val sheet = spring<Float>(dampingRatio = 0.86f, stiffness = 520f)
+    val topButton = spring<Float>(dampingRatio = 0.85f, stiffness = 700f)
+    val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
     val navFold = spring<Float>(dampingRatio = 0.9f, stiffness = 600f)
 
     // Viewer controls.
     val fadeEnter: EnterTransition = fadeIn(spring(stiffness = 800f))
     val fadeExit: ExitTransition = fadeOut(spring(stiffness = 800f))
+
+    private val controlSlide: FiniteAnimationSpec<IntOffset> = spring(
+        stiffness = 800f,
+        visibilityThreshold = IntOffset.VisibilityThreshold,
+    )
+    val controlsTopEnter: EnterTransition = slideInVertically(controlSlide) { -it / 4 }
+    val controlsTopExit: ExitTransition = slideOutVertically(controlSlide) { -it / 4 }
+    val controlsBottomEnter: EnterTransition = slideInVertically(controlSlide) { it / 8 }
+    val controlsBottomExit: ExitTransition = slideOutVertically(controlSlide) { it / 8 }
 
     private val tabFade = spring<Float>(dampingRatio = 0.95f, stiffness = 700f)
     private val tabSlide: FiniteAnimationSpec<IntOffset> = spring(
@@ -51,4 +66,29 @@ object Motion {
     fun growExit(to: GrowOrigin): ExitTransition =
         fadeOut(spring(stiffness = 620f)) +
             scaleOut(spring(dampingRatio = 0.95f, stiffness = 620f), to.scale, to.origin)
+
+    private fun <T> page(threshold: T) = spring(
+        dampingRatio = 1f,
+        stiffness = 480f,
+        visibilityThreshold = threshold,
+    )
+
+    /** A page one level deeper slides in from the right, and the one below gives a little. */
+    val pageEnter: EnterTransition = slideInHorizontally(page(IntOffset.VisibilityThreshold)) { it }
+    val pageExit: ExitTransition = slideOutHorizontally(page(IntOffset.VisibilityThreshold)) { it }
+    val pageBelowEnter: EnterTransition =
+        slideInHorizontally(page(IntOffset.VisibilityThreshold)) { -it / 4 }
+    val pageBelowExit: ExitTransition =
+        slideOutHorizontally(page(IntOffset.VisibilityThreshold)) { -it / 4 }
+
+    val sheetEnter: EnterTransition = slideInVertically(
+        spring(
+            dampingRatio = 0.86f,
+            stiffness = 520f,
+            visibilityThreshold = IntOffset.VisibilityThreshold,
+        ),
+    ) { it }
+    val sheetExit: ExitTransition = slideOutVertically(
+        spring(stiffness = 700f, visibilityThreshold = IntOffset.VisibilityThreshold),
+    ) { it }
 }

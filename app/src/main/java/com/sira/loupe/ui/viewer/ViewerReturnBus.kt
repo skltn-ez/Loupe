@@ -1,11 +1,11 @@
 package com.sira.loupe.ui.viewer
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
+import com.sira.loupe.ui.grid.MosaicState
 import kotlinx.coroutines.flow.first
 
 /** One-shot handoff: the viewer posts the item being viewed so the source
@@ -33,7 +33,7 @@ object ViewerReturnBus {
 @Composable
 fun ReturnToViewedItem(
     source: String,
-    gridState: LazyGridState,
+    mosaic: MosaicState,
     content: Any?,
     positionOf: (key: Long) -> Int,
 ) {
@@ -42,13 +42,16 @@ fun ReturnToViewedItem(
         val position = positionOf(viewed)
         if (position < 0) return@LaunchedEffect
         // Wait for the grid's first layout to know what is on screen.
-        val layout = snapshotFlow { gridState.layoutInfo }
+        val layout = snapshotFlow { mosaic.list.layoutInfo }
             .first { it.visibleItemsInfo.isNotEmpty() }
         ViewerReturnBus.clear(source)
-        val cell = layout.visibleItemsInfo.firstOrNull { it.index == position }
+        val row = mosaic.listIndexOf(position)
+        if (row < 0) return@LaunchedEffect
+        val shown = layout.visibleItemsInfo.firstOrNull { it.index == row }
         val visibleEnd = layout.viewportEndOffset - layout.afterContentPadding
-        val fullyVisible = cell != null &&
-            cell.offset.y >= 0 && cell.offset.y + cell.size.height <= visibleEnd
-        if (!fullyVisible) gridState.scrollToItem(position)
+        val fullyVisible =
+            shown != null && shown.offset >= 0 && shown.offset + shown.size <= visibleEnd
+        // About a third down, clear of the top edge.
+        if (!fullyVisible) mosaic.list.scrollToItem(row, -visibleEnd / 3)
     }
 }

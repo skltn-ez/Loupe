@@ -2,6 +2,7 @@ package com.sira.loupe
 
 import android.app.Application
 import androidx.room.Room
+import com.sira.loupe.data.FrameStore
 import com.sira.loupe.data.MediaRepository
 import com.sira.loupe.data.MediaStoreRepository
 import com.sira.loupe.data.favorites.FavoritesStore
@@ -18,6 +19,10 @@ class LoupeApp : Application() {
 
     val settingsStore: SettingsStore by lazy {
         SettingsStore(getSharedPreferences("settings", MODE_PRIVATE))
+    }
+
+    val frameStore: FrameStore by lazy {
+        FrameStore(getSharedPreferences("frames", MODE_PRIVATE))
     }
 
     val repository: MediaRepository by lazy {

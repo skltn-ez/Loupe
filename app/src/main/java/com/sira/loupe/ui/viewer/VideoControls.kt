@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,14 +17,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Loop
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,22 +36,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.sira.loupe.R
 import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.ui.components.PillIconButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
+import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.player.PlaybackMath
-import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.GlassInk
+import com.sira.loupe.ui.theme.LoupeType
 import kotlin.math.roundToInt
 
-private val TrackColor = Color.White.copy(alpha = 0.25f)
+private val TrackColor = Color.Black.copy(alpha = 0.25f)
 private val KnobColor = Color.White
-private val TotalTimeColor = Color(0xFFC8C8C8)
 
 /** Center row: back 10 s, play/pause, forward 10 s. */
 @Composable
@@ -77,7 +74,7 @@ fun PlayControls(
             size = 52.dp,
         )
         PillIconButton(
-            icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            icon = loupeIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
             contentDescription = if (isPlaying) "Pause" else "Play",
             onClick = onTogglePlay,
             size = 72.dp,
@@ -91,62 +88,61 @@ fun PlayControls(
     }
 }
 
-/** Shows the playback speed and steps to the next one; accent when not 1x. */
+/** Shows the playback speed and steps to the next one; solid when not 1x. */
 @Composable
-fun SpeedPill(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SpeedButton(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .pressScale(interactionSource)
-            .height(44.dp)
-            .widthIn(min = 44.dp)
-            .frosted(PillShape)
+            .size(48.dp)
+            .frosted(CircleShape, fill = if (speed == 1f) null else Color.White)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 onClickLabel = "Change speed",
+                role = Role.Button,
                 onClick = onClick,
-            )
-            .padding(horizontal = 12.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = PlaybackMath.speedLabel(speed),
-            color = if (speed == 1f) Color.White else Accent,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = LoupeType.pill,
+            color = GlassInk,
         )
     }
 }
 
 /**
- * Bottom scrubber pill: current time, accent progress with white knob,
- * total time and, while [looping], the loop icon. Dragging seeks; [onScrubStart]/[onScrubEnd]
- * bracket the gesture so the host can pause auto-hide.
+ * Time, track with a white knob, length and, while [looping], the loop icon. Dragging
+ * seeks; [onScrubStart]/[onScrubEnd] bracket the gesture so the host can pause auto-hide.
  */
 @Composable
 fun ScrubberPill(
-    positionMs: Long,
-    durationMs: Long,
+    position: () -> Long,
+    duration: () -> Long,
     looping: Boolean,
     onScrubStart: () -> Unit,
     onScrub: (fraction: Float) -> Unit,
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val positionMs = position()
+    val durationMs = duration()
     Row(
         modifier = modifier
+            .height(48.dp)
             .frosted(PillShape)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = MediaGrouper.formatDuration(positionMs),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+            style = LoupeType.tile,
+            color = GlassInk,
         )
-        Spacer(modifier = Modifier.width(10.dp))
         ScrubberTrack(
             positionMs = positionMs,
             durationMs = durationMs,
@@ -155,20 +151,18 @@ fun ScrubberPill(
             onScrubEnd = onScrubEnd,
             modifier = Modifier
                 .weight(1f)
-                .height(28.dp),
+                .height(44.dp),
         )
-        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = MediaGrouper.formatDuration(durationMs),
-            fontSize = 12.sp,
-            color = TotalTimeColor,
+            style = LoupeType.tile,
+            color = GlassInk,
         )
         if (looping) {
-            Spacer(modifier = Modifier.width(8.dp))
             Icon(
-                imageVector = Icons.Filled.Loop,
+                imageVector = loupeIcon(R.drawable.ic_loop),
                 contentDescription = "Looping",
-                tint = Accent,
+                tint = GlassInk,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -210,7 +204,7 @@ private fun ScrubberTrack(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .height(4.dp)
-                    .background(Accent),
+                    .background(GlassInk),
             )
         }
 

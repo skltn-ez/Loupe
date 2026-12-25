@@ -24,14 +24,16 @@ class MediaStoreRepository(
 
     override suspend fun loadAlbums(): List<Album> = withContext(Dispatchers.IO) {
         val library = queryLibrary()
-        MediaGrouper.groupIntoAlbums(library.items, favoritesAlbumOrPrune(library))
+        val recent = MediaGrouper.recentAlbum(library.items).takeIf { it.items.isNotEmpty() }
+        listOfNotNull(recent) +
+            MediaGrouper.groupIntoAlbums(library.items, favoritesAlbumOrPrune(library))
     }
 
     override suspend fun loadAlbum(albumId: Long): Album? = withContext(Dispatchers.IO) {
-        if (albumId == Album.FAVORITES_ID) {
-            favoritesAlbumOrPrune(queryLibrary())
-        } else {
-            loadAlbums().firstOrNull { it.id == albumId }
+        when (albumId) {
+            Album.FAVORITES_ID -> favoritesAlbumOrPrune(queryLibrary())
+            Album.RECENT_ID -> MediaGrouper.recentAlbum(queryLibrary().items)
+            else -> loadAlbums().firstOrNull { it.id == albumId }
         }
     }
 
@@ -120,6 +122,7 @@ class MediaStoreRepository(
             MediaStore.Images.ImageColumns.DATE_ADDED,
             MediaStore.Images.ImageColumns.WIDTH,
             MediaStore.Images.ImageColumns.HEIGHT,
+            MediaStore.Images.ImageColumns.ORIENTATION,
             MediaStore.Images.ImageColumns.BUCKET_ID,
             MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_EXPIRES,
@@ -132,11 +135,17 @@ class MediaStoreRepository(
             val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.DATE_ADDED)
             val widthCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.WIDTH)
             val heightCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.HEIGHT)
+            val orientationCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.ORIENTATION)
             val bucketIdCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_ID)
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME)
             val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
+                val (width, height) = MediaGrouper.shownSize(
+                    width = if (widthCol >= 0) cursor.getInt(widthCol) else 0,
+                    height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
+                    orientation = if (orientationCol >= 0) cursor.getInt(orientationCol) else 0,
+                )
                 items += MediaItem(
                     id = id,
                     contentUri = ContentUris.withAppendedId(collection, id).toString(),
@@ -144,8 +153,8 @@ class MediaStoreRepository(
                     dateTaken = if (takenCol >= 0 && !cursor.isNull(takenCol)) cursor.getLong(takenCol) else null,
                     dateAdded = cursor.getLong(addedCol),
                     durationMs = 0L,
-                    width = if (widthCol >= 0) cursor.getInt(widthCol) else 0,
-                    height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
+                    width = width,
+                    height = height,
                     bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null,
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
                     expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,

@@ -1,39 +1,43 @@
 package com.sira.loupe.ui.viewer
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sira.loupe.R
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
+import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pressScale
-import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.Motion
 
 /**
- * Bottom-center pill group per the viewer wireframes: Share, Favorite
- * (heart filled with accent when on), Trash. Shows/hides with the other
- * controls; an action without a callback is left out. On videos it sits above the scrubber pill.
+ * Glass pill with the actions for what is on screen, or for a selection in a grid. An
+ * action without a callback is left out.
  */
 @Composable
 fun ViewerActionBar(
@@ -42,57 +46,88 @@ fun ViewerActionBar(
     onFavorite: (() -> Unit)?,
     onTrash: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    onToggleMute: (() -> Unit)? = null,
+    onSaveFrame: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null,
 ) {
     // The heart settles with a small bounce when turned on.
     val heartScale = animateFloatAsState(
-        targetValue = if (isFavorite) 1.15f else 1f,
+        targetValue = if (isFavorite) 1.1f else 1f,
         animationSpec = Motion.heartPop,
         label = "heartScale",
     )
+    val heartFill by animateColorAsState(
+        if (isFavorite) Color.White else Color.White.copy(alpha = 0f),
+        label = "heartFill",
+    )
+    // Six actions fit across a phone only when each is a little narrower.
+    val cell = if (onToggleMute != null) 55.dp else 64.dp
     Row(
         modifier = modifier
             .frosted(PillShape)
             .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
     ) {
-        ActionIcon(
-            icon = Icons.Filled.Share,
-            contentDescription = "Share",
-            onClick = onShare,
-        )
-        if (onFavorite != null) ActionIcon(
-            icon = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-            tint = if (isFavorite) Accent else Color.White,
-            onClick = onFavorite,
-            iconScale = heartScale,
-        )
-        if (onTrash != null) ActionIcon(
-            icon = Icons.Filled.Delete,
-            contentDescription = "Move to trash",
-            onClick = onTrash,
-        )
+        ActionIcon(loupeIcon(R.drawable.ic_share), "Share", onShare, cell)
+        if (onFavorite != null) {
+            ActionIcon(
+                icon = loupeIcon(if (isFavorite) R.drawable.ic_heart_fill else R.drawable.ic_heart),
+                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                onClick = onFavorite,
+                width = cell,
+                fill = heartFill,
+                iconScale = heartScale,
+            )
+        }
+        if (onToggleMute != null) {
+            ActionIcon(
+                icon = loupeIcon(if (muted) R.drawable.ic_muted else R.drawable.ic_sound),
+                contentDescription = if (muted) "Unmute" else "Mute",
+                onClick = onToggleMute,
+                width = cell,
+            )
+        }
+        if (onSaveFrame != null) {
+            ActionIcon(
+                icon = loupeIcon(R.drawable.ic_camera),
+                contentDescription = "Save this frame as a photo",
+                onClick = onSaveFrame,
+                width = cell,
+            )
+        }
+        if (onDetails != null) {
+            ActionIcon(loupeIcon(R.drawable.ic_info), "Details", onDetails, cell)
+        }
+        if (onTrash != null) {
+            ActionIcon(loupeIcon(R.drawable.ic_trash), "Move to trash", onTrash, cell)
+        }
     }
 }
 
 @Composable
-private fun ActionIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun RowScope.ActionIcon(
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    tint: Color = Color.White,
+    width: Dp,
+    fill: Color = Color.Transparent,
     iconScale: State<Float>? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            // Gives way evenly on a narrow phone.
+            .weight(1f, fill = false)
             .pressScale(interactionSource)
-            .size(64.dp, 44.dp)
+            .size(width, 44.dp)
             .clip(PillShape)
+            .background(fill)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
+                role = Role.Button,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
@@ -100,9 +135,9 @@ private fun ActionIcon(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint,
+            tint = GlassInk,
             modifier = Modifier
-                .size(20.dp)
+                .size(22.dp)
                 .graphicsLayer {
                     scaleX = iconScale?.value ?: 1f
                     scaleY = iconScale?.value ?: 1f

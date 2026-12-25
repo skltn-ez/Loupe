@@ -1,7 +1,7 @@
 package com.sira.loupe.ui.grid
 
-/** Turns a pinch into steps through [choices], the possible numbers of photos per row. */
-class PinchSteps(private val choices: List<Int>) {
+/** Turns a pinch into steps through [choices], from the biggest photos to the smallest. */
+class PinchSteps<T>(private val choices: List<T>) {
 
     private var zoom = 1f
 
@@ -10,11 +10,10 @@ class PinchSteps(private val choices: List<Int>) {
     }
 
     /**
-     * Adds [change], the zoom since the last call. Returns the new number per row once
-     * the fingers have moved far enough from [current], else null. Spreading them gives
-     * bigger photos, so fewer per row.
+     * Adds [change], the zoom since the last call. Returns the new choice once the fingers
+     * have moved far enough from [current], else null. Spreading them gives bigger photos.
      */
-    fun onZoom(change: Float, current: Int): Int? {
+    fun onZoom(change: Float, current: T): T? {
         zoom *= change
         val step = when {
             zoom >= STEP -> -1

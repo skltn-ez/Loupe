@@ -1,5 +1,6 @@
 package com.sira.loupe.ui
 
+import com.sira.loupe.data.MediaItem
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -51,5 +52,51 @@ class LabelsTest {
     fun `zoom badge hidden at 1x`() {
         assertEquals(null, Labels.zoomBadge(1f))
         assertEquals(null, Labels.zoomBadge(1.005f))
+    }
+
+    private fun item(isVideo: Boolean) = MediaItem(
+        id = 1L,
+        contentUri = "content://media/1",
+        isVideo = isVideo,
+        dateTaken = null,
+        dateAdded = 0L,
+        durationMs = 0L,
+        width = 0,
+        height = 0,
+        bucketId = null,
+        bucketName = null,
+    )
+
+    private fun summary(photos: Int, videos: Int) =
+        Labels.summary(List(photos) { item(false) } + List(videos) { item(true) }, us)
+
+    @Test
+    fun `summary names only what is there`() {
+        assertEquals("12 photos, 1 video", summary(photos = 12, videos = 1))
+        assertEquals("1 photo", summary(photos = 1, videos = 0))
+        assertEquals("2 videos", summary(photos = 0, videos = 2))
+        assertEquals("0 photos", summary(photos = 0, videos = 0))
+    }
+
+    @Test
+    fun `pixels shows width and height`() {
+        assertEquals("4032 × 3024", Labels.pixels(4032, 3024))
+    }
+
+    @Test
+    fun `file size picks a readable unit`() {
+        assertEquals("0 B", Labels.fileSize(0, us))
+        assertEquals("999 B", Labels.fileSize(999, us))
+        assertEquals("840 KB", Labels.fileSize(840_000, us))
+        assertEquals("3.1 MB", Labels.fileSize(3_100_000, us))
+        assertEquals("123 MB", Labels.fileSize(123_400_000, us))
+        assertEquals("2.5 GB", Labels.fileSize(2_500_000_000, us))
+    }
+
+    @Test
+    fun `file size never rounds up to 1000 of a unit`() {
+        assertEquals("999 KB", Labels.fileSize(999_499, us))
+        assertEquals("1.0 MB", Labels.fileSize(999_500, us))
+        assertEquals("100 MB", Labels.fileSize(99_960_000, us))
     }
 }
