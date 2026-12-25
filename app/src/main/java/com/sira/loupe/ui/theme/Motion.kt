@@ -31,6 +31,7 @@ object Motion {
     val topButton = spring<Float>(dampingRatio = 0.85f, stiffness = 700f)
     val strip = spring<Float>(dampingRatio = 1f, stiffness = 260f, visibilityThreshold = 0.004f)
     val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
+    val cropControls = spring<Float>(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.002f)
 
     // Viewer controls.
     val fadeEnter: EnterTransition = fadeIn(spring(stiffness = 800f))

@@ -83,6 +83,7 @@ import com.sira.loupe.LoupeApp
 import com.sira.loupe.R
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
+import com.sira.loupe.data.PhotoCutter
 import com.sira.loupe.data.PhotoSaver
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.ui.components.DarkPlate
@@ -103,6 +104,8 @@ import com.sira.loupe.ui.theme.LocalGrowOrigins
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
+import com.sira.loupe.ui.viewer.crop.CropEditor
+import com.sira.loupe.ui.viewer.crop.CropState
 import com.sira.loupe.ui.viewer.frame.FrameEditor
 import com.sira.loupe.ui.viewer.frame.FrameMath
 import com.sira.loupe.ui.viewer.frame.FrameView
@@ -110,6 +113,7 @@ import com.sira.loupe.ui.viewer.frame.LockMenu
 import com.sira.loupe.ui.viewer.frame.VideoFrameState
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -475,6 +479,56 @@ private fun ViewerPager(
         }
     }
 
+    // ---- crop and rotate a photo ----
+    var cropping by remember { mutableStateOf(false) }
+    var crop by remember { mutableStateOf<CropState?>(null) }
+    fun startCrop(item: MediaItem) {
+        if (cropping) return
+        cropping = true
+        savedPhoto = null
+        toast = null
+        scope.launch {
+            launch { zoomStates[pagerState.currentPage]?.resetZoom(Motion.frame) }
+            val preview = PhotoCutter.preview(context, Uri.parse(item.contentUri))
+            if (preview == null) {
+                cropping = false
+                toast = ViewerToast("This photo can't be cropped", R.drawable.ic_close)
+            } else {
+                crop = CropState(preview, scope)
+            }
+        }
+    }
+
+    fun stopCrop(state: CropState) {
+        if (state.isClosing) return
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            state.close()
+            crop = null
+            cropping = false
+            interactWithControls()
+        }
+    }
+
+    fun saveCrop(item: MediaItem, state: CropState) {
+        if (saving || state.isClosing) return
+        saving = true
+        val cut = state.cut()
+        stopCrop(state)
+        toast = ViewerToast("Saving a copy", R.drawable.ic_crop)
+        scope.launch {
+            // Finishes even if the viewer closes right after the tap.
+            val saved = withContext(NonCancellable) {
+                PhotoCutter.saveCopy(context, Uri.parse(item.contentUri), cut)
+            }
+            toast = if (saved) {
+                ViewerToast("Saved as a copy. The original is unchanged", R.drawable.ic_crop)
+            } else {
+                ViewerToast("The copy couldn't be saved", R.drawable.ic_close)
+            }
+            saving = false
+        }
+    }
+
     BackHandler(enabled = lockMenuOpen) { lockMenuOpen = false }
     BackHandler(enabled = editingFrame) { currentFrame?.let { stopFraming(it, lock = false) } }
 
@@ -483,7 +537,7 @@ private fun ViewerPager(
         plate = viewerPlate(),
         overlay = {
             AnimatedVisibility(
-                visible = controlsVisible && !playback.boosted && !editingFrame,
+                visible = controlsVisible && !playback.boosted && !editingFrame && !cropping,
                 modifier = Modifier.fillMaxSize(),
                 enter = Motion.fadeEnter,
                 exit = Motion.fadeExit,
@@ -615,6 +669,10 @@ private fun ViewerPager(
                                     interactWithControls()
                                     saveFrame(actionItem, frameOf(actionItem))
                                 }.takeIf { actionItem.isVideo },
+                                onCrop = {
+                                    interactWithControls()
+                                    startCrop(actionItem)
+                                }.takeIf { !actionItem.isVideo },
                                 onDetails = {
                                     interactWithControls()
                                     savedPhoto = null
@@ -651,6 +709,15 @@ private fun ViewerPager(
                         onLock = { stopFraming(currentFrame, lock = true) },
                     )
                 }
+            }
+            val cropState = crop
+            val cropItem = items.getOrNull(pagerState.currentPage)
+            if (cropState != null && cropItem != null) {
+                CropEditor(
+                    state = cropState,
+                    onCancel = { stopCrop(cropState) },
+                    onSave = { saveCrop(cropItem, cropState) },
+                )
             }
             LockMenu(
                 visible = lockMenuOpen,
@@ -690,7 +757,7 @@ private fun ViewerPager(
     ) {
         HorizontalPager(
             state = pagerState,
-            userScrollEnabled = !zoomed && !editingFrame,
+            userScrollEnabled = !zoomed && !editingFrame && !cropping,
             beyondViewportPageCount = 1,
             key = { Favorites.keyFor(items[it]) },
             modifier = Modifier.fillMaxSize(),

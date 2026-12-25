@@ -50,6 +50,7 @@ fun ViewerActionBar(
     muted: Boolean = false,
     onToggleMute: (() -> Unit)? = null,
     onSaveFrame: (() -> Unit)? = null,
+    onCrop: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
 ) {
     // The heart settles with a small bounce when turned on.
@@ -102,6 +103,9 @@ fun ViewerActionBar(
                 onClick = onSaveFrame,
                 width = cell,
             )
+        }
+        if (onCrop != null) {
+            ActionIcon(loupeIcon(R.drawable.ic_crop), "Crop and rotate", onCrop, cell)
         }
         if (onDetails != null) {
             ActionIcon(loupeIcon(R.drawable.ic_info), "Details", onDetails, cell)

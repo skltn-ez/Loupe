@@ -96,7 +96,11 @@ fun FrameEditor(
             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         val shapes: @Composable (Modifier) -> Unit = { shapesModifier ->
             ShapePicker(
+                shapes = FrameShape.entries,
                 selected = state.draft?.shape,
+                label = FrameShape::label,
+                // The two names need more room than the numbers.
+                room = { if (it.aspect == null) 1.5f else 1f },
                 onSelect = { state.setShape(scope, it) },
                 modifier = shapesModifier,
             )
@@ -140,10 +144,14 @@ fun FrameEditor(
 private val HintColor = Color(0xFFD0D0D3)
 private val CancelColor = Color(0xFF29292C)
 
+/** One of [shapes], each as wide as its share of [room]. */
 @Composable
-private fun ShapePicker(
-    selected: FrameShape?,
-    onSelect: (FrameShape) -> Unit,
+internal fun <T> ShapePicker(
+    shapes: List<T>,
+    selected: T?,
+    label: (T) -> String,
+    room: (T) -> Float,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val solid = LocalPlate.current?.ink ?: Color.White
@@ -154,15 +162,14 @@ private fun ShapePicker(
             .padding(4.dp)
             .selectableGroup(),
     ) {
-        FrameShape.entries.forEach { shape ->
+        shapes.forEach { shape ->
             val fill by animateColorAsState(
                 if (shape == selected) solid else solid.copy(alpha = 0f),
                 label = "shapeFill",
             )
             Box(
                 modifier = Modifier
-                    // The two names need more room than the numbers.
-                    .weight(if (shape.aspect == null) 1.5f else 1f)
+                    .weight(room(shape))
                     .height(44.dp)
                     .clip(PillShape)
                     .background(fill)
@@ -174,7 +181,7 @@ private fun ShapePicker(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = shape.label,
+                    text = label(shape),
                     style = LoupeType.group,
                     color = if (shape == selected) onSolid else pillInk(),
                     maxLines = 1,

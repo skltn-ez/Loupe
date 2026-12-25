@@ -109,10 +109,22 @@ One pill at the bottom, the same place for photos and videos; mute and save this
 - Share: ACTION_SEND with content URI.
 - Favorite: in-app only (Room), heart toggle.
 - Mute, save this frame: see "Video".
+- Crop and rotate, photos only: see "Crop and rotate".
 - Details: a sheet with the date and time, file name, size in pixels, file size, length of a
   video, and album.
 - Trash: MediaStore.createTrashRequest, then remove from pager. Android's own confirmation is
   the only one; Loupe adds none. Recoverable for 30 days.
+
+## Crop and rotate
+For photos, from the crop button. The photo moves under an upright frame (`ui/viewer/crop`).
+- Drag to move the photo, pinch to zoom it, pull a corner to resize the frame. The frame never
+  leaves the photo. Lines at the thirds show while a finger is down.
+- A dial straightens up to 45 degrees each way in whole degrees; a button turns the photo a
+  quarter to the left.
+- Shapes: Free, Original, 1:1, 4:5, 16:9. Choosing one takes the largest frame of that shape.
+- Reset shows once something changed. Cancel or back leaves everything as it was.
+- "Save copy" writes a new JPEG in full size to Pictures/Loupe, dated now. The original is
+  never changed. A crop without a tilt keeps the exact pixels (then saved at JPEG quality 95).
 
 ## Picking several items
 - Long-press a thumbnail in any grid to pick it; keep the finger down and drag to pick
@@ -243,7 +255,7 @@ to the viewer and anywhere media is shown at non-thumbnail size. The one excepti
 locked frame, which is itself fitted and hides the rest of the video.
 
 ## Out of scope v1
-Editing files, search, cloud sync, trimming.
+Changing files in place, search, cloud sync, trimming.
 
 ## Roadmap
 - **Phase 1:** DONE — project setup, permissions, MediaStore repository,
