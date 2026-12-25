@@ -9,8 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -76,6 +79,27 @@ fun Modifier.frosted(shape: Shape, fill: Color? = null): Modifier {
             .then(FrostedElement(frost))
     }
     return glass.background(GlassFill).border(1.5.dp, GlassRim, shape)
+}
+
+/** How far each step of [selectedOnGlass]'s dark edge reaches, in dp, and how dark it is. */
+private val EdgeSteps = listOf(2.6f to 0.035f, 1.5f to 0.05f, 0.7f to 0.11f)
+
+/**
+ * The solid white pill of the selected choice on glass. Its soft dark edge keeps it apart when
+ * the glass itself is almost white, over pale photos. The edge is three flat shapes, not a
+ * blurred shadow, because the pill changes size while it moves.
+ */
+fun Modifier.selectedOnGlass(): Modifier = drawBehind {
+    for ((reach, alpha) in EdgeSteps) {
+        val spread = reach.dp.toPx()
+        drawRoundRect(
+            color = Color.Black.copy(alpha = alpha),
+            topLeft = Offset(-spread, 0.5.dp.toPx() - spread),
+            size = Size(size.width + 2 * spread, size.height + 2 * spread),
+            cornerRadius = CornerRadius(size.height / 2 + spread),
+        )
+    }
+    drawRoundRect(Color.White, cornerRadius = CornerRadius(size.height / 2))
 }
 
 // Not a data class: its generated copy() crashes the Compose lint check.

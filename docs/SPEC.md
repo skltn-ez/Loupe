@@ -188,7 +188,8 @@ Clear light glass (`Modifier.frosted`, `ui/components/Frost.kt`), the same in ev
   at 50%, soft shadow, `#0B0C0E` text and icons.
 - In the miniplayer: white at 60%, no blur, because the video under it moves all the time.
 - Selected tab or segment, and a pill that is on (locked, zoomed, speed other than 1x): solid
-  white.
+  white. On glass, the selected one also has a faint dark edge (`Modifier.selectedOnGlass`), so
+  that it shows when pale photos make the glass almost white.
 - `GlassScreen` records its content once; glass outside the content redraws the part behind it,
   blurred once at a quarter of the size and shared by every pill. Glass inside the content gets no blur.
 
