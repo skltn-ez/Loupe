@@ -68,7 +68,8 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
   With looping off, play at the end starts over.
 - Controls (auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
   at the bottom the scrubber with time and length (and a loop icon while looping), with speed
-  (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is in the action pill below.
+  (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is at the top, beside rotation (which
+  makes way while the video is zoomed).
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
@@ -124,18 +125,18 @@ Cycles Auto -> Portrait lock -> Landscape lock, with a short note saying which. 
 starts at the rotation picked in settings (Auto by default).
 
 ## Actions (pill buttons in viewer)
-One pill at the bottom, the same place for photos and videos; mute and save this frame show for videos only.
+One pill at the bottom, the same place for photos and videos; save this frame shows for videos only.
 - Share: ACTION_SEND with content URI.
 - Favorite: in-app only (Room), heart toggle.
-- Mute, save this frame: see "Video".
-- Crop and rotate, photos only: see "Crop and rotate".
+- Save this frame: see "Video".
+- Crop and rotate: see "Crop and rotate".
 - Details: a sheet with the date and time, file name, size in pixels, file size, length of a
   video, and album.
 - Trash: MediaStore.createTrashRequest, then remove from pager. Android's own confirmation is
   the only one; Loupe adds none. Recoverable for 30 days.
 
 ## Crop and rotate
-For photos, from the crop button. The photo moves under an upright frame (`ui/viewer/crop`).
+For photos and videos, from the crop button. The photo, or the video's frame on screen, moves under an upright frame (`ui/viewer/crop`).
 - Drag to move the photo, pinch to zoom it, pull a corner to resize the frame. The frame never
   leaves the photo. Lines at the thirds show while a finger is down.
 - A dial straightens up to 45 degrees each way in whole degrees; a button turns the photo a
@@ -144,6 +145,10 @@ For photos, from the crop button. The photo moves under an upright frame (`ui/vi
 - Reset shows once something changed. Cancel or back leaves everything as it was.
 - "Save copy" writes a new JPEG in full size to Pictures/Loupe, dated now. The original is
   never changed. A crop without a tilt keeps the exact pixels (then saved at JPEG quality 95).
+- Videos: the copy is a new MP4 of the whole length with its sound, encoded again with Media3
+  Transformer (`data/VideoCutter.kt`) at about the original's quality, also in Pictures/Loupe.
+  A note counts up in the viewer; the copy goes on if the viewer closes, but stops if Android
+  stops Loupe in the background. One copy at a time.
 
 ## Picking several items
 - Long-press a thumbnail in any grid to pick it; keep the finger down and drag to pick

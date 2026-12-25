@@ -47,8 +47,6 @@ fun ViewerActionBar(
     onFavorite: (() -> Unit)?,
     onTrash: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    muted: Boolean = false,
-    onToggleMute: (() -> Unit)? = null,
     onSaveFrame: (() -> Unit)? = null,
     onCrop: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
@@ -67,7 +65,7 @@ fun ViewerActionBar(
     )
     // Six actions fit across a phone only when each is a little narrower.
     val cell = when {
-        onToggleMute != null -> 50.dp
+        onSaveFrame != null -> 50.dp
         onPlate -> 66.dp
         else -> 64.dp
     }
@@ -88,13 +86,8 @@ fun ViewerActionBar(
                 iconScale = heartScale,
             )
         }
-        if (onToggleMute != null) {
-            ActionIcon(
-                icon = loupeIcon(if (muted) R.drawable.ic_muted else R.drawable.ic_sound),
-                contentDescription = if (muted) "Unmute" else "Mute",
-                onClick = onToggleMute,
-                width = cell,
-            )
+        if (onCrop != null) {
+            ActionIcon(loupeIcon(R.drawable.ic_crop), "Crop and rotate", onCrop, cell)
         }
         if (onSaveFrame != null) {
             ActionIcon(
@@ -103,9 +96,6 @@ fun ViewerActionBar(
                 onClick = onSaveFrame,
                 width = cell,
             )
-        }
-        if (onCrop != null) {
-            ActionIcon(loupeIcon(R.drawable.ic_crop), "Crop and rotate", onCrop, cell)
         }
         if (onDetails != null) {
             ActionIcon(loupeIcon(R.drawable.ic_info), "Details", onDetails, cell)

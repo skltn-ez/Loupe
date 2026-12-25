@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.TextureView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -75,6 +76,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -82,10 +84,12 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.R
+import com.sira.loupe.data.CropPreview
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.PhotoCutter
 import com.sira.loupe.data.PhotoSaver
+import com.sira.loupe.data.VideoCutter
 import com.sira.loupe.data.ViewerItems
 import com.sira.loupe.ui.components.DarkPlate
 import com.sira.loupe.ui.components.GlassScreen
@@ -119,6 +123,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -518,10 +523,38 @@ private fun ViewerPager(
         }
     }
 
-    // ---- crop and rotate a photo ----
+    // ---- crop and rotate a photo or video ----
     var cropping by remember { mutableStateOf(false) }
     var crop by remember { mutableStateOf<CropState?>(null) }
+    var playAfterCrop by remember { mutableStateOf(false) }
+    val copyProgress by VideoCutter.progress.collectAsStateWithLifecycle()
+    fun startVideoCrop(item: MediaItem) {
+        if (cropping) return
+        if (copyProgress != null) {
+            toast = ViewerToast("Still saving the last copy", R.drawable.ic_crop)
+            return
+        }
+        val size = playback.displaySize(item) ?: return
+        val share = (CROP_PREVIEW_SIDE / size.maxDimension).coerceAtMost(1f)
+        val picture = playback.surface.picture(
+            (size.width * share).roundToInt().coerceAtLeast(1),
+            (size.height * share).roundToInt().coerceAtLeast(1),
+        ) ?: return
+        cropping = true
+        savedPhoto = null
+        toast = null
+        playAfterCrop = player.playWhenReady
+        player.pause()
+        frameOf(item).let { if (it.view == FrameView.Locked) it.toggleWhole(scope) }
+        scope.launch { zoomStates[pagerState.currentPage]?.resetZoom(Motion.frame) }
+        crop = CropState(
+            CropPreview(picture, size.width.roundToInt(), size.height.roundToInt()),
+            scope,
+        )
+    }
+
     fun startCrop(item: MediaItem) {
+        if (item.isVideo) return startVideoCrop(item)
         if (cropping) return
         cropping = true
         savedPhoto = null
@@ -544,6 +577,8 @@ private fun ViewerPager(
             state.close()
             crop = null
             cropping = false
+            if (playAfterCrop) player.play()
+            playAfterCrop = false
             interactWithControls()
         }
     }
@@ -552,7 +587,32 @@ private fun ViewerPager(
         if (saving || state.isClosing) return
         saving = true
         val cut = state.cut()
+        // The phone may not manage to play and save at once.
+        playAfterCrop = false
         stopCrop(state)
+        if (item.isVideo) {
+            scope.launch {
+                // Finishes even if the viewer closes meanwhile.
+                withContext(NonCancellable) {
+                    val saved = VideoCutter.saveCopy(
+                        context, Uri.parse(item.contentUri), cut, state.photoWidth, state.photoHeight,
+                    )
+                    val note = if (saved) {
+                        "Saved as a copy. The original is unchanged"
+                    } else {
+                        "The copy couldn't be saved"
+                    }
+                    if (scope.isActive) {
+                        val icon = if (saved) R.drawable.ic_crop else R.drawable.ic_close
+                        toast = ViewerToast(note, icon)
+                    } else {
+                        Toast.makeText(context.applicationContext, note, Toast.LENGTH_LONG).show()
+                    }
+                }
+                saving = false
+            }
+            return
+        }
         toast = ViewerToast("Saving a copy", R.drawable.ic_crop)
         scope.launch {
             // Finishes even if the viewer closes right after the tap.
@@ -603,6 +663,11 @@ private fun ViewerPager(
                             savedPhoto = null
                             toast = ViewerToast(rotationMode.note, rotationIconId(rotationMode))
                         },
+                        muted = playback.muted,
+                        onToggleMute = {
+                            interactWithControls()
+                            playback.toggleMute()
+                        }.takeIf { currentVideo != null },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .animateEnterExit(Motion.controlsTopEnter, Motion.controlsTopExit),
@@ -708,11 +773,6 @@ private fun ViewerPager(
                                     interactWithControls()
                                     requestTrash(actionItem)
                                 }.takeIf { actionItem.inLibrary },
-                                muted = playback.muted,
-                                onToggleMute = {
-                                    interactWithControls()
-                                    playback.toggleMute()
-                                }.takeIf { actionItem.isVideo },
                                 onSaveFrame = {
                                     interactWithControls()
                                     saveFrame(actionItem, frameOf(actionItem))
@@ -720,7 +780,7 @@ private fun ViewerPager(
                                 onCrop = {
                                     interactWithControls()
                                     startCrop(actionItem)
-                                }.takeIf { !actionItem.isVideo },
+                                },
                                 onDetails = {
                                     interactWithControls()
                                     savedPhoto = null
@@ -782,7 +842,13 @@ private fun ViewerPager(
                     currentFrame?.unlock(scope)
                 },
             )
-            ViewerToastPill(toast, onGone = { toast = null })
+            ViewerToastPill(
+                toast = toast ?: copyProgress?.let {
+                    // In steps, so that a screen reader isn't talking all the time.
+                    ViewerToast("Saving a copy, ${it / 10 * 10}%", R.drawable.ic_crop)
+                },
+                onGone = { toast = null },
+            )
             SavedPhotoNote(
                 photo = savedPhoto,
                 onView = {
@@ -1096,3 +1162,6 @@ private fun videoAspect(item: MediaItem): Float =
     } else {
         16f / 9f
     }
+
+/** Longest side of the picture that a video is cropped on. */
+private const val CROP_PREVIEW_SIDE = 2048f
