@@ -141,7 +141,7 @@ Hearts are dropped when an item is trashed and do not come back.
 - During a pinch (`ui/grid/PinchToResize.kt`) the grid zooms with the fingers, the pinched photo
   stays under them, and the rows fade from one size to the next. Letting go settles on the size
   the fingers were heading for (30% of the way is enough). Past S or L the grid gives up to 6%.
-- Back to top: a round button above the nav bar once a tab is scrolled 420dp down. Tapping the
+- Back to top: a pill above the nav bar once a tab is scrolled 420dp down. Tapping the
   current tab does the same.
 - A handle on the right edge shows while scrolling, in grids at least 3 screens long (not in
   trash). Dragging it moves through the whole grid, naming the month and marking where each
@@ -216,7 +216,7 @@ while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 - slot = clamp((screenWidth − 106) / 3, 56, 88); width = slot*3 + 8; pad 4;
   height 58; corner radius = height/2. The size never changes.
 - Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
-- Back-to-top button: 48dp, in the middle, 8dp above the bar. The bar stays where it is. The
+- Back-to-top button: a 64 x 44dp pill, in the middle, 8dp above the bar. The bar stays where it is. The
   miniplayer and the date handle keep clear of it.
 - Cells: text only, 15sp, same colour selected or not; one shared white lens pill springs
   between tabs (dampingRatio 0.73, stiffness 420), stretches with velocity,
