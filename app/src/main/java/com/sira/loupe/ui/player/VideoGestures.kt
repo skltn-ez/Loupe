@@ -11,10 +11,10 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.ui.player.PlaybackMath.Drag
 
-private enum class Press { Tapped, Down, Other }
+private enum class Press { Tapped, Down, Up, Other }
 
 /**
- * Hold for 2x and swipe down to minimize.
+ * Hold for 2x, swipe down to close and up to minimize.
  *
  * Runs in the initial pass, ahead of the zoom and pager gestures, and consumes
  * nothing until one of its own gestures is certain. A press right after a tap is
@@ -25,7 +25,9 @@ internal suspend fun PointerInputScope.detectVideoGestures(
     canBoost: () -> Boolean,
     onBoost: (Boolean) -> Unit,
     onDrag: (Float) -> Unit,
-    onDragEnd: (minimize: Boolean) -> Unit,
+    canMinimize: () -> Boolean,
+    /** [Drag.Down] or [Drag.Up] once swiped far enough, null if the video goes back. */
+    onDragEnd: (swiped: Drag?) -> Unit,
 ) {
     var lastTapMs = Long.MIN_VALUE / 2
     awaitEachGesture {
@@ -37,7 +39,7 @@ internal suspend fun PointerInputScope.detectVideoGestures(
 
         // Null means the finger stayed put for the whole long-press timeout.
         val press = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            awaitPress(down, isZoomed) { lastTapMs = it }
+            awaitPress(down, isZoomed, canMinimize) { lastTapMs = it }
         }
         when (press) {
             null -> if (canBoost()) {
@@ -48,25 +50,31 @@ internal suspend fun PointerInputScope.detectVideoGestures(
                     onBoost(false)
                 }
             }
-            Press.Down -> {
+            Press.Down, Press.Up -> {
+                val direction = if (press == Press.Down) 1f else -1f
                 val tracker = VelocityTracker()
                 var dragged = 0f
                 var finished = false
                 try {
                     finished = consumeUntilUp(down.id) { change ->
                         tracker.addPosition(change.uptimeMillis, change.position)
-                        dragged = (change.position.y - down.position.y - viewConfiguration.touchSlop)
-                            .coerceAtLeast(0f)
-                        onDrag(dragged)
+                        val moved = (change.position.y - down.position.y) * direction
+                        dragged = (moved - viewConfiguration.touchSlop).coerceAtLeast(0f)
+                        onDrag(dragged * direction)
                     }
                 } finally {
+                    val isDone = finished && PlaybackMath.isSwipeDone(
+                        dragPx = dragged,
+                        velocity = tracker.calculateVelocity().y * direction,
+                        distancePx = 120.dp.toPx(),
+                        flingVelocity = 800.dp.toPx(),
+                    )
                     onDragEnd(
-                        finished && PlaybackMath.shouldMinimize(
-                            dragPx = dragged,
-                            velocityY = tracker.calculateVelocity().y,
-                            distancePx = 120.dp.toPx(),
-                            flingVelocity = 800.dp.toPx(),
-                        ),
+                        when {
+                            !isDone -> null
+                            press == Press.Down -> Drag.Down
+                            else -> Drag.Up
+                        },
                     )
                 }
             }
@@ -78,6 +86,7 @@ internal suspend fun PointerInputScope.detectVideoGestures(
 private suspend fun AwaitPointerEventScope.awaitPress(
     down: PointerInputChange,
     isZoomed: () -> Boolean,
+    canMinimize: () -> Boolean,
     onTap: (uptimeMs: Long) -> Unit,
 ): Press {
     while (true) {
@@ -94,6 +103,11 @@ private suspend fun AwaitPointerEventScope.awaitPress(
             Drag.Down -> {
                 change.consume()
                 return Press.Down
+            }
+            Drag.Up -> {
+                if (!canMinimize()) return Press.Other
+                change.consume()
+                return Press.Up
             }
             Drag.Other -> return Press.Other
         }

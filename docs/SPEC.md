@@ -71,6 +71,8 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
   (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is in the action pill below.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
+- Swipe an unzoomed video down to close it, up for the miniplayer. The video follows the
+  finger; let go early, or flick back, and it returns to its place.
 - Size the picture from the decoder, not MediaStore, which can report portrait videos
   with width and height swapped.
 - The screen stays on while a video plays.
@@ -92,7 +94,7 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
-- Opened by its pill or by swiping an unzoomed video down; returns to the previous
+- Opened by its pill or by swiping an unzoomed video up; returns to the previous
   screen while the video plays on, uninterrupted, in a floating 208dp (long edge) window
   above all screens.
 - Drag to move (settles on the nearest side), tap to return to the viewer, play/pause and
