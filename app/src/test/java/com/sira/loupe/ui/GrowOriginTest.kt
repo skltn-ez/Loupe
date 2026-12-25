@@ -47,4 +47,14 @@ class GrowOriginTest {
         origins.onViewed(7L)
         assertEquals(from, origins.viewerExit)
     }
+
+    @Test
+    fun `the grid's list is handed over once, to its own viewer`() {
+        val origins = GrowOrigins()
+        origins.handOver("all", emptyList())
+        assertEquals(null, origins.takeItems("videos"))
+        origins.handOver("all", emptyList())
+        assertEquals(emptyList<Any>(), origins.takeItems("all"))
+        assertEquals(null, origins.takeItems("all"))
+    }
 }

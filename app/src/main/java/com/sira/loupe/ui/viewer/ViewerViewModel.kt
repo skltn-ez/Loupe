@@ -23,12 +23,16 @@ class ViewerViewModel(
     private val repository: MediaRepository,
     sourceKey: String,
     opened: MediaItem?,
+    /** The list of the grid that opened the viewer, if it handed one over. */
+    listed: List<MediaItem>?,
     private val onClosed: (viewer: Any) -> Unit,
 ) : ViewModel() {
 
     val source: ViewerSource = ViewerSource.decode(sourceKey)
 
-    private val _state = MutableStateFlow(ViewerUiState())
+    private val _state = MutableStateFlow(
+        if (listed.isNullOrEmpty()) ViewerUiState() else ViewerUiState(listed, isLoading = false),
+    )
     val state: StateFlow<ViewerUiState> = _state.asStateFlow()
 
     /** Live favorite keys — heart state updates instantly on toggle. */
@@ -36,7 +40,7 @@ class ViewerViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     init {
-        viewModelScope.launch {
+        if (_state.value.isLoading) viewModelScope.launch {
             val all = if (opened == null) repository.loadAllMedia() else emptyList()
             val album = if (source is ViewerSource.Album) {
                 repository.loadAlbum(source.albumId)

@@ -139,4 +139,19 @@ class FrameMathTest {
         val b = FrameRect(0.5f, 0.5f, 0.5f, 0.5f)
         assertEquals(b, FrameMath.overlap(FrameRect(0f, 0f, 0.25f, 0.25f), b))
     }
+
+    @Test
+    fun `a picture growing out of its tile keeps its shape`() {
+        val tile = Box4(100f, 500f, 200f, 300f)
+        val start = FrameMath.covering(1.5f, tile)
+        assertEquals(300f, start.height, 0.01f)
+        assertEquals(450f, start.width, 0.01f)
+        assertEquals(tile.centerX, start.centerX, 0.01f)
+        val end = FrameMath.fitted(1.5f, 1080f, 2400f)
+        for (share in listOf(0f, 0.3f, 0.8f, 1f)) {
+            val box = FrameMath.mix(start, end, share)
+            assertEquals(1.5f, box.width / box.height, 0.001f)
+        }
+        assertEquals(end, FrameMath.mix(start, end, 1f))
+    }
 }

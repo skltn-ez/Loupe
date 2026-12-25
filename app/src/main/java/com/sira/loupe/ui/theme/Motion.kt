@@ -5,6 +5,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -31,6 +32,8 @@ object Motion {
     val topButton = spring<Float>(dampingRatio = 0.85f, stiffness = 700f)
     val strip = spring<Float>(dampingRatio = 1f, stiffness = 260f, visibilityThreshold = 0.004f)
     val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
+    val open = spring<Float>(dampingRatio = 0.95f, stiffness = 380f, visibilityThreshold = 0.002f)
+    val openDone = spring<Float>(dampingRatio = 1f, stiffness = 1100f)
     val cropControls = spring<Float>(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.002f)
 
     // Viewer controls.
@@ -59,6 +62,9 @@ object Motion {
 
     fun tabExit(shift: Int): ExitTransition =
         fadeOut(tabFade) + slideOutHorizontally(tabSlide) { -shift }
+
+    /** The viewer waits unseen while the tapped picture grows over it. */
+    val openEnter: EnterTransition = fadeIn(tween(durationMillis = 40, delayMillis = 240))
 
     /** A screen grows out of the thumbnail or cover that opened it, and shrinks back. */
     fun growEnter(from: GrowOrigin): EnterTransition =

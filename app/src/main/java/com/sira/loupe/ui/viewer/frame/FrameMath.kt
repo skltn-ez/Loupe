@@ -1,6 +1,8 @@
 package com.sira.loupe.ui.viewer.frame
 
+import androidx.compose.ui.util.lerp
 import com.sira.loupe.data.FrameRect
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -33,6 +35,20 @@ object FrameMath {
         val height = width / aspect
         return Box4((pageWidth - width) / 2, (pageHeight - height) / 2, width, height)
     }
+
+    /** Where a picture of shape [aspect] sits when it covers [box] all over. */
+    fun covering(aspect: Float, box: Box4): Box4 {
+        val width = max(box.width, box.height * aspect)
+        val height = width / aspect
+        return Box4(box.centerX - width / 2, box.centerY - height / 2, width, height)
+    }
+
+    fun mix(from: Box4, to: Box4, share: Float) = Box4(
+        left = lerp(from.left, to.left, share),
+        top = lerp(from.top, to.top, share),
+        width = lerp(from.width, to.width, share),
+        height = lerp(from.height, to.height, share),
+    )
 
     /** The pose that fits [frame] inside [target]. */
     fun poseFor(frame: FrameRect, video: Box4, target: Box4): Pose {
