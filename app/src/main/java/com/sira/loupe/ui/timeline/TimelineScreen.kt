@@ -21,6 +21,7 @@ import com.sira.loupe.data.MediaItem
 import com.sira.loupe.settings.PhotoSize
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.EmptyState
+import com.sira.loupe.ui.components.FrostState
 import com.sira.loupe.ui.components.GlassScreen
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.ReportPage
@@ -61,7 +62,9 @@ fun TimelineScreen(
     ReturnToViewedItem(returnKey, mosaic, rows) { key ->
         state.items.indexOfFirst { Favorites.keyFor(it) == key }
     }
+    val frost = remember { FrostState() }
     navFeed.ReportPage(
+        frost = frost,
         scrolled = { mosaic.list.scrolledFromTop() },
         scrollToTop = { mosaic.list.animateScrollToItem(0) },
     )
@@ -75,6 +78,7 @@ fun TimelineScreen(
 
     GlassScreen(
         modifier = modifier,
+        frost = frost,
         overlay = {
             if (selection.isActive) {
                 SelectionHeader(Labels.selected(selection.keys.size), selection::clear)

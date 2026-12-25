@@ -16,11 +16,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -34,16 +36,26 @@ import com.sira.loupe.ui.theme.GlassRim
 import kotlin.math.ceil
 
 /**
- * The content that frosted pills blur. [frostSource] records it once and each pill
- * redraws the part behind itself, so the pills must sit outside the source.
+ * The content that frosted pills blur. [frostSource] keeps one small blurred copy of it and
+ * each pill shows the part behind itself, so the pills must sit outside the source.
  */
 class FrostState {
+    /** The blurred copy, [BLUR_SCALE] of the real size. */
     internal var layer by mutableStateOf<GraphicsLayer?>(null)
     internal var coordinates by mutableStateOf<LayoutCoordinates?>(null)
+
+    /** Where the source is on screen, read by the pills so that they follow a sliding page. */
+    internal var position by mutableStateOf(Offset.Zero)
 }
 
 /** What pills blur here. Null inside the source itself, where they get a plain light fill. */
 val LocalFrost = compositionLocalOf<FrostState?> { null }
+
+/** The mockup's 16px CSS blur: Android's radius is about 1.7 times that. */
+private const val BLUR_DP = 27f
+
+/** Blurring a quarter-size copy looks the same and costs a sixteenth of the pixels. */
+private const val BLUR_SCALE = 1f / 4f
 
 private val ShadowColor = Color.Black.copy(alpha = 0.5f)
 
@@ -82,42 +94,68 @@ private class FrostSourceNode(private var state: FrostState) :
     Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
 
     private var layer: GraphicsLayer? = null
+    private var blurred: GraphicsLayer? = null
+    private var effectDensity = 0f
 
     fun update(newState: FrostState) {
         if (newState === state) return
         disconnect()
         state = newState
-        state.layer = layer
+        state.layer = blurred
         invalidateDraw()
     }
 
     override fun onAttach() {
-        layer = requireGraphicsContext().createGraphicsLayer().also { state.layer = it }
+        val graphics = requireGraphicsContext()
+        layer = graphics.createGraphicsLayer()
+        blurred = graphics.createGraphicsLayer().also { state.layer = it }
+        effectDensity = 0f
     }
 
     override fun onDetach() {
         disconnect()
-        layer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
+        val graphics = requireGraphicsContext()
+        blurred?.let(graphics::releaseGraphicsLayer)
+        layer?.let(graphics::releaseGraphicsLayer)
+        blurred = null
         layer = null
     }
 
     private fun disconnect() {
+        // A page that is on its way in may have taken over already.
+        if (state.layer !== blurred) return
         state.layer = null
         state.coordinates = null
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         state.coordinates = coordinates
+        state.position = coordinates.positionInRoot()
     }
 
     override fun ContentDrawScope.draw() {
         val target = layer
-        if (target == null) {
+        val copy = blurred
+        if (target == null || copy == null) {
             drawContent()
             return
         }
         target.record { this@draw.drawContent() }
         drawLayer(target)
+        if (effectDensity != density) {
+            effectDensity = density
+            val radius = BLUR_DP * density * BLUR_SCALE
+            copy.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+        }
+        // Only drawn, and so only blurred, while a pill shows it.
+        copy.record(
+            size = IntSize(
+                ceil(size.width * BLUR_SCALE).toInt(),
+                ceil(size.height * BLUR_SCALE).toInt(),
+            ),
+        ) {
+            scale(BLUR_SCALE, BLUR_SCALE, pivot = Offset.Zero) { drawLayer(target) }
+        }
     }
 }
 
@@ -138,19 +176,10 @@ private class FrostedElement(val state: FrostState) : ModifierNodeElement<Froste
 private class FrostedNode(var state: FrostState) :
     Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
 
-    private var layer: GraphicsLayer? = null
-    private var effectDensity = 0f
     private var coordinates: LayoutCoordinates? = null
     private var offset = Offset.Unspecified
 
-    override fun onAttach() {
-        layer = requireGraphicsContext().createGraphicsLayer()
-        effectDensity = 0f
-    }
-
     override fun onDetach() {
-        layer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
-        layer = null
         coordinates = null
     }
 
@@ -167,40 +196,18 @@ private class FrostedNode(var state: FrostState) :
     }
 
     override fun ContentDrawScope.draw() {
-        val source = state.layer
-        val blurred = layer
+        val blurred = state.layer
+        state.position
         offset = offsetInSource()
-        if (source != null && blurred != null && offset != Offset.Unspecified) {
-            if (effectDensity != density) {
-                effectDensity = density
-                val radius = BLUR_DP * density * SCALE
-                blurred.renderEffect =
-                    BlurEffect(radius, radius, TileMode.Clamp)
-            }
-            // Wider than the pill, so the blur has real pixels to pull in at the edges.
-            val margin = BLUR_DP * density
-            blurred.record(
-                size = IntSize(
-                    ceil((size.width + 2 * margin) * SCALE).toInt(),
-                    ceil((size.height + 2 * margin) * SCALE).toInt(),
-                ),
-            ) {
-                scale(SCALE, SCALE, pivot = Offset.Zero) {
-                    translate(margin - offset.x, margin - offset.y) { drawLayer(source) }
+        if (blurred != null && offset != Offset.Unspecified) {
+            clipRect {
+                translate(-offset.x, -offset.y) {
+                    scale(1f / BLUR_SCALE, 1f / BLUR_SCALE, pivot = Offset.Zero) {
+                        drawLayer(blurred)
+                    }
                 }
-            }
-            translate(-margin, -margin) {
-                scale(1f / SCALE, 1f / SCALE, pivot = Offset.Zero) { drawLayer(blurred) }
             }
         }
         drawContent()
-    }
-
-    private companion object {
-        /** The mockup's 16px CSS blur: Android's radius is about 1.7 times that. */
-        const val BLUR_DP = 27f
-
-        /** Blurring a third-size copy looks the same and costs a ninth of the pixels. */
-        const val SCALE = 1f / 3f
     }
 }

@@ -24,7 +24,10 @@ data class Skin(
     val accent: Color,
     val knob: Color,
     val isLight: Boolean,
-)
+) {
+    /** The line around photos: clear on a photo in the page's own color, faint on others. */
+    val photoEdge: Color get() = text.copy(alpha = if (isLight) 0.2f else 0.28f)
+}
 
 enum class ThemeMode(val label: String, val summary: String) {
     Light("Light", "light"),

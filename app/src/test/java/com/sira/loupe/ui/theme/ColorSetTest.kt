@@ -1,6 +1,7 @@
 package com.sira.loupe.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +47,17 @@ class ColorSetTest {
                 set.skin(ThemeMode.Light, phoneIsDark = false),
                 set.skin(ThemeMode.MatchPhone, phoneIsDark = false),
             )
+        }
+    }
+
+    @Test
+    fun `a photo in the page color still has an edge in every set and theme`() {
+        for (set in ColorSet.entries) {
+            for (mode in listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.Black)) {
+                val skin = set.skin(mode, phoneIsDark = false)
+                val edge = skin.photoEdge.compositeOver(skin.background)
+                assertTrue("$set $mode", contrast(edge, skin.background) >= 1.4f)
+            }
         }
     }
 

@@ -9,7 +9,8 @@ Target device: Samsung A24 (sideloaded release build, `applicationId` `com.sira.
 
 ## Stack
 Kotlin, Jetpack Compose (Material 3), single activity, Navigation Compose, ViewModel +
-StateFlow, coroutines, Coil 3 (incl. video frame thumbnails via `coil-video`), Room
+StateFlow, coroutines, Coil 3 (incl. video frame thumbnails via `coil-video`; small ones come from
+Android's own thumbnails), Room
 (set up in phase 1; favorites land in phase 4), Media3 ExoPlayer (phase 3),
 saket/telephoto zoomable (phase 2). No Hilt — manual DI. minSdk 33, compile/targetSdk
 latest stable. All versions pinned in `gradle/libs.versions.toml`; agents must not
@@ -129,6 +130,8 @@ Hearts are dropped when an item is trashed and do not come back.
 - Photos keep their own shape (`ui/grid/MosaicLayout.kt`): rows fill the width, 2dp apart, and
   are split so that their heights stay close to the chosen photo size. Unknown sizes count as
   square; very long or tall ones are cropped a little.
+- A thin line inside every photo and album cover marks its edge, so that one in the page's own
+  colour stays separate in every colour set and theme.
 - The first day starts with one photo across the width, every second day after it with one
   photo beside two stacked ones (if it has three or more). Albums and trash start with one
   photo across.
@@ -187,7 +190,7 @@ Clear light glass (`Modifier.frosted`, `ui/components/Frost.kt`), the same in ev
 - Selected tab or segment, and a pill that is on (locked, zoomed, speed other than 1x): solid
   white.
 - `GlassScreen` records its content once; glass outside the content redraws the part behind it,
-  blurred at a third of the size. Glass inside the content gets no blur.
+  blurred once at a quarter of the size and shared by every pill. Glass inside the content gets no blur.
 
 Where there is nothing to blur, buttons are flat: back in the theme's button colour, gear with
 no fill, the one main action and the selected choice on a card in the theme's main colour.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import com.sira.loupe.ui.theme.Motion
 
@@ -14,6 +15,8 @@ import com.sira.loupe.ui.theme.Motion
 fun Modifier.pressScale(
     interactionSource: InteractionSource,
     pressedScale: Float = 0.9f,
+    /** Clips to this shape in the same layer, which is cheaper than a clip of its own. */
+    clip: Shape? = null,
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale = animateFloatAsState(
@@ -24,5 +27,9 @@ fun Modifier.pressScale(
     return graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
+        if (clip != null) {
+            shape = clip
+            this.clip = true
+        }
     }
 }

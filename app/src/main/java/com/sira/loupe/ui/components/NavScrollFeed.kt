@@ -31,6 +31,10 @@ class NavScrollFeed {
     /** The tab on screen, for the back-to-top button. */
     var page by mutableStateOf<TabPage?>(null)
 
+    /** What the nav bar's glass blurs: the last tab shown, also while it fades out. */
+    var frost by mutableStateOf<FrostState?>(null)
+        internal set
+
     /** Unfolds the bar, e.g. when the list jumps back up. */
     fun unfold() {
         compact = false
@@ -65,13 +69,18 @@ private val FarDown = 420.dp
 
 /** Tells the nav bar about this tab while it is on screen. [scrolled] is in pixels. */
 @Composable
-fun NavScrollFeed.ReportPage(scrolled: () -> Float, scrollToTop: suspend () -> Unit) {
+fun NavScrollFeed.ReportPage(
+    frost: FrostState,
+    scrolled: () -> Float,
+    scrollToTop: suspend () -> Unit,
+) {
     val distance = with(LocalDensity.current) { FarDown.toPx() }
     val currentScrolled by rememberUpdatedState(scrolled)
     val currentScrollToTop by rememberUpdatedState(scrollToTop)
-    DisposableEffect(this, distance) {
+    DisposableEffect(this, distance, frost) {
         val shown = TabPage(derivedStateOf { currentScrolled() > distance }) { currentScrollToTop() }
         page = shown
+        this@ReportPage.frost = frost
         onDispose { if (page === shown) page = null }
     }
 }

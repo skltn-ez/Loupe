@@ -17,7 +17,9 @@ fun Thumbnail(uri: String, contentDescription: String?) {
     val context = LocalContext.current
     val request = remember(context, uri) {
         ImageRequest.Builder(context)
-            .data(uri)
+            .data(ThumbnailOf(uri))
+            .fetcherFactory(ThumbnailFetcher.Factory, ThumbnailOf::class)
+            .memoryCacheKey("thumbnail:$uri")
             .crossfade(Motion.THUMBNAIL_FADE_MS)
             .build()
     }

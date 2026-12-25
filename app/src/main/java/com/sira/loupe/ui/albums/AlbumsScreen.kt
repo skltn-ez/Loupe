@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,11 +49,15 @@ import com.sira.loupe.data.Album
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.Labels
 import com.sira.loupe.ui.components.CellBounds
+import com.sira.loupe.ui.components.FrostState
 import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.ReportPage
 import com.sira.loupe.ui.components.TabTitle
 import com.sira.loupe.ui.components.Thumbnail
+import com.sira.loupe.ui.components.TileShape
+import com.sira.loupe.ui.components.frostSource
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.photoEdge
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.components.topEdgeFade
 import com.sira.loupe.ui.theme.GrowOrigin
@@ -77,7 +80,9 @@ fun AlbumsScreen(
         navFeed.connection { gridState.scrolledFromTop() < nearTopPx }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val frost = remember { FrostState() }
     navFeed.ReportPage(
+        frost = frost,
         scrolled = { gridState.scrolledFromTop() },
         scrollToTop = { gridState.animateScrollToItem(0) },
     )
@@ -90,6 +95,7 @@ fun AlbumsScreen(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
             .fillMaxSize()
+            .frostSource(frost)
             .background(LocalSkin.current.background)
             .nestedScroll(scrollConnection)
             .topEdgeFade { gridState.scrolledFromTop() },
@@ -138,8 +144,9 @@ private fun AlbumCard(
             .pressScale(interactionSource, pressedScale = 0.96f)
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(TileShape)
             .background(LocalSkin.current.card)
+            .photoEdge()
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -196,7 +203,7 @@ private fun FourCovers(items: List<MediaItem>) {
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 pair.forEach { item ->
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).photoEdge(corner = 0.dp)) {
                         Thumbnail(uri = item.contentUri, contentDescription = null)
                     }
                 }
