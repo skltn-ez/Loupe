@@ -5,7 +5,10 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.Cursor
+import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
 import com.sira.loupe.data.favorites.FavoritesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +73,18 @@ class MediaStoreRepository(
         listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
             .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+    /** Null when storage isn't ready: right after a restart MediaStore throws instead. */
+    private fun queryOrNull(
+        resolver: ContentResolver,
+        collection: Uri,
+        projection: Array<String>,
+    ): Cursor? = try {
+        resolver.query(collection, projection, null, null, null)
+    } catch (e: IllegalArgumentException) {
+        Log.w("Loupe", "MediaStore is not ready", e)
+        null
+    }
+
     private fun queryImages(resolver: ContentResolver): List<MediaItem>? {
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
@@ -82,7 +97,7 @@ class MediaStoreRepository(
             MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
         )
         val items = mutableListOf<MediaItem>()
-        val result = resolver.query(collection, projection, null, null, null) ?: return null
+        val result = queryOrNull(resolver, collection, projection) ?: return null
         result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns._ID)
             val takenCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATE_TAKEN)
@@ -124,7 +139,7 @@ class MediaStoreRepository(
             MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
         )
         val items = mutableListOf<MediaItem>()
-        val result = resolver.query(collection, projection, null, null, null) ?: return null
+        val result = queryOrNull(resolver, collection, projection) ?: return null
         result.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns._ID)
             val takenCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.DATE_TAKEN)
