@@ -30,8 +30,10 @@ data class Album(
     val count: Int get() = items.size
     val cover: MediaItem? get() = items.firstOrNull()
     val isFavorites: Boolean get() = id == FAVORITES_ID
+    val isRecent: Boolean get() = id == RECENT_ID
 
     companion object {
         const val FAVORITES_ID = Long.MIN_VALUE
+        const val RECENT_ID = Long.MIN_VALUE + 2
     }
 }

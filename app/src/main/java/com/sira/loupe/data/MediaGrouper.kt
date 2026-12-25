@@ -1,8 +1,13 @@
 package com.sira.loupe.data
 
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
 object MediaGrouper {
 
-    /** Size as shown: MediaStore keeps rotated videos' width and height unrotated. */
+    /** Size as shown: MediaStore keeps the width and height of rotated items unrotated. */
     fun shownSize(width: Int, height: Int, orientation: Int): Pair<Int, Int> =
         if (orientation % 180 == 0) width to height else height to width
 
@@ -39,6 +44,27 @@ object MediaGrouper {
                     .thenBy { it.name.lowercase() }
             )
         return listOf(favorites) + albums
+    }
+
+    const val RECENT_DAYS = 7
+    private const val RECENT_NAME = "Recent"
+
+    /** What was taken today or in the [RECENT_DAYS] - 1 days before, newest first. */
+    fun recentAlbum(
+        items: List<MediaItem>,
+        now: Instant = Instant.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Album {
+        val start = now.atZone(zone).toLocalDate()
+            .minusDays(RECENT_DAYS - 1L)
+            .atStartOfDay(zone)
+            .toInstant()
+            .toEpochMilli()
+        return Album(
+            id = Album.RECENT_ID,
+            name = RECENT_NAME,
+            items = sortByNewest(items.filter { effectiveTimestamp(it) >= start }),
+        )
     }
 
     fun favoritesAlbum(): Album = Album(

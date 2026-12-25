@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.data.Favorites
@@ -18,7 +19,7 @@ import com.sira.loupe.data.MediaLink
 import com.sira.loupe.data.MediaRepository
 import com.sira.loupe.data.ViewerSource
 import com.sira.loupe.ui.player.rememberPlayback
-import com.sira.loupe.ui.theme.GridBackground
+import com.sira.loupe.ui.theme.Color.Black
 import com.sira.loupe.ui.viewer.ViewerScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,7 +36,7 @@ fun OpenedMediaScreen(uri: Uri, isVideo: Boolean, onClose: () -> Unit) {
 
     val item = opened
     if (item == null) {
-        Box(Modifier.fillMaxSize().background(GridBackground))
+        Box(Modifier.fillMaxSize().background(Color.Black))
     } else {
         ViewerScreen(
             source = ViewerSource.Opened.encode(),

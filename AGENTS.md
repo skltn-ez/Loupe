@@ -39,7 +39,7 @@ github.com/skltn-ez/Loupe, branch `main`, remote `origin` set.
 | compileSdk / targetSdk | 36 |
 | minSdk | 33 |
 | build-tools | 36.0.0 |
-| Compose BOM | 2025.04.01 |
+| Compose BOM | 2026.06.01 |
 | androidx.activity:activity-compose | 1.10.1 |
 | androidx.lifecycle (viewmodel-compose) | 2.8.7 |
 | androidx.navigation:navigation-compose | 2.9.2 |

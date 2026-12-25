@@ -6,22 +6,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -32,16 +37,23 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import com.sira.loupe.R
 import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.data.MediaItem
-import com.sira.loupe.ui.theme.Accent
-import com.sira.loupe.ui.theme.GlassLabel
+import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.GrowOrigin
+import com.sira.loupe.ui.theme.LocalSkin
+import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
-import com.sira.loupe.ui.theme.OnAccent
+
+private val TileShape = RoundedCornerShape(4.dp)
+private val MarkFill = Color.Black.copy(alpha = 0.35f)
+private val TileTextStyle = LoupeType.tile.copy(
+    shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), blurRadius = 8f),
+)
 
 /**
- * Square thumbnail cell with a duration pill on videos. While items are being picked,
+ * A thumbnail that fills the space it is given, with the length on videos. While items are being picked,
  * [selected] is not null and a tap calls [onSelect] instead of opening. [note] is an
  * extra label in the other bottom corner.
  */
@@ -52,6 +64,7 @@ fun MediaCell(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
+    favorite: Boolean = false,
     note: String? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -60,8 +73,9 @@ fun MediaCell(
         modifier = modifier
             .onPlaced { cell.coordinates = it }
             .pressScale(interactionSource, pressedScale = 0.96f)
-            .fillMaxWidth()
-            .aspectRatio(1f)
+            .fillMaxSize()
+            .clip(TileShape)
+            .background(LocalSkin.current.card)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -99,26 +113,33 @@ fun MediaCell(
                     .padding(6.dp),
             )
         }
-        if (note != null) {
-            PillLabel(
-                text = note,
-                containerColor = GlassLabel,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(6.dp),
-            )
-        }
-        if (item.isVideo) {
-            PillLabel(
-                text = MediaGrouper.formatDuration(item.durationMs),
-                icon = Icons.Filled.PlayArrow,
-                containerColor = GlassLabel,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp),
-            )
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (favorite) {
+                Icon(
+                    imageVector = loupeIcon(R.drawable.ic_heart_fill),
+                    contentDescription = "Favorite",
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+            if (note != null) TileText(note)
+            Spacer(Modifier.weight(1f))
+            if (item.isVideo) TileText(MediaGrouper.formatDuration(item.durationMs))
         }
     }
+}
+
+/** Small text on a photo, kept readable by its shadow. */
+@Composable
+private fun TileText(text: String) {
+    Text(text = text, color = Color.White, style = TileTextStyle, maxLines = 1)
 }
 
 @Composable
@@ -126,15 +147,15 @@ private fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(24.dp)
-            .background(if (selected) Accent else GlassLabel, CircleShape)
-            .border(1.5.dp, if (selected) Accent else Color.White, CircleShape),
+            .background(if (selected) Color.White else MarkFill, CircleShape)
+            .border(1.5.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {
             Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = loupeIcon(R.drawable.ic_check),
                 contentDescription = null,
-                tint = OnAccent,
+                tint = GlassInk,
                 modifier = Modifier.size(16.dp),
             )
         }

@@ -1,18 +1,16 @@
 package com.sira.loupe.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,68 +19,61 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sira.loupe.R
-import com.sira.loupe.ui.theme.Accent
+import com.sira.loupe.ui.theme.GlassInk
+import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
-import kotlin.math.roundToInt
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-data class LoupeTab(
-    val route: String,
-    val label: String,
-    @DrawableRes val icon: Int,
-)
+data class LoupeTab(val route: String, val label: String)
 
 val LoupeTabs = listOf(
-    LoupeTab(route = "pictures", label = "Pictures", icon = R.drawable.ic_nav_image),
-    LoupeTab(route = "albums", label = "Albums", icon = R.drawable.ic_nav_albums),
-    LoupeTab(route = "videos", label = "Videos", icon = R.drawable.ic_nav_videos),
+    LoupeTab(route = "pictures", label = "Pictures"),
+    LoupeTab(route = "albums", label = "Albums"),
+    LoupeTab(route = "videos", label = "Videos"),
 )
 
-private val ShadowOuter = Color(0x73000000) // black @ 0.45
-private val ShadowInner = Color(0x4D000000) // black @ 0.30
-private val InactiveTint = Color(0xFFC9CED6)
-private val LensPressed = Color.White.copy(alpha = 0.12f)
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
 
+/**
+ * The three tabs on clear glass, with a round back-to-top button beside it while
+ * [showTopButton]. The two stay centered as one group.
+ */
 @Composable
 fun FloatingNavBar(
     selectedRoute: String?,
     onTabSelected: (String) -> Unit,
-    compact: Boolean = false,
+    onBackToTop: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showTopButton: Boolean = false,
 ) {
     val selectedIndex = LoupeTabs.indexOfFirst { it.route == selectedRoute }
         .coerceAtLeast(0)
@@ -90,6 +81,12 @@ fun FloatingNavBar(
         targetValue = if (compact) 1f else 0f,
         animationSpec = Motion.navFold,
         label = "navFold",
+    )
+
+    val top by animateFloatAsState(
+        targetValue = if (showTopButton) 1f else 0f,
+        animationSpec = Motion.topButton,
+        label = "topButton",
     )
 
     BoxWithConstraints(
@@ -105,8 +102,7 @@ fun FloatingNavBar(
         val barHeight = NavBarMath.barHeightDp(fold)
         val slotDp = slot.dp
         val barHeightDp = barHeight.dp
-        val iconSize = NavBarMath.iconSizeDp(fold).dp
-        val labelAlpha = NavBarMath.labelOpacity(fold)
+        val barShift = NavBarMath.barShiftDp(barHeight, top).dp
 
         // Shared lens: fractional tab position, springs between tabs.
         val lens = remember { Animatable(selectedIndex.toFloat()) }
@@ -116,8 +112,7 @@ fun FloatingNavBar(
                 animationSpec = Motion.navLens,
             )
         }
-        val stretch = NavBarMath.stretchForVelocity(kotlin.math.abs(lens.velocity))
-        val press = remember { Animatable(0f) } // Task 4 drives this
+        val press = remember { Animatable(0f) }
         val density = LocalDensity.current.density
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val currentSlot by rememberUpdatedState(slot)
@@ -129,22 +124,30 @@ fun FloatingNavBar(
             if (isDragging) kotlin.math.abs(dragVelocity) else kotlin.math.abs(lens.velocity)
         val effectiveStretch = NavBarMath.stretchForVelocity(effectiveVelocity)
 
+        if (top > 0.02f) {
+            PillIconButton(
+                icon = loupeIcon(R.drawable.ic_up),
+                contentDescription = "Back to top",
+                onClick = onBackToTop,
+                modifier = Modifier
+                    .offset {
+                        val x = (barWidth.dp + NavBarMath.TOP_BUTTON_GAP_DP.dp) / 2
+                        IntOffset(x.roundToPx(), 0)
+                    }
+                    .graphicsLayer {
+                        alpha = top.coerceIn(0f, 1f)
+                        scaleX = 0.6f + 0.4f * top
+                        scaleY = 0.6f + 0.4f * top
+                    },
+                size = barHeightDp,
+                iconSize = 22.dp,
+            )
+        }
         Box(
             modifier = Modifier
+                .offset { IntOffset(-barShift.roundToPx(), 0) }
                 .width(barWidth.dp)
                 .height(barHeightDp)
-                .shadow(
-                    elevation = 18.dp,
-                    shape = PillShape,
-                    ambientColor = ShadowOuter,
-                    spotColor = ShadowOuter,
-                )
-                .shadow(
-                    elevation = 3.dp,
-                    shape = PillShape,
-                    ambientColor = ShadowInner,
-                    spotColor = ShadowInner,
-                )
                 .frosted(PillShape)
                 .pointerInput(Unit) {
                     // Not keyed on slot: it changes every frame of the fold, and a
@@ -235,7 +238,6 @@ fun FloatingNavBar(
             LensPill(
                 width = lensWidth.dp,
                 height = lensHeight.dp,
-                press = pressValue,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .offset(x = (lensCenterX - lensWidth / 2f).dp),
@@ -246,11 +248,10 @@ fun FloatingNavBar(
                     NavCell(
                         tab = tab,
                         slotWidth = slotDp,
-                        iconSize = iconSize,
-                        labelAlpha = labelAlpha,
                         near = NavBarMath.nearFor(lensPos, index),
                         press = pressValue,
                         selected = index == selectedIndex,
+                        onClick = { currentOnTabSelected(tab.route) },
                     )
                 }
             }
@@ -259,22 +260,11 @@ fun FloatingNavBar(
 }
 
 @Composable
-private fun LensPill(
-    width: Dp,
-    height: Dp,
-    press: Float,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(height / 2)
-    val fill = lerpColor(Accent.copy(alpha = 0.2f), LensPressed, press)
-    val borderAlpha = 0.06f + 0.25f * press
+private fun LensPill(width: Dp, height: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .width(width)
-            .height(height)
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, Color.White.copy(alpha = borderAlpha), shape),
+            .size(width, height)
+            .background(Color.White, PillShape),
     )
 }
 
@@ -282,64 +272,31 @@ private fun LensPill(
 private fun NavCell(
     tab: LoupeTab,
     slotWidth: Dp,
-    iconSize: Dp,
-    labelAlpha: Float,
     near: Float,
     press: Float,
     selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    val tint = lerpColor(InactiveTint, Accent, near)
-    val weight = if (near > 0.5f) FontWeight.Bold else FontWeight.SemiBold
     val scale = 1f + 0.12f * near * press
-    Column(
+    Box(
         modifier = Modifier
             .width(slotWidth)
-            .fillMaxSize()
+            .fillMaxHeight()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .semantics { this.selected = selected },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        Icon(
-            painter = painterResource(tab.icon),
-            contentDescription = tab.label,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
-        BasicText(
-            text = tab.label,
-            style = TextStyle(
-                color = tint,
-                fontSize = 10.5.sp,
-                fontWeight = weight,
-                textAlign = TextAlign.Center,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(),
-            modifier = Modifier
-                .alpha(labelAlpha)
-                // Gives up its height as it fades, so the icon ends up centered.
-                .layout { measurable, constraints ->
-                    val label = measurable.measure(constraints)
-                    layout(label.width, (label.height * labelAlpha).roundToInt()) {
-                        label.place(0, 0)
-                    }
+            // The bar itself handles touches; this is for TalkBack.
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                role = Role.Tab
+                onClick {
+                    onClick()
+                    true
                 }
-                .padding(top = 2.dp),
-        )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = tab.label, style = LoupeType.button, color = GlassInk, maxLines = 1)
     }
-}
-
-private fun lerpColor(from: Color, to: Color, fraction: Float): Color {
-    val f = fraction.coerceIn(0f, 1f)
-    return Color(
-        red = from.red + (to.red - from.red) * f,
-        green = from.green + (to.green - from.green) * f,
-        blue = from.blue + (to.blue - from.blue) * f,
-        alpha = from.alpha + (to.alpha - from.alpha) * f,
-    )
 }

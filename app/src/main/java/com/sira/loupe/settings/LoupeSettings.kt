@@ -1,17 +1,21 @@
 package com.sira.loupe.settings
 
+import com.sira.loupe.ui.theme.ColorSet
+import com.sira.loupe.ui.theme.ThemeMode
 import com.sira.loupe.ui.viewer.ViewerRotation
 
-enum class AccentChoice(val label: String, val argb: Long) {
-    Blue("Blue", 0xFF7AA7FF),
-    Green("Green", 0xFF8FD3B6),
-    Orange("Orange", 0xFFF2B880),
+/** How big photos are in the grids: [rowHeight] is what a row of them aims for, in dp. */
+enum class PhotoSize(val short: String, val label: String, val rowHeight: Float, val maxPerRow: Int) {
+    Small("S", "Small", 105f, 6),
+    Medium("M", "Medium", 180f, 6),
+    Large("L", "Large", 235f, 2),
 }
 
-/** Everything on the settings screen. The defaults are how Loupe behaved before it. */
+/** Everything on the settings screen. */
 data class LoupeSettings(
-    val accent: AccentChoice = AccentChoice.Blue,
-    val photosPerRow: Int = 3,
+    val colors: ColorSet = ColorSet.Aurora,
+    val theme: ThemeMode = ThemeMode.Black,
+    val photoSize: PhotoSize = PhotoSize.Medium,
     val doubleTapZoom: Float = 2.5f,
     val rotation: ViewerRotation = ViewerRotation.Auto,
     val autoplay: Boolean = true,
@@ -19,15 +23,15 @@ data class LoupeSettings(
     val loop: Boolean = true,
 ) {
     companion object {
-        val PHOTOS_PER_ROW = listOf(2, 3, 4, 5)
-        val DOUBLE_TAP_ZOOMS = listOf(2f, 2.5f, 3f)
+        val DOUBLE_TAP_ZOOMS = listOf(1.5f, 2f, 2.5f, 3f)
     }
 }
 
 /** Settings to and from stored key/value pairs. Missing or unknown values read as defaults. */
 object SettingsCodec {
-    private const val ACCENT = "accent"
-    private const val PHOTOS_PER_ROW = "photosPerRow"
+    private const val COLORS = "colors"
+    private const val THEME = "theme"
+    private const val PHOTO_SIZE = "photoSize"
     private const val DOUBLE_TAP_ZOOM = "doubleTapZoom"
     private const val ROTATION = "rotation"
     private const val AUTOPLAY = "autoplay"
@@ -35,8 +39,9 @@ object SettingsCodec {
     private const val LOOP = "loop"
 
     fun encode(settings: LoupeSettings): Map<String, String> = mapOf(
-        ACCENT to settings.accent.name,
-        PHOTOS_PER_ROW to settings.photosPerRow.toString(),
+        COLORS to settings.colors.name,
+        THEME to settings.theme.name,
+        PHOTO_SIZE to settings.photoSize.name,
         DOUBLE_TAP_ZOOM to settings.doubleTapZoom.toString(),
         ROTATION to settings.rotation.name,
         AUTOPLAY to settings.autoplay.toString(),
@@ -48,9 +53,10 @@ object SettingsCodec {
         fun text(key: String) = stored[key] as? String
         val defaults = LoupeSettings()
         return LoupeSettings(
-            accent = AccentChoice.entries.find { it.name == text(ACCENT) } ?: defaults.accent,
-            photosPerRow = text(PHOTOS_PER_ROW)?.toIntOrNull()
-                ?.takeIf { it in LoupeSettings.PHOTOS_PER_ROW } ?: defaults.photosPerRow,
+            colors = ColorSet.entries.find { it.name == text(COLORS) } ?: defaults.colors,
+            theme = ThemeMode.entries.find { it.name == text(THEME) } ?: defaults.theme,
+            photoSize = PhotoSize.entries.find { it.name == text(PHOTO_SIZE) }
+                ?: defaults.photoSize,
             doubleTapZoom = text(DOUBLE_TAP_ZOOM)?.toFloatOrNull()
                 ?.takeIf { it in LoupeSettings.DOUBLE_TAP_ZOOMS } ?: defaults.doubleTapZoom,
             rotation = ViewerRotation.entries.find { it.name == text(ROTATION) }

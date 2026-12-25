@@ -1,7 +1,6 @@
 package com.sira.loupe.ui.grid
 
 import com.sira.loupe.data.MediaItem
-import com.sira.loupe.data.TimelineEntry
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -26,32 +25,41 @@ class DateScrollTest {
         bucketName = null,
     )
 
+    private fun photos(vararg items: MediaItem) = MosaicRow.Photos(
+        items.mapIndexed { i, item -> MosaicTile(i, item, i * 100f, 0f, 100f, 100f) },
+        height = 100f,
+    )
+
     @Test
-    fun `items take the date of the header above`() {
-        val entries = listOf(
-            TimelineEntry.Header(day(2025, 3), ""),
-            TimelineEntry.Media(item(null), 0),
-            TimelineEntry.Header(day(2024, 7), ""),
-            TimelineEntry.Media(item(null), 1),
+    fun `rows use their day and the title takes the first one`() {
+        val rows = listOf(
+            MosaicRow.Day(day(2025, 3, 8), ""),
+            photos(item(1_741_392_000_000L)), // 2025-03-08T00:00Z
+            MosaicRow.Day(day(2024, 7), ""),
         )
         assertEquals(
-            listOf(day(2025, 3), day(2025, 3), day(2024, 7), day(2024, 7)),
-            DateScroll.timelineDates(entries),
+            listOf(day(2025, 3, 8), day(2025, 3, 8), day(2025, 3, 8), day(2024, 7)),
+            DateScroll.rowDates(rows, ZoneOffset.UTC),
         )
     }
 
     @Test
-    fun `album items use the local day`() {
+    fun `photo rows use the local day of their first photo`() {
         val newYearUtc = 1_735_689_600_000L // 2025-01-01T00:00Z
-        val items = listOf(item(newYearUtc), item(dateTaken = null, dateAdded = newYearUtc / 1000))
-        assertEquals(
-            listOf(day(2025), day(2025)),
-            DateScroll.itemDates(items, ZoneOffset.UTC),
+        val rows = listOf(
+            photos(item(newYearUtc), item(0L)),
+            photos(item(dateTaken = null, dateAdded = newYearUtc / 1000)),
         )
+        assertEquals(List(3) { day(2025) }, DateScroll.rowDates(rows, ZoneOffset.UTC))
         assertEquals(
-            day(2024, 12, 31),
-            DateScroll.itemDates(items, ZoneId.of("America/New_York")).first(),
+            List(3) { day(2024, 12, 31) },
+            DateScroll.rowDates(rows, ZoneId.of("America/New_York")),
         )
+    }
+
+    @Test
+    fun `no rows have no dates`() {
+        assertTrue(DateScroll.rowDates(emptyList(), ZoneOffset.UTC).isEmpty())
     }
 
     @Test

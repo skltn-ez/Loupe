@@ -2,7 +2,6 @@ package com.sira.loupe
 
 import android.content.ContentResolver
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -11,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import android.graphics.Color
 import com.sira.loupe.ui.open.OpenedMediaScreen
 import com.sira.loupe.ui.theme.LoupeTheme
 

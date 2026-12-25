@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,12 +33,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.sira.loupe.R
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.Motion
-import com.sira.loupe.ui.theme.TextPrimary
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -54,11 +54,11 @@ private const val MIN_SCREENS = 3
 
 /**
  * Handle on the right edge that shows while the grid scrolls. Dragging it moves through
- * the whole grid, naming the month and marking the years. [dates] has one day per grid
+ * the whole grid, naming the month and marking the years. [dates] has one day per list
  * position.
  */
 @Composable
-fun BoxScope.DateHandle(gridState: LazyGridState, dates: List<LocalDate>, bottomSpace: Dp) {
+fun BoxScope.DateHandle(gridState: LazyListState, dates: List<LocalDate>, bottomSpace: Dp) {
     var dragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(0f) }
     // Fixed during a drag: the number of items on screen varies with the day headers.
@@ -121,6 +121,8 @@ fun BoxScope.DateHandle(gridState: LazyGridState, dates: List<LocalDate>, bottom
                 marks.forEach { mark ->
                     PillLabel(
                         text = mark.year.toString(),
+                        height = 22.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = (HandleHeight - 22.dp) / 2, end = 52.dp)
@@ -174,9 +176,9 @@ fun BoxScope.DateHandle(gridState: LazyGridState, dates: List<LocalDate>, bottom
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.UnfoldMore,
+                        imageVector = loupeIcon(R.drawable.ic_scroll),
                         contentDescription = null,
-                        tint = TextPrimary,
+                        tint = GlassInk,
                         modifier = Modifier.size(20.dp),
                     )
                 }

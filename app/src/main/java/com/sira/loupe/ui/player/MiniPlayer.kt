@@ -27,12 +27,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,13 +51,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.viewinterop.AndroidView
+import com.sira.loupe.R
 import com.sira.loupe.ui.components.PillIconButton
-import com.sira.loupe.ui.theme.Accent
-import com.sira.loupe.ui.theme.GlassLabel
+import com.sira.loupe.ui.components.loupeIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val MiniShape = RoundedCornerShape(16.dp)
+
+/** The video under it moves all the time, so its buttons go without the blur. */
+private val MiniButtonFill = Color.White.copy(alpha = 0.6f)
 private val LongEdge = 208.dp
 
 /** Keeps the miniplayer clear of the floating nav bar and the viewer's action bar. */
@@ -180,14 +182,14 @@ private fun MiniPlayerBox(
                     .aspectRatio(aspect, matchHeightConstraintsFirst = aspect < width / height),
             )
             PillIconButton(
-                icon = if (playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                icon = loupeIcon(if (playback.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
                 contentDescription = if (playback.isPlaying) "Pause" else "Play",
                 onClick = playback::togglePlay,
                 modifier = Modifier.align(Alignment.Center),
-                containerColor = GlassLabel,
+                fill = MiniButtonFill,
             )
             PillIconButton(
-                icon = Icons.Filled.Close,
+                icon = loupeIcon(R.drawable.ic_close),
                 contentDescription = "Close miniplayer",
                 onClick = playback::closeMini,
                 modifier = Modifier
@@ -195,7 +197,7 @@ private fun MiniPlayerBox(
                     .padding(6.dp),
                 size = 32.dp,
                 iconSize = 16.dp,
-                containerColor = GlassLabel,
+                fill = MiniButtonFill,
             )
             MiniProgress(playback, Modifier.align(Alignment.BottomStart))
         }
@@ -220,6 +222,6 @@ private fun MiniProgress(playback: PlaybackViewModel, modifier: Modifier = Modif
         modifier = modifier
             .fillMaxWidth(fraction)
             .height(3.dp)
-            .background(Accent),
+            .background(Color.White),
     )
 }

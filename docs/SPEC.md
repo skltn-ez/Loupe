@@ -4,7 +4,7 @@ Goal: a minimal gallery where videos zoom exactly like photos (double-tap + pinc
 Audience: Sira only, sideloaded. Built by Devin; Claude writes the prompts.
 
 Product reason to exist: VIDEOS zoom exactly like photos — double-tap zoom, pinch zoom,
-pan, while still playing. Dark, minimal, modern; every button is a pill.
+pan, while still playing. Minimal, modern; every button is a pill.
 Target device: Samsung A24 (sideloaded release build, `applicationId` `com.sira.loupe`).
 
 ## Stack
@@ -17,33 +17,42 @@ upgrade them.
 
 Package layout (`com.sira.loupe`):
 - `data/` — `MediaRepository` interface + MediaStore impl, models, pure grouping/sorting/formatting
-- `ui/albums`, `ui/album`, `ui/viewer` (stub until phase 2), `ui/theme`, `ui/components`
+- `settings/` — the settings and how they are stored
+- `ui/` — one package per screen (`timeline`, `albums`, `album`, `viewer`, `settings`, `trash`,
+  `open`), plus `grid`, `selection`, `player`, `viewer/frame`, `theme` and `components`
 
 ## Screens
-Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid
-Settings and Viewer:
+Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid,
+Viewer, Settings, Appearance and Trash:
 1. **Pictures** (start tab) — all images + videos as a timeline grouped by local day.
-2. **Albums** — grid of albums from MediaStore (images + videos grouped by bucket):
-   cover, name, count. "Favorites" pinned first.
+2. **Albums** — grid of square covers with the name and count inside them. "Recent" (today
+   and the 6 days before, four photos as its cover, left out when empty) comes first, then
+   "Favorites", then the MediaStore albums (images + videos grouped by bucket), newest first.
 3. **Videos** — videos only, same timeline layout as Pictures.
-4. Album — thumbnail grid, 3 per row unless settings say otherwise, newest first; videos show a duration pill.
+4. Album — same grid without day headers, newest first.
 5. Viewer — pager over the media source it was opened from.
-6. Settings — opened by the gear pill on each tab. See "Settings".
-7. Trash — opened from settings. See "Trash".
+6. Settings — opened by the gear beside each tab's title. See "Settings".
+7. Appearance — opened from settings. See "Settings".
+8. Trash — opened from settings. See "Trash".
+
+The title of a tab, album or page, with what is in it below, scrolls away with the content.
+The back button stays in place.
 
 ## Media model
 `id`, `contentUri`, `isVideo`, `dateTaken` (nullable; fallback `dateAdded`),
 `durationMs`, `width`, `height`, `bucketId`, `bucketName` (nullable).
 Images and videos are queried together. Grouping/sorting/formatting are pure,
-unit-testable functions. Album grid cover = newest item. Queries off the main
-thread; reload on app resume.
+unit-testable functions. Width and height are swapped for items MediaStore marks as
+rotated. Album cover = newest item. Queries off the main thread; reload on app resume.
 
 ## Zoom (core) — identical for photos and videos
-- Double-tap: 1x <-> 2.5x (2x or 3x in settings) centred on tap point, animated. Pinch: 1x–6x
+- Double-tap: 1x <-> 2.5x (1.5x, 2x or 3x in settings) centred on tap point, animated; with a
+  locked frame it does something else, see "Frame lock". Pinch: 1x–6x
   (further if full resolution needs it). 1x is the fitted picture, whatever its size. Drag pans when
   zoomed, clamped to edges.
 - Zoomed (>1x): pager swipe disabled. At 1x: swipe to next/previous item.
-- Swiping away resets that item's zoom. Single tap toggles controls.
+- Swiping away resets that item's zoom. Single tap toggles controls. While zoomed, the top
+  row shows how far instead of the position in the list.
 - Video: zooming never pauses playback; play/pause/seek/loop never reset zoom.
 
 ## Video
@@ -52,13 +61,30 @@ thread; reload on app resume.
 - Render with TextureView (Compose transforms don't apply to SurfaceView).
 - Loops and autoplays when the page settles, sound on; each can be changed in settings.
   With looping off, play at the end starts over.
-- Controls (pills, auto-hide 3s): play/pause, back/forward 10s, scrubber + time, mute,
-  rotation, speed (1x -> 1.5x -> 2x -> 0.5x), miniplayer.
+- Controls (glass, auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
+  at the bottom the scrubber with time and length (and a loop icon while looping), with speed
+  (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is in the action pill above.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
-  buttons, not double-tap, because double-tap always zooms.
+  buttons, not double-tap, because double-tap is for zoom and the frame lock.
 - Size the picture from the decoder, not MediaStore, which can report portrait videos
   with width and height swapped.
 - The screen stays on while a video plays.
+- Save this frame: the camera button saves the part of the picture on screen as a JPEG in
+  `Pictures/Loupe`, at the video's own resolution. A note with the size and "View" shows for
+  about 4 seconds; "View" pauses the video and shows the photo.
+
+## Frame lock (videos)
+Keeps a video on one part of the picture. The file is not changed (`data/LockedFrame.kt`,
+`ui/viewer/frame`).
+- Zoom in and tap "Lock" to start from what is on screen. Drag and pinch the video under the
+  frame, pick a shape (As seen / Original / 1:1 / 4:5 / 16:9), then "Lock frame" or "Cancel".
+- Remembered per video in SharedPreferences: next time it opens showing only the frame.
+  Files from outside the phone's library keep theirs only while the viewer is open.
+- Double-tap switches between the frame and the whole video, with the frame outlined.
+  Zoomed further in by pinching, double-tap first goes back to 1x.
+- The "Locked" pill opens a menu: show whole video, change frame, unlock. "Back to frame"
+  shows when zoomed or on the whole video.
+- Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
 - Opened by its pill or by swiping an unzoomed video down; returns to the previous
@@ -74,33 +100,46 @@ Cycles Auto -> Portrait lock -> Landscape lock. Lasts while viewer is open; each
 starts at the rotation picked in settings (Auto by default).
 
 ## Actions (pill buttons in viewer)
+One glass pill at the bottom; mute and save this frame show for videos only.
 - Share: ACTION_SEND with content URI.
 - Favorite: in-app only (Room), heart toggle.
-- Delete: MediaStore.createTrashRequest (system confirm, recoverable 30 days), then
-  remove from pager.
+- Mute, save this frame: see "Video".
+- Details: a sheet with the date and time, file name, size in pixels, file size, length of a
+  video, and album.
+- Trash: MediaStore.createTrashRequest, then remove from pager. Android's own confirmation is
+  the only one; Loupe adds none. Recoverable for 30 days.
 
 ## Picking several items
 - Long-press a thumbnail in any grid to pick it; keep the finger down and drag to pick
   everything in between, dragging back lets go again. Holding near the top or bottom
   scrolls on. Then taps pick and unpick.
-- The header shows the count and a close pill, the nav bar makes way for the action group:
+- A close button and the count show at the top, the nav bar makes way for the action group:
   share (up to 500, `ACTION_SEND_MULTIPLE`), favorite (removes the heart if all have one),
   trash (one system confirmation, up to 2000).
 - Back or close ends it; so does favoriting or trashing. Sharing keeps the picks.
 - The logic is in `ui/selection` and knows nothing about the grid's layout.
 
 ## Trash
-Everything Android still has in its trash, last trashed first, with the days left on each
-thumbnail. Tap (or long-press and drag) to pick, then "Restore": the system confirms and
-the items go back where they were. Loupe never deletes for good. Hearts are dropped when
-an item is trashed and do not come back.
+Everything Android still has in its trash, last trashed first, in the same grid as an album,
+with the days left on each thumbnail. Tap (or long-press and drag) to pick, then "Restore":
+the system confirms and the items go back where they were. Loupe never deletes for good.
+Hearts are dropped when an item is trashed and do not come back.
 
 ## Moving through a grid
-- Pinch a grid to change photos per row (saved, same as the setting). The pinched row stays
-  in place.
-- A handle on the right edge shows while scrolling, in grids at least 3 screens long.
-  Dragging it moves through the whole grid, naming the month and marking where each year
-  starts.
+- Photos keep their own shape (`ui/grid/MosaicLayout.kt`): rows fill the width, 2dp apart, and
+  are split so that their heights stay close to the chosen photo size. Unknown sizes count as
+  square; very long or tall ones are cropped a little.
+- The first day starts with one photo across the width, every second day after it with one
+  photo beside two stacked ones (if it has three or more). Albums and trash start with one
+  photo across.
+- Photo size: Small / Medium / Large aim for rows of 105 / 180 / 235dp, with at most 6 / 6 / 2
+  photos in a row. Pinching a grid changes it too (saved, same as the setting); the pinched row
+  stays in place. Trash has no pinch.
+- Back to top: a round button beside the nav bar once a tab is scrolled 420dp down. Tapping the
+  current tab does the same.
+- A handle on the right edge shows while scrolling, in grids at least 3 screens long (not in
+  trash). Dragging it moves through the whole grid, naming the month and marking where each
+  year starts.
 
 ## Opening from other apps
 Loupe is offered for `content:` photos and videos (`OpenActivity`, `ACTION_VIEW`). It shows
@@ -111,9 +150,11 @@ phone's library and Loupe may see it. No miniplayer.
 ## Settings
 Saved on every change (`settings/`, SharedPreferences) and applied at once. Unknown stored
 values read as the default.
-- Look: accent (blue `#7AA7FF` / green `#8FD3B6` / orange `#F2B880`), photos per row
-  (2 / **3** / 4 / 5).
-- Viewer: double-tap zoom (2x / **2.5x** / 3x), starting rotation (**Auto** / Portrait /
+- Look: opens the Appearance page. Colours: **Aurora** / Sand / Lagoon / Plum / Rose / Ink, each
+  shown as a small page in its own colours. Light or dark: Light / Dark / **Black** / Match phone
+  (light or dark, as the phone is).
+- Photos: photo size (Small / **Medium** / Large) and double-tap zoom (1.5x / 2x / **2.5x** / 3x),
+  both with a preview made of the newest photos; starting rotation (**Auto** / Portrait /
   Landscape).
 - Videos: play automatically (**on**), start muted (**off**), loop (**on**). Start muted
   only picks how a viewer starts: muting by hand lasts from video to video. A video coming
@@ -128,62 +169,70 @@ that re-requests. If denied: centered message + pill that opens app settings.
 Refresh on resume.
 
 ## UI (design rules — all phases)
-DARK ONLY. Every button is a fully rounded pill of frosted glass, minimal text, no app
-bars, edge-to-edge with correct insets. Screens and the viewer sit on a blurred, dimmed
-copy of a photo (the newest one; in the viewer, the current one) over `#0E0E0E`. The
-copy is blurred once, at 64px, never live: each pill draws it again.
+Every button is a fully rounded pill or circle, minimal text, no app bars, edge-to-edge with
+correct insets. Screens have a plain background in the theme's colour. The viewer is always
+black, whatever the theme; its sheets and menus use the theme's card colour.
 
-Frosted glass (`Modifier.frosted`, `ui/components/Frost.kt`):
-- Over scrolling content or media: 20dp blur of what is behind, saturation 1.8, brightness
-  0.68, `#181A20` at 44%, white sheen 16% -> 6%, 1dp white edge at 13-16%.
-- On the already blurred backdrop (day headers, settings cards): white at 12%, no blur.
-- On thumbnails and in the miniplayer: `#181A20` at 56%, no blur, so scrolling stays cheap.
-- Selected tab: accent at 20%. Selected setting and the one main action on a screen: solid
-  accent, `#0E0E0E` text.
-- `FrostedScreen` records its content once; pills outside the content redraw the part
-  behind them. A pill inside the content must not blur it.
+Themes (`ui/theme/Color.kt`): each of the six colour sets has a light and a dark version, a
+`Skin` with every colour a screen uses. Black is the dark version on a pure black background,
+with cards and buttons one step darker. Default: Aurora + Black.
 
-Sizes: buttons 44dp, title 44dp, header counts and day headers 32dp, thumbnail labels 22dp,
-viewer action group 52dp. The header (title, count, gear or back) floats over the content.
-Shared parts are in `ui/components`: `FrostedScreen`, `ScreenHeader`, `PillButton`,
-`PillIconButton`, `PillLabel`.
+Font: Albert Sans (`ui/theme/Type.kt`), bundled in four weights, digits of one width. SIL Open
+Font License, `docs/licenses/albert-sans-OFL.txt`.
 
-Visual reference: `docs/wireframes/` (static mockups; this file is authoritative
-for behaviour). Nav bar behaviour reference:
+Clear light glass (`Modifier.frosted`, `ui/components/Frost.kt`), the same in every theme:
+- Over scrolling content or media: 27dp blur of what is behind, white at 48%, 1.5dp white edge
+  at 50%, soft shadow, `#0B0C0E` text and icons.
+- In the miniplayer: white at 60%, no blur, because the video under it moves all the time.
+- Selected tab or segment, and a pill that is on (locked, zoomed, speed other than 1x): solid
+  white.
+- `GlassScreen` records its content once; glass outside the content redraws the part behind it,
+  blurred at a third of the size. Glass inside the content gets no blur.
+
+Where there is nothing to blur, buttons are flat: back in the theme's button colour, gear with
+no fill, the one main action and the selected choice on a card in the theme's main colour.
+Labels on thumbnails (length, heart, days left) are white text with a shadow, no pill. Content
+fades into the background under the status bar once scrolled.
+
+Sizes: buttons 44dp, gear, scrubber, speed and miniplayer 48dp, main action 52dp, skip 52dp,
+play 72dp, action pill 52dp. Titles: tab 32sp, album 26sp, settings pages 28sp.
+Shared parts are in `ui/components`: `GlassScreen`, `TabTitle`, `AlbumTitle`, `BackButton`,
+`PillButton`, `PrimaryButton`, `PillIconButton`, `PillLabel`, `Segments`, `RowGroup`, `IconRow`.
+
+Visual reference: `docs/wireframes/` (static mockups of the first
+version; this file is authoritative for look and behaviour). Nav bar behaviour reference:
 `docs/reference/NAVBAR-ANIMATION.md` ("Classic" style only).
 
 ## Nav bar (Classic port)
-Floating, centred, intrinsic-width pill over tab content; hidden on Album grid and
-Viewer. Loupe values (3 tabs: Pictures | Albums | Videos):
-- slot = clamp((screenWidth − 42) / 3, 52, 78); width = slot*3 + 10; pad 5;
-  height 64 normal / 50 compact; corner radius = height/2.
-- Frosted glass (see "UI"), two stacked shadows (black 0.45 blur 30 y12; black 0.30
-  blur 4 y1).
-- Bottom = navigation-bar inset + 12dp. Edge fade behind bar: #0E0E0E vertical
-  gradient, height 104dp + inset, alphas [0.82,0.62,0.38,0.17,0.05,0] at stops
-  [0,0.2,0.42,0.64,0.84,1].
-- Cells: outline icon 21dp (22 compact) over 10.5sp label; tint lerps
-  #C9CED6 -> accent by lens proximity; one shared lens pill springs
+Floating, centred, intrinsic-width pill over tab content; hidden on every other page and
+while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
+- slot = clamp((screenWidth − 106) / 3, 56, 88); width = slot*3 + 8; pad 4;
+  height 58 normal / 48 compact; corner radius = height/2.
+- Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
+- Back-to-top button: as tall as the bar, 8dp beside it. The bar moves left so that both stay
+  centred as one group.
+- Cells: text only, 15sp, same colour selected or not; one shared white lens pill springs
   between tabs (dampingRatio 0.73, stiffness 420), stretches with velocity,
   grows on press.
 - Long-press 220ms + drag = slide-to-select (selects on release); plain tap
-  selects immediately. No haptics, no ripple, no tap scale.
+  selects immediately; the current tab goes to the top. No haptics, no ripple, no tap scale.
 - Compact on scroll: delta > 4 down / < -4 up, near-top always full; spring
-  (dampingRatio 0.9, stiffness 600) fold (height, slot x0.8, labels fade).
+  (dampingRatio 0.9, stiffness 600) fold (height, slot x0.86, labels stay).
 
 ## Motion
 Snappy springs, shared via `ui/theme/Motion.kt`, so an interrupted move carries on
 smoothly. Tabs slide 32dp the way the nav lens moves; the viewer and albums grow out of the
 tapped thumbnail or cover and shrink back into it (the viewer returns to the middle if you
-swiped to another item). Pills and thumbnails spring down slightly while pressed (nav bar
-cells excepted).
+swiped to another item). Appearance slides in from the right over settings. Pills and
+thumbnails spring down slightly while pressed (nav bar cells excepted).
 
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
-Compose, player resize mode `FIT` for video) — never cropped or stretched. Applies
-to the viewer (phases 2–3) and anywhere media is shown at non-thumbnail size.
+Compose, the decoder's own shape for video) — never cropped or stretched. Applies
+to the viewer and anywhere media is shown at non-thumbnail size. The one exception is a
+locked frame, which is itself fitted and hides the rest of the video.
 
 ## Out of scope v1
-Editing, search, timeline, cloud sync, trimming, saving zoomed frames.
+Editing files, search, cloud sync, trimming.
 
 ## Roadmap
 - **Phase 1:** DONE — project setup, permissions, MediaStore repository,
@@ -214,4 +263,5 @@ Editing, search, timeline, cloud sync, trimming, saving zoomed frames.
 - **0.5:** DONE — polish, built-in video player with miniplayer, frosted look,
   settings.
 - **0.6 (this phase):** picking several items, trash screen, pinch to resize and date handle,
-  opening from other apps.
+  opening from other apps; new look with themes, mixed-size grids, Recent album, details,
+  save this frame, frame lock.

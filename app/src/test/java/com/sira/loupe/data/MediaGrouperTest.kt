@@ -1,5 +1,7 @@
 package com.sira.loupe.data
 
+import java.time.Instant
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -117,5 +119,34 @@ class MediaGrouperTest {
         assertEquals(1080 to 1920, MediaGrouper.shownSize(1920, 1080, 90))
         assertEquals(1920 to 1080, MediaGrouper.shownSize(1920, 1080, 180))
         assertEquals(1080 to 1920, MediaGrouper.shownSize(1920, 1080, 270))
+    }
+
+    @Test
+    fun `recent holds today and the six days before in local time`() {
+        fun taken(id: Long, at: String) = item(id, dateTaken = Instant.parse(at).toEpochMilli())
+        val album = MediaGrouper.recentAlbum(
+            items = listOf(
+                taken(1, "2026-12-03T18:14:59.999Z"), // still 3 Dec in Kathmandu
+                taken(2, "2026-12-03T18:15:00Z"), // 4 Dec 00:00
+                taken(3, "2026-12-10T11:00:00Z"),
+                taken(4, "2026-12-08T11:00:00Z"),
+            ),
+            now = Instant.parse("2026-12-10T12:00:00Z"),
+            zone = ZoneId.of("Asia/Kathmandu"), // UTC+05:45, no DST
+        )
+        assertEquals(listOf(3L, 4L, 2L), album.items.map { it.id })
+        assertTrue(album.isRecent)
+        assertEquals("Recent", album.name)
+    }
+
+    @Test
+    fun `recent goes by dateAdded without a dateTaken`() {
+        val now = Instant.parse("2026-12-10T12:00:00Z")
+        val items = listOf(
+            item(1, dateAdded = now.epochSecond),
+            item(2, dateAdded = now.epochSecond - 30 * 86_400L),
+        )
+        val album = MediaGrouper.recentAlbum(items, now, ZoneId.of("UTC"))
+        assertEquals(listOf(1L), album.items.map { it.id })
     }
 }
