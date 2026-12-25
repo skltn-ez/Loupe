@@ -38,7 +38,7 @@ data class MosaicTile(
 /** Lays photos out at their real shapes, [GAP] apart, filling the width. */
 object MosaicLayout {
 
-    const val GAP = 2f
+    const val GAP = 1f
 
     /** How a day starts: a photo across the width, one beside two stacked ones, or plain rows. */
     private enum class Lead { Big, Side, None }

@@ -58,6 +58,7 @@ import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.photoEdge
 import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.components.topEdgeFade
+import com.sira.loupe.ui.grid.MosaicLayout
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
@@ -85,8 +86,8 @@ fun AlbumsScreen(
         state = gridState,
         columns = GridCells.Adaptive(150.dp),
         contentPadding = PaddingValues(bottom = 104.dp + bottomInset),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
+        verticalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
         modifier = modifier
             .fillMaxSize()
             .frostSource(frost)
@@ -188,12 +189,12 @@ private fun FourCovers(items: List<MediaItem>) {
         modifier = Modifier
             .fillMaxSize()
             .background(LocalSkin.current.background),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
     ) {
         items.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(MosaicLayout.GAP.dp),
             ) {
                 pair.forEach { item ->
                     Box(Modifier.weight(1f).photoEdge(corner = 0.dp)) {

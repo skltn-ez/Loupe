@@ -127,7 +127,7 @@ the system confirms and the items go back where they were. Loupe never deletes f
 Hearts are dropped when an item is trashed and do not come back.
 
 ## Moving through a grid
-- Photos keep their own shape (`ui/grid/MosaicLayout.kt`): rows fill the width, 2dp apart, and
+- Photos keep their own shape (`ui/grid/MosaicLayout.kt`): rows fill the width, 1dp apart, and
   are split so that their heights stay close to the chosen photo size. Unknown sizes count as
   square; very long or tall ones are cropped a little.
 - A thin line inside every photo and album cover marks its edge, so that one in the page's own
