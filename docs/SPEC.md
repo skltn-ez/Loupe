@@ -69,6 +69,7 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Controls (auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
   at the bottom the scrubber with time and length (and a loop icon while looping), with speed
   (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is in the action pill below.
+- Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
 - Swipe an unzoomed video down to close it, up for the miniplayer. The video follows the
@@ -100,7 +101,23 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Drag to move (settles on the nearest side), tap to return to the viewer, play/pause and
   close buttons, progress line.
 - Keeps playing while browsing and viewing photos; opening another video replaces it.
-- In-app only: playback pauses when Loupe goes to the background.
+- Back and forward 10s beside play; holding them plays the previous or next video.
+
+## Floating over other apps
+- Leaving Loupe while a video plays, from the viewer or the miniplayer, keeps it playing over
+  other apps. Paused videos don't float. Closing it or locking the phone pauses the video.
+- With Android's "Display over other apps" permission it is Loupe's own window
+  (`ui/player/FloatingWindow.kt`): the miniplayer's look, drag to move, tap to return to Loupe.
+  Its back and forward buttons skip 10s on a tap; held, they play the previous or next video, as
+  in the miniplayer and the viewer. Loupe never asks for this by itself: the row is in settings.
+- Without it, Android's picture-in-picture (`ui/player/FloatingVideo.kt`): back 10s, play/pause,
+  forward 10s, and next where Android allows a fourth button. Android reports only taps there.
+- Meanwhile Android's media controls show in the notification shade: seek bar, previous,
+  play/pause, next (`ui/player/MediaControls.kt`). They go when Loupe is back. For Loupe's own
+  window a foreground service holds the notification (`PlaybackService.kt`).
+- Next and previous follow the grid the video was opened from, videos only, and stop at its ends.
+  Back in Loupe, the viewer shows the video that was playing last.
+- Not for videos opened from other apps; those still pause in the background.
 
 ## Orientation button (photos + videos)
 Cycles Auto -> Portrait lock -> Landscape lock, with a short note saying which. Lasts while viewer is open; each viewer
@@ -182,7 +199,8 @@ values read as the default.
   Landscape).
 - Videos: play automatically (**on**), start muted (**off**), loop (**on**). Start muted
   only picks how a viewer starts: muting by hand lasts from video to video. A video coming
-  back from the miniplayer keeps its play and mute state.
+  back from the miniplayer keeps its play and mute state. "Float over other apps" opens
+  Android's page for that permission.
 - App: photo access (re-requests, or opens app settings when access is already full),
   trash, version.
 
@@ -191,6 +209,7 @@ READ_MEDIA_IMAGES + READ_MEDIA_VIDEO (runtime). If only partial access
 (READ_MEDIA_VISUAL_USER_SELECTED), show what's available plus an "Allow all" pill
 that re-requests. If denied: centered message + pill that opens app settings.
 Refresh on resume.
+"Display over other apps" is optional: see "Floating over other apps".
 
 ## UI (design rules — all phases)
 Every button is a fully rounded pill or circle, minimal text, no app bars, edge-to-edge with

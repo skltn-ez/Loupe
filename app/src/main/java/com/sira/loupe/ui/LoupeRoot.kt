@@ -81,6 +81,7 @@ import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.PrimaryButton
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.player.FloatingVideoHost
 import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.rememberPlayback
@@ -124,7 +125,7 @@ private data class PermissionSnapshot(
 }
 
 @Composable
-fun LoupeRoot(modifier: Modifier = Modifier) {
+fun LoupeRoot(modifier: Modifier = Modifier, isStartingToFloat: Boolean = false) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var snapshot by remember { mutableStateOf(snapshotPermissions(context)) }
@@ -147,6 +148,7 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
 
     // Shared by every viewer and the miniplayer, so it lives above both.
     val playback = rememberPlayback(settingsStore)
+    LaunchedEffect(isStartingToFloat) { playback.isStartingToFloat = isStartingToFloat }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -194,84 +196,86 @@ fun LoupeRoot(modifier: Modifier = Modifier) {
             onOpenSettings = ::openAppSettings,
             modifier = modifier,
         )
-        else -> Box(modifier = modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalGrowOrigins provides growOrigins) {
-                LoupeNavHost(
-                    navController = navController,
-                    navFeed = navFeed,
+        else -> FloatingVideoHost(playback, settingsStore) {
+            Box(modifier = modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalGrowOrigins provides growOrigins) {
+                    LoupeNavHost(
+                        navController = navController,
+                        navFeed = navFeed,
+                        playback = playback,
+                        settingsStore = settingsStore,
+                        hasFullAccess = snapshot.hasFull,
+                        onManageAccess = {
+                            if (snapshot.hasFull) {
+                                openAppSettings()
+                            } else {
+                                permissionLauncher.launch(mediaPermissions)
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                AnimatedVisibility(
+                    visible = showNavBar && !navFeed.hidden,
+                    enter = Motion.fadeEnter,
+                    exit = Motion.fadeExit,
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        CompositionLocalProvider(LocalFrost provides navFeed.frost) {
+                            val showTopButton = navFeed.page?.isFarDown == true
+                            FloatingNavBar(
+                                selectedRoute = shownTab,
+                                onTabSelected = { route ->
+                                    if (route == currentRoute) {
+                                        scope.launch { navFeed.page?.scrollToTop?.invoke() }
+                                    } else {
+                                        navigateToTab(navController, route)
+                                    }
+                                },
+                                onBackToTop = {
+                                    scope.launch { navFeed.page?.scrollToTop?.invoke() }
+                                },
+                                showTopButton = showTopButton,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                            if (!snapshot.hasFull) {
+                                // Makes room for the back-to-top button.
+                                val above by animateDpAsState(
+                                    targetValue = if (showTopButton) 138.dp else 82.dp,
+                                    label = "accessPill",
+                                )
+                                PillButton(
+                                    text = "Allow all photos and videos",
+                                    icon = loupeIcon(R.drawable.ic_image),
+                                    onClick = { permissionLauncher.launch(mediaPermissions) },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
+                                        .padding(bottom = above),
+                                )
+                            }
+                        }
+                    }
+                }
+                growOrigins.opening?.let { opening ->
+                    OpeningOverlay(opening, onDone = { growOrigins.opening = null })
+                    // Went back before it was done.
+                    DisposableEffect(opening, currentRoute) {
+                        val inViewer = currentRoute == VIEWER_ROUTE
+                        onDispose { if (inViewer && growOrigins.opening === opening) growOrigins.opening = null }
+                    }
+                }
+                MiniPlayer(
                     playback = playback,
-                    settingsStore = settingsStore,
-                    hasFullAccess = snapshot.hasFull,
-                    onManageAccess = {
-                        if (snapshot.hasFull) {
-                            openAppSettings()
-                        } else {
-                            permissionLauncher.launch(mediaPermissions)
+                    onExpand = { video ->
+                        growOrigins.openViewer(Favorites.keyFor(video.item), GrowOrigin.Center)
+                        navController.navigate(viewerRoute(video.source, video.item)) {
+                            // Opened over a photo: take that viewer's place.
+                            popUpTo(VIEWER_ROUTE) { inclusive = true }
                         }
                     },
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
-            AnimatedVisibility(
-                visible = showNavBar && !navFeed.hidden,
-                enter = Motion.fadeEnter,
-                exit = Motion.fadeExit,
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalFrost provides navFeed.frost) {
-                        val showTopButton = navFeed.page?.isFarDown == true
-                        FloatingNavBar(
-                            selectedRoute = shownTab,
-                            onTabSelected = { route ->
-                                if (route == currentRoute) {
-                                    scope.launch { navFeed.page?.scrollToTop?.invoke() }
-                                } else {
-                                    navigateToTab(navController, route)
-                                }
-                            },
-                            onBackToTop = {
-                                scope.launch { navFeed.page?.scrollToTop?.invoke() }
-                            },
-                            showTopButton = showTopButton,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                        if (!snapshot.hasFull) {
-                            // Makes room for the back-to-top button.
-                            val above by animateDpAsState(
-                                targetValue = if (showTopButton) 138.dp else 82.dp,
-                                label = "accessPill",
-                            )
-                            PillButton(
-                                text = "Allow all photos and videos",
-                                icon = loupeIcon(R.drawable.ic_image),
-                                onClick = { permissionLauncher.launch(mediaPermissions) },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(bottom = above),
-                            )
-                        }
-                    }
-                }
-            }
-            growOrigins.opening?.let { opening ->
-                OpeningOverlay(opening, onDone = { growOrigins.opening = null })
-                // Went back before it was done.
-                DisposableEffect(opening, currentRoute) {
-                    val inViewer = currentRoute == VIEWER_ROUTE
-                    onDispose { if (inViewer && growOrigins.opening === opening) growOrigins.opening = null }
-                }
-            }
-            MiniPlayer(
-                playback = playback,
-                onExpand = { video ->
-                    growOrigins.openViewer(Favorites.keyFor(video.item), GrowOrigin.Center)
-                    navController.navigate(viewerRoute(video.source, video.item)) {
-                        // Opened over a photo: take that viewer's place.
-                        popUpTo(VIEWER_ROUTE) { inclusive = true }
-                    }
-                },
-            )
         }
     }
 }

@@ -54,6 +54,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -192,7 +193,7 @@ fun ViewerScreen(
                 startKey = startKey,
                 onBack = onBack,
                 playback = playback,
-                onOpenVideo = { item -> playback.openInViewer(item, viewModel) },
+                onOpenVideo = { item -> playback.openInViewer(item, viewModel, state.items) },
                 // An opened file has no other screen for a miniplayer to float over.
                 onMinimize = if (opened != null) {
                     null
@@ -368,6 +369,35 @@ private fun ViewerPager(
         } else if (playback.mini == null) {
             player.pause()
         }
+    }
+    // Next or previous, from the controls here, the floating window or the notification.
+    val currentItems by rememberUpdatedState(items)
+    DisposableEffect(playback, pagerState) {
+        val onStep = { video: MediaItem ->
+            val page = currentItems.indexOfFirst { it.contentUri == video.contentUri }
+            if (page >= 0) {
+                scope.launch {
+                    if (abs(page - pagerState.currentPage) == 1 && !playback.isFloating) {
+                        pagerState.animateScrollToPage(page)
+                    } else {
+                        pagerState.scrollToPage(page)
+                    }
+                }
+            }
+        }
+        playback.onStep = onStep
+        onDispose { if (playback.onStep === onStep) playback.onStep = null }
+    }
+    // Back in Loupe after another video was picked in the window over other apps.
+    LaunchedEffect(playback.returns) {
+        val video = playback.current?.takeIf { playback.hasMovedOutside && playback.mini == null }
+        val page = items.indexOfFirst { it.contentUri == video?.contentUri }
+        if (page < 0) return@LaunchedEffect
+        val wasPlaying = player.playWhenReady
+        pagerState.scrollToPage(page)
+        // Any scroll pauses the video, one frame later.
+        repeat(2) { withFrameNanos {} }
+        if (wasPlaying) player.play()
     }
     var pausedBySwipe by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pagerState.isScrollInProgress) {
@@ -546,7 +576,8 @@ private fun ViewerPager(
         plate = viewerPlate(),
         overlay = {
             AnimatedVisibility(
-                visible = controlsVisible && !playback.boosted && !editingFrame && !cropping,
+                visible = controlsVisible && !playback.boosted && !editingFrame && !cropping &&
+                    !playback.isFloating && !playback.isStartingToFloat,
                 modifier = Modifier.fillMaxSize(),
                 enter = Motion.fadeEnter,
                 exit = Motion.fadeExit,
@@ -588,6 +619,14 @@ private fun ViewerPager(
                                 interactWithControls()
                                 playback.skip(deltaMs)
                             },
+                            onPrevious = {
+                                interactWithControls()
+                                playback.step(-1)
+                            }.takeIf { playback.hasPrevious },
+                            onNext = {
+                                interactWithControls()
+                                playback.step(1)
+                            }.takeIf { playback.hasNext },
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .animateEnterExit(
@@ -923,6 +962,13 @@ private fun VideoPage(
 
     val aspect = displaySize?.let { it.width / it.height } ?: videoAspect(item)
 
+    // Where Android floats the video from when Loupe is left.
+    if (isLive) {
+        LaunchedEffect(playback, frame) {
+            snapshotFlow { frame.placeOnPage }.collect { playback.place = it }
+        }
+    }
+
     // Feed telephoto the shape on show so that pan and zoom bounds match the picture. The
     // picture already fills the page, so describe it as larger than any screen:
     // telephoto would enlarge a low-resolution size a second time.
@@ -1026,7 +1072,10 @@ private fun VideoPage(
                     }
                     AndroidView(
                         factory = ::TextureView,
-                        update = { if (isLive) playback.surface.attach(it) },
+                        update = {
+                            playback.returns
+                            if (isLive && !playback.isInWindow) playback.surface.attach(it)
+                        },
                         onRelease = { playback.surface.detach(it) },
                         modifier = Modifier
                             .size(w, h)
