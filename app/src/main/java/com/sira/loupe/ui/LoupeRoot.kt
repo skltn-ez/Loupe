@@ -362,6 +362,8 @@ private fun LoupeNavHost(
         settingsBackdrop = backdropUri
         navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
     }
+
+    fun setPhotosPerRow(count: Int) = settingsStore.update { it.copy(photosPerRow = count) }
     val repository = (context.applicationContext as LoupeApp).repository
 
     NavHost(
@@ -399,6 +401,7 @@ private fun LoupeNavHost(
                 videosOnly = false,
                 onOpenItem = { item, from -> openViewer("all", item, from) },
                 onOpenSettings = ::openSettings,
+                onPhotosPerRow = ::setPhotosPerRow,
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -433,6 +436,7 @@ private fun LoupeNavHost(
                 videosOnly = true,
                 onOpenItem = { item, from -> openViewer("videos", item, from) },
                 onOpenSettings = ::openSettings,
+                onPhotosPerRow = ::setPhotosPerRow,
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -454,6 +458,7 @@ private fun LoupeNavHost(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
                 onOpenItem = { item, from -> openViewer("album-$albumId", item, from) },
+                onPhotosPerRow = ::setPhotosPerRow,
                 returnKey = "album-$albumId",
             )
         }

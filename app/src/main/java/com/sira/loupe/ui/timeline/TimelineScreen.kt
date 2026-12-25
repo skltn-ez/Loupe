@@ -42,6 +42,9 @@ import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.components.ScreenHeader
 import com.sira.loupe.ui.components.headerClearance
+import com.sira.loupe.ui.grid.DateHandle
+import com.sira.loupe.ui.grid.DateScroll
+import com.sira.loupe.ui.grid.pinchToResize
 import com.sira.loupe.ui.selection.SelectionActions
 import com.sira.loupe.ui.selection.dragToSelect
 import com.sira.loupe.ui.selection.rememberSelection
@@ -57,6 +60,7 @@ fun TimelineScreen(
     videosOnly: Boolean,
     onOpenItem: (MediaItem, GrowOrigin) -> Unit,
     onOpenSettings: (backdropUri: String?) -> Unit,
+    onPhotosPerRow: (Int) -> Unit,
     returnKey: String,
     navFeed: NavScrollFeed? = null,
     modifier: Modifier = Modifier,
@@ -92,6 +96,7 @@ fun TimelineScreen(
         }
     }
 
+    val dates = remember(state.entries) { DateScroll.timelineDates(state.entries) }
     val selection = rememberSelection(state.items)
     if (navFeed != null) {
         DisposableEffect(navFeed, selection.isActive) {
@@ -120,6 +125,7 @@ fun TimelineScreen(
                 countIcon = if (videosOnly) Icons.Outlined.Videocam else Icons.Outlined.Image,
                 onOpenSettings = { onOpenSettings(backdropUri) },
             )
+            DateHandle(gridState, dates, bottomSpace = 92.dp + bottomInset)
             SelectionActions(selection, state.items, onTrashed = viewModel::refresh)
         },
     ) {
@@ -143,10 +149,12 @@ fun TimelineScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = gridModifier.dragToSelect(gridState, selection) { position ->
-                    (state.entries.getOrNull(position) as? TimelineEntry.Media)
-                        ?.let { Favorites.keyFor(it.item) }
-                },
+                modifier = gridModifier
+                    .pinchToResize(gridState, onPhotosPerRow)
+                    .dragToSelect(gridState, selection) { position ->
+                        (state.entries.getOrNull(position) as? TimelineEntry.Media)
+                            ?.let { Favorites.keyFor(it.item) }
+                    },
             ) {
                 items(
                     items = state.entries,

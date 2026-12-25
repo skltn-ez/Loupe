@@ -19,7 +19,7 @@ data class LoupeSettings(
     val loop: Boolean = true,
 ) {
     companion object {
-        val PHOTOS_PER_ROW = listOf(3, 4, 5)
+        val PHOTOS_PER_ROW = listOf(2, 3, 4, 5)
         val DOUBLE_TAP_ZOOMS = listOf(2f, 2.5f, 3f)
     }
 }
