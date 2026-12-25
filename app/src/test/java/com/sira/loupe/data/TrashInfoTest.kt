@@ -26,15 +26,17 @@ class TrashInfoTest {
     private fun daysLeft(expiresAt: Long?) = TrashInfo.daysLeft(item(1, expiresAt), now * 1000L)
 
     @Test
-    fun `counts whole days left`() {
+    fun `a started day counts in full`() {
         assertEquals(30, daysLeft(now + 30 * day))
-        assertEquals(29, daysLeft(now + 30 * day - 1))
+        assertEquals(30, daysLeft(now + 30 * day - 5))
+        assertEquals(29, daysLeft(now + 29 * day))
         assertEquals(1, daysLeft(now + day))
+        assertEquals(1, daysLeft(now + 1))
     }
 
     @Test
-    fun `is zero on the last day and once overdue`() {
-        assertEquals(0, daysLeft(now + day - 1))
+    fun `is zero once due`() {
+        assertEquals(0, daysLeft(now))
         assertEquals(0, daysLeft(now - 5 * day))
     }
 
