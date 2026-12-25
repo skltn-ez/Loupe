@@ -136,8 +136,11 @@ Hearts are dropped when an item is trashed and do not come back.
   photo beside two stacked ones (if it has three or more). Albums and trash start with one
   photo across.
 - Photo size: Small / Medium / Large aim for rows of 105 / 180 / 235dp, with at most 6 / 6 / 2
-  photos in a row. Pinching a grid changes it too (saved, same as the setting); the pinched row
-  stays in place. Trash has no pinch.
+  photos in a row. Pinching a grid changes it too (saved, same as the setting). Trash has no
+  pinch.
+- During a pinch (`ui/grid/PinchToResize.kt`) the grid zooms with the fingers, the pinched photo
+  stays under them, and the rows fade from one size to the next. Letting go settles on the size
+  the fingers were heading for (30% of the way is enough). Past S or L the grid gives up to 6%.
 - Back to top: a round button above the nav bar once a tab is scrolled 420dp down. Tapping the
   current tab does the same.
 - A handle on the right edge shows while scrolling, in grids at least 3 screens long (not in

@@ -11,21 +11,31 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,7 +50,8 @@ import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
-import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Half a screen of rows is built before it scrolls in, and as much is kept behind. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -55,32 +66,70 @@ class MosaicState internal constructor(val list: LazyListState) {
 
     var rows: List<MosaicRow> = emptyList()
         private set
+
+    /** The size the rows are laid out for. */
+    var size = PhotoSize.Medium
+        private set
+    private var layouts: Map<PhotoSize, Lazy<List<MosaicRow>>> = emptyMap()
     private var density = 1f
     private var layoutKey: Any? = null
     private var anchor: Anchor? = null
 
     private class Anchor(val uri: String, val offset: Int)
 
-    internal fun update(newRows: List<MosaicRow>, newLayoutKey: Any, newDensity: Float) {
+    /** A photo and the point of it under the fingers. */
+    class Hold(val anchor: PinchAnchor, val uri: String)
+
+    internal fun update(
+        newLayouts: Map<PhotoSize, Lazy<List<MosaicRow>>>,
+        newSize: PhotoSize,
+        newRows: List<MosaicRow>,
+        newLayoutKey: Any,
+        newDensity: Float,
+    ) {
         density = newDensity
+        layouts = newLayouts
+        size = newSize
         if (newRows === rows) return
         // New sizes break into other rows: go on from the same photo.
         val kept = anchor ?: firstVisible().takeIf { layoutKey != null && layoutKey != newLayoutKey }
         anchor = null
         rows = newRows
         layoutKey = newLayoutKey
-        if (kept != null) {
-            val row = newRows.indexOfFirst { row ->
-                row is MosaicRow.Photos && row.tiles.any { it.item.contentUri == kept.uri }
-            }
-            if (row >= 0) list.requestScrollToItem(row + TITLE_ITEMS, -kept.offset)
-        }
+        if (kept != null) scrollTo(kept)
     }
 
-    /** Has the photo at [position] stay at its height in the next layout. */
-    fun keepInPlace(position: Offset) {
-        if (!atTop()) anchor = anchorAt(position.y) ?: firstVisible()
+    private fun scrollTo(kept: Anchor) {
+        val row = rows.indexOfFirst { row ->
+            row is MosaicRow.Photos && row.tiles.any { it.item.contentUri == kept.uri }
+        }
+        if (row >= 0) list.requestScrollToItem(row + TITLE_ITEMS, -kept.offset)
     }
+
+    /** The rows this grid has at [size]. */
+    fun rowsAt(size: PhotoSize): List<MosaicRow> = layouts[size]?.value.orEmpty()
+
+    /** Puts the row of [uri] at [offset] from the top, once the grid has [atSize]. */
+    fun goTo(uri: String, offset: Int, atSize: PhotoSize) {
+        val target = Anchor(uri, offset)
+        if (atSize == size) scrollTo(target) else anchor = target
+    }
+
+    /** The photo at [position], or else the nearest one on screen. */
+    fun nearestPhoto(position: Offset, pixels: MosaicPixels): Hold? {
+        val visible = list.layoutInfo.visibleItemsInfo.filter { rowAt(it.index) is MosaicRow.Photos }
+        val hit = visible.minByOrNull { distance(position.y, it.offset, it.offset + it.size) }
+        val row = hit?.let { rowAt(it.index) } as? MosaicRow.Photos ?: return null
+        val y = position.y - hit.offset
+        val tile = row.tiles.minBy {
+            val bounds = pixels.bounds(it)
+            distance(position.x, bounds.left, bounds.right) + distance(y, bounds.top, bounds.bottom)
+        }
+        return Hold(PinchAnchor.at(tile.index, pixels.bounds(tile), y), tile.item.contentUri)
+    }
+
+    private fun distance(at: Float, from: Int, to: Int): Float =
+        maxOf(from - at, at - to, 0f)
 
     private fun atTop() = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
 
@@ -131,12 +180,19 @@ fun <T> rememberMosaic(
     val size = LocalSettings.current.photoSize
     val density = LocalDensity.current.density
     val width = LocalWindowInfo.current.containerSize.width / density
-    val rows = remember(content, width, size) {
-        if (width > 0f) layout(content, width, size) else emptyList()
+    val layouts = remember(content, width) {
+        PhotoSize.entries.associateWith {
+            lazy { if (width > 0f) layout(content, width, it) else emptyList() }
+        }
+    }
+    val rows = layouts.getValue(size).value
+    // The other sizes, ready for a pinch.
+    LaunchedEffect(layouts) {
+        withContext(Dispatchers.Default) { layouts.values.forEach { it.value } }
     }
     val list = rememberLazyListState(cacheWindow = RowsKeptReady)
     val state = remember(list) { MosaicState(list) }
-    SideEffect { state.update(rows, width to size, density) }
+    SideEffect { state.update(layouts, size, rows, width to size, density) }
     return state to rows
 }
 
@@ -155,22 +211,44 @@ fun PhotoMosaic(
     title: @Composable () -> Unit,
 ) {
     val favorites by selection.favoriteKeys.collectAsState()
+    val pinch = rememberGridPinch(mosaic)
+    val titleLayer = rememberGraphicsLayer()
+    var titleHeight by remember { mutableIntStateOf(0) }
+    val pixels = mosaicPixels()
+    val bottomPixels = with(LocalDensity.current) { bottomSpace.roundToPx() }
+    SideEffect {
+        pinch.grid = { PinchGrid(pixels, titleHeight, bottomPixels) }
+        pinch.onPhotoSize = onPhotoSize ?: {}
+    }
     LazyColumn(
         state = mosaic.list,
         contentPadding = PaddingValues(bottom = bottomSpace),
         modifier = modifier
             .fillMaxSize()
-            .topEdgeFade { mosaic.list.scrolledFromTop() }
-            .let { if (onPhotoSize != null) it.pinchToResize(mosaic, onPhotoSize) else it }
+            .topEdgeFade { pinch.scrolledFromTop() }
+            .let { if (onPhotoSize != null) it.pinchToResize(pinch) else it }
             .dragToSelect(mosaic, selection) { index ->
                 items.getOrNull(index)?.let(Favorites::keyFor)
-            },
+            }
+            .pinchDrawing(pinch, titleLayer, selection, favorites),
     ) {
-        item(key = "title", contentType = "title") { title() }
+        item(key = "title", contentType = "title") {
+            Box(
+                Modifier
+                    .onSizeChanged { titleHeight = it.height }
+                    // Kept for a pinch, which draws it above the photos.
+                    .drawWithContent {
+                        titleLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(titleLayer)
+                    },
+            ) { title() }
+        }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
+            // The new rows are where a pinch left the photos: they appear without a fade.
+            val motion = if (pinch.isActive) Modifier else Modifier.animateItem()
             when (row) {
-                is MosaicRow.Day -> DayHeader(row.label, Modifier.animateItem())
-                is MosaicRow.Photos -> TileRow(row, Modifier.animateItem()) { tile ->
+                is MosaicRow.Day -> DayHeader(row.label, motion)
+                is MosaicRow.Photos -> TileRow(row, motion) { tile ->
                     MediaCell(
                         item = tile.item,
                         onOpen = { from -> onOpen(tile.item, from) },
@@ -189,12 +267,34 @@ fun PhotoMosaic(
 fun LazyListState.scrolledFromTop(): Float =
     if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat() else Float.POSITIVE_INFINITY
 
+internal val DayTop = 12.dp
+private val DayBottom = 9.dp
+
+@Composable
+private fun rememberGridPinch(mosaic: MosaicState): GridPinch {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    return remember(mosaic) { GridPinch(mosaic, scope) { PinchImages(context, it) } }
+}
+
+@Composable
+private fun mosaicPixels(): MosaicPixels {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val style = LocalTextStyle.current.merge(LoupeType.day)
+    return remember(density, measurer, style) {
+        val text = measurer.measure("Today", style).size.height
+        val space = with(density) { DayTop.roundToPx() + DayBottom.roundToPx() }
+        MosaicPixels(density.density, dayHeight = text + space)
+    }
+}
+
 @Composable
 private fun DayHeader(label: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 9.dp),
+            .padding(start = 16.dp, top = DayTop, end = 16.dp, bottom = DayBottom),
     ) {
         Text(
             text = label,
@@ -205,7 +305,6 @@ private fun DayHeader(label: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Places tiles on whole pixels, so every gap comes out the same width. */
 @Composable
 private fun TileRow(
     row: MosaicRow.Photos,
@@ -216,24 +315,13 @@ private fun TileRow(
         content = { row.tiles.forEach { tile(it) } },
         modifier = modifier,
     ) { measurables, constraints ->
-        fun px(dp: Float) = (dp * density).roundToInt()
-        val gap = px(MosaicLayout.GAP)
-        // Each tile starts one gap after its neighbour ends and the last ones reach the edge.
-        fun start(dp: Float) = if (dp <= 0f) 0 else px(dp - MosaicLayout.GAP) + gap
+        val pixels = MosaicPixels(density)
         val placed = measurables.mapIndexed { i, measurable ->
-            val t = row.tiles[i]
-            val x = start(t.x)
-            val y = start(t.y)
-            measurable.measure(
-                Constraints.fixed(
-                    (px(t.x + t.width) - x).coerceAtLeast(1),
-                    (px(t.y + t.height) - y).coerceAtLeast(1),
-                ),
-            ) to (x to y)
+            val bounds = pixels.bounds(row.tiles[i])
+            measurable.measure(Constraints.fixed(bounds.width, bounds.height)) to bounds.topLeft
         }
-        val height = px(row.height) + if (row.endsDay) 8.dp.roundToPx() else gap
-        layout(constraints.maxWidth, height) {
-            placed.forEach { (placeable, at) -> placeable.place(at.first, at.second) }
+        layout(constraints.maxWidth, pixels.height(row)) {
+            placed.forEach { (placeable, at) -> placeable.place(at) }
         }
     }
 }

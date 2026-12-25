@@ -45,8 +45,12 @@ import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
 
-private val MarkFill = Color.Black.copy(alpha = 0.35f)
-private val TileTextStyle = LoupeType.tile.copy(
+internal val MarkFill = Color.Black.copy(alpha = 0.35f)
+
+/** How far a picked photo shrinks. */
+internal const val SELECTED_SCALE = 0.84f
+
+internal val TileTextStyle = LoupeType.tile.copy(
     shadow = Shadow(Color.Black, Offset.Zero, blurRadius = 4f),
 )
 
@@ -137,7 +141,7 @@ private fun selectedScale(selected: Boolean?): Modifier {
     if (!used) return Modifier
     val shrink = remember { Animatable(1f) }
     LaunchedEffect(selected) {
-        shrink.animateTo(if (selected == true) 0.84f else 1f, Motion.pressDown)
+        shrink.animateTo(if (selected == true) SELECTED_SCALE else 1f, Motion.pressDown)
     }
     return Modifier.graphicsLayer {
         scaleX = shrink.value
