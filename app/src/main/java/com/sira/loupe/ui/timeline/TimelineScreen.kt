@@ -88,7 +88,7 @@ fun TimelineScreen(
             videosOnly -> Labels.videos(state.items.size)
             else -> Labels.summary(state.items)
         }
-        val tabTitle = @Composable { TabTitle(title, summary, onOpenSettings) }
+        val tabTitle = @Composable { TabTitle(title, summary, onOpenSettings, hidden = selection.isActive) }
         when {
             state.isLoading -> tabTitle()
             state.entries.isEmpty() -> {

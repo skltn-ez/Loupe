@@ -79,7 +79,11 @@ fun TrashScreen(
         },
     ) {
         val title = @Composable {
-            AlbumTitle("Trash", loaded?.takeIf { it.isNotEmpty() }?.let(Labels::summary).orEmpty())
+            AlbumTitle(
+                title = "Trash",
+                summary = loaded?.takeIf { it.isNotEmpty() }?.let(Labels::summary).orEmpty(),
+                hidden = selection.isActive,
+            )
         }
         when {
             loaded == null -> title()

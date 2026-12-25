@@ -77,6 +77,7 @@ fun AlbumScreen(
         val title = @Composable {
             AlbumTitle(
                 title = album.name,
+                hidden = selection.isActive,
                 summary = when {
                     items.isEmpty() -> ""
                     album.isRecent -> "Last ${MediaGrouper.RECENT_DAYS} days, ${Labels.summary(items)}"

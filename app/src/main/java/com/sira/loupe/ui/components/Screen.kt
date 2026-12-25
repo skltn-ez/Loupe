@@ -22,7 +22,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,9 +69,16 @@ fun GlassScreen(
 
 /** Big title of a tab with what is in it; scrolls away with the content. */
 @Composable
-fun TabTitle(title: String, summary: String, onOpenSettings: () -> Unit) {
+fun TabTitle(
+    title: String,
+    summary: String,
+    onOpenSettings: () -> Unit,
+    /** While the selection header is in its place. */
+    hidden: Boolean = false,
+) {
     Row(
         modifier = Modifier
+            .hiddenIf(hidden)
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(start = 16.dp, top = 9.dp, end = 3.dp, bottom = 6.dp),
@@ -97,9 +108,10 @@ fun TabTitle(title: String, summary: String, onOpenSettings: () -> Unit) {
 
 /** Title of an album or the trash, beside the floating back button. */
 @Composable
-fun AlbumTitle(title: String, summary: String) {
+fun AlbumTitle(title: String, summary: String, hidden: Boolean = false) {
     Column(
         modifier = Modifier
+            .hiddenIf(hidden)
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(start = 74.dp, end = 16.dp, bottom = 14.dp)
@@ -115,6 +127,19 @@ fun AlbumTitle(title: String, summary: String) {
         )
         Text(text = summary, style = LoupeType.count, color = LocalSkin.current.quiet)
     }
+}
+
+/** Keeps its space, but can't be seen, tapped or read out. */
+private fun Modifier.hiddenIf(hidden: Boolean): Modifier = if (hidden) {
+    alpha(0f)
+        .clearAndSetSemantics {}
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+} else {
+    this
 }
 
 /** Floating back button, in the same place on every page. */
