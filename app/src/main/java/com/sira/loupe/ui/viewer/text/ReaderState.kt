@@ -76,17 +76,18 @@ class ReaderState(
             }
             try {
                 val known = text?.takeIf { textOf == uri }
-                val reading = known?.let(Reading::Done)
+                val reading = known?.let { Reading.Done(it) }
                     ?: read(uri) { note = "Getting the text reader, only this once" }
                 when (reading) {
                     is Reading.Done -> {
                         text = reading.text
-                        textOf = uri
+                        textOf = uri.takeIf { reading.isWhole }
                         choose(reading.text, spot, reach)
                     }
                     Reading.NoPhoto -> onNothing("This photo can't be read")
                     Reading.NoReader ->
-                        onNothing("The text reader isn't ready. Check your internet")
+                        onNothing("The text reader isn't downloaded yet. Try again in a minute")
+                    Reading.Failed -> onNothing("Reading this photo didn't work")
                 }
             } finally {
                 slow.cancel()
