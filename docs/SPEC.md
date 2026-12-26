@@ -153,6 +153,8 @@ long-pressed, not before (`data/PhotoReader.kt`, `ui/viewer/text`).
   has done so, the first long press waits for it and needs internet). Loupe itself has no internet
   permission: the manifest takes out the ones ML Kit's library asks for, and the service through
   which it would send usage reports.
+- Each reader is tried on its own. Latin text and QR codes don't wait for the Devanagari reader; it joins
+  once Play services has it.
 
 ## Crop and rotate
 For photos and videos, from the crop button. While zoomed, a tap saves what is on screen as a new
