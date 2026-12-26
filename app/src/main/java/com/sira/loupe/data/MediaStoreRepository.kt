@@ -1,10 +1,8 @@
 package com.sira.loupe.data
 
-import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -24,21 +22,21 @@ class MediaStoreRepository(
 
     override suspend fun loadAlbums(): List<Album> = withContext(Dispatchers.IO) {
         val library = queryLibrary()
-        val recent = MediaGrouper.recentAlbum(library.items).takeIf { it.items.isNotEmpty() }
+        val recent = MediaGrouper.recentAlbum(library).takeIf { it.items.isNotEmpty() }
         listOfNotNull(recent) +
-            MediaGrouper.groupIntoAlbums(library.items, favoritesAlbumOrPrune(library))
+            MediaGrouper.groupIntoAlbums(library, favoritesAlbum(library))
     }
 
     override suspend fun loadAlbum(albumId: Long): Album? = withContext(Dispatchers.IO) {
         when (albumId) {
-            Album.FAVORITES_ID -> favoritesAlbumOrPrune(queryLibrary())
-            Album.RECENT_ID -> MediaGrouper.recentAlbum(queryLibrary().items)
+            Album.FAVORITES_ID -> favoritesAlbum(queryLibrary())
+            Album.RECENT_ID -> MediaGrouper.recentAlbum(queryLibrary())
             else -> loadAlbums().firstOrNull { it.id == albumId }
         }
     }
 
     override suspend fun loadAllMedia(): List<MediaItem> = withContext(Dispatchers.IO) {
-        queryLibrary().items
+        queryLibrary()
     }
 
     override suspend fun findMedia(link: MediaLink): MediaItem? = withContext(Dispatchers.IO) {
@@ -68,38 +66,38 @@ class MediaStoreRepository(
 
     override suspend fun setFavorites(items: List<MediaItem>, favorite: Boolean) =
         withContext(Dispatchers.IO) {
-            favorites.setFavorites(items.mapTo(HashSet()) { Favorites.keyFor(it) }, favorite)
+            favorites.setFavorites(items, favorite)
         }
 
-    /** Builds the Favorites album and prunes favorite ids no longer in MediaStore. */
-    private suspend fun favoritesAlbumOrPrune(library: Library): Album {
-        val result = Favorites.buildAlbum(
-            keys = favorites.keysSnapshot(),
-            items = library.items,
-            libraryComplete = library.complete,
-        )
-        favorites.deleteKeys(result.staleKeys)
-        return result.album
-    }
+    private suspend fun favoritesAlbum(library: List<MediaItem>): Album =
+        Favorites.album(favorites.keysSnapshot(), library)
 
-    /** Newest-first items; [complete] only if every image and video was readable. */
-    private class Library(val items: List<MediaItem>, val complete: Boolean)
-
-    private fun queryLibrary(): Library {
+    /** Everything Loupe may see, newest first. Hearts follow their files on the way. */
+    private suspend fun queryLibrary(): List<MediaItem> {
         val resolver = context.contentResolver
-        // Checked on both sides of the queries in case access changes meanwhile.
-        val fullAccessBefore = hasFullAccess()
-        val images = queryImages(resolver)
-        val videos = queryVideos(resolver)
-        return Library(
-            items = MediaGrouper.sortByNewest(images.orEmpty() + videos.orEmpty()),
-            complete = images != null && videos != null && fullAccessBefore && hasFullAccess(),
+        val items = MediaGrouper.sortByNewest(
+            queryImages(resolver).orEmpty() + queryVideos(resolver).orEmpty(),
         )
+        favorites.follow(items)
+        return items
     }
 
-    private fun hasFullAccess(): Boolean =
-        listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-            .all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    private class FileColumns(cursor: Cursor) {
+        private val name = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+        private val size = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+        private val modified = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+
+        /** Null if Android doesn't know all of it. */
+        fun read(cursor: Cursor, folder: Long?): FileDetails? {
+            if (folder == null || listOf(name, size, modified).any(cursor::isNull)) return null
+            return FileDetails(
+                name = cursor.getString(name),
+                size = cursor.getLong(size),
+                modifiedAt = cursor.getLong(modified),
+                folder = folder,
+            )
+        }
+    }
 
     /** Null when storage isn't ready: right after a restart MediaStore throws instead. */
     private fun queryOrNull(
@@ -126,6 +124,9 @@ class MediaStoreRepository(
             MediaStore.Images.ImageColumns.BUCKET_ID,
             MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_EXPIRES,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.DATE_MODIFIED,
         )
         val items = mutableListOf<MediaItem>()
         val result = queryOrNull(resolver, collection, projection, args) ?: return null
@@ -139,6 +140,7 @@ class MediaStoreRepository(
             val bucketIdCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_ID)
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME)
             val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
+            val file = FileColumns(cursor)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val (width, height) = MediaGrouper.shownSize(
@@ -146,6 +148,7 @@ class MediaStoreRepository(
                     height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
                     orientation = if (orientationCol >= 0) cursor.getInt(orientationCol) else 0,
                 )
+                val bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null
                 items += MediaItem(
                     id = id,
                     contentUri = ContentUris.withAppendedId(collection, id).toString(),
@@ -155,9 +158,10 @@ class MediaStoreRepository(
                     durationMs = 0L,
                     width = width,
                     height = height,
-                    bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null,
+                    bucketId = bucketId,
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
                     expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,
+                    file = file.read(cursor, bucketId),
                 )
             }
         }
@@ -177,6 +181,9 @@ class MediaStoreRepository(
             MediaStore.Video.VideoColumns.BUCKET_ID,
             MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
             MediaStore.MediaColumns.DATE_EXPIRES,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.DATE_MODIFIED,
         )
         val items = mutableListOf<MediaItem>()
         val result = queryOrNull(resolver, collection, projection, args) ?: return null
@@ -191,6 +198,7 @@ class MediaStoreRepository(
             val bucketIdCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_ID)
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME)
             val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
+            val file = FileColumns(cursor)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val (width, height) = MediaGrouper.shownSize(
@@ -198,6 +206,7 @@ class MediaStoreRepository(
                     height = if (heightCol >= 0) cursor.getInt(heightCol) else 0,
                     orientation = if (orientationCol >= 0) cursor.getInt(orientationCol) else 0,
                 )
+                val bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null
                 items += MediaItem(
                     id = id,
                     contentUri = ContentUris.withAppendedId(collection, id).toString(),
@@ -207,9 +216,10 @@ class MediaStoreRepository(
                     durationMs = if (durationCol >= 0 && !cursor.isNull(durationCol)) cursor.getLong(durationCol) else 0L,
                     width = width,
                     height = height,
-                    bucketId = if (bucketIdCol >= 0 && !cursor.isNull(bucketIdCol)) cursor.getLong(bucketIdCol) else null,
+                    bucketId = bucketId,
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
                     expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,
+                    file = file.read(cursor, bucketId),
                 )
             }
         }

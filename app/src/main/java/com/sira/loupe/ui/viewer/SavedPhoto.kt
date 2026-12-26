@@ -71,10 +71,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** A photo just made from a video frame, and where that frame was on the page. */
+/**
+ * A photo just saved, [width] by [height] pixels, and where it was on the page. [picture] shows
+ * it, perhaps smaller.
+ */
 @Stable
-class SavedPhoto(val picture: ImageBitmap, internal val from: Box4) {
-    val size: String get() = Labels.pixels(picture.width, picture.height)
+class SavedPhoto(val picture: ImageBitmap, width: Int, height: Int, internal val from: Box4) {
+    val size: String = Labels.pixels(width, height)
 }
 
 /** Flash, then the picture shrinks to the corner with a way to look at it. */

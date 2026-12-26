@@ -350,7 +350,7 @@ private fun ViewerPager(
             listOf(Uri.parse(item.contentUri)),
             /* value = */ true,
         )
-        pendingTrash = item to pagerState.settledPage
+        pendingTrash = item to strip.page
         trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
     }
 
@@ -513,10 +513,13 @@ private fun ViewerPager(
         toast = null
         scope.launch {
             val still = picture()
-            if (still != null) savedPhoto = SavedPhoto(still.asImageBitmap(), from)
             // Finishes even if the viewer closes right after the tap.
-            val saved = still != null &&
-                withContext(NonCancellable) { PhotoSaver.save(context, still) }
+            val saved = still != null && withContext(NonCancellable) {
+                // Android can't draw very large pictures, so what is shown is smaller.
+                val shown = withContext(Dispatchers.Default) { PhotoSaver.shrink(still) }
+                savedPhoto = SavedPhoto(shown.asImageBitmap(), still.width, still.height, from)
+                PhotoSaver.save(context, still)
+            }
             if (!saved) {
                 savedPhoto = null
                 viewedPhoto = null
@@ -547,9 +550,23 @@ private fun ViewerPager(
         }
     }
 
+    /** Not the settled page's, which lags behind while pages slide. */
+    fun shownItem(): MediaItem? = currentItems.getOrNull(strip.page)
+
+    fun showsPart(item: MediaItem): Boolean =
+        zoomed || (item.isVideo && frameOf(item).view == FrameView.Locked)
+
+    /** A button that finds its item when tapped: a page may have come since it was drawn. */
+    fun onShown(act: (MediaItem) -> Unit): () -> Unit = {
+        interactWithControls()
+        shownItem()?.let(act)
+    }
+
     // ---- crop and rotate a photo or video ----
     var cropping by remember { mutableStateOf(false) }
     var crop by remember { mutableStateOf<CropState?>(null) }
+    // The pager may still slide to another page after the tap.
+    var cropItem by remember { mutableStateOf<MediaItem?>(null) }
     var playAfterCrop by remember { mutableStateOf(false) }
     val copyProgress by VideoCutter.progress.collectAsStateWithLifecycle()
     fun startVideoCrop(item: MediaItem) {
@@ -571,6 +588,7 @@ private fun ViewerPager(
         player.pause()
         frameOf(item).let { if (it.view == FrameView.Locked) it.toggleWhole(scope) }
         scope.launch { zoomStates[pagerState.currentPage]?.resetZoom(Motion.frame) }
+        cropItem = item
         crop = CropState(
             CropPreview(picture, size.width.roundToInt(), size.height.roundToInt()),
             scope,
@@ -590,6 +608,7 @@ private fun ViewerPager(
                 cropping = false
                 toast = ViewerToast("This photo can't be cropped", R.drawable.ic_close)
             } else {
+                cropItem = item
                 crop = CropState(preview, scope)
             }
         }
@@ -792,43 +811,28 @@ private fun ViewerPager(
                         if (hasStrip) {
                             PhotoStrip(items, strip, onTouch = ::interactWithControls)
                         }
-                        val actionItem = items.getOrNull(pagerState.settledPage)
-                        if (actionItem != null) {
+                        val shownItem = shownItem()
+                        if (shownItem != null) {
                             // What is on screen is already a crop: a tap keeps just that.
-                            val showsPart = zoomed || currentFrame?.view == FrameView.Locked
+                            val savesPart = showsPart(shownItem)
                             ViewerActionBar(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                isFavorite = isFavorite(actionItem),
-                                onShare = {
-                                    interactWithControls()
-                                    onShare(actionItem)
-                                },
-                                onFavorite = {
-                                    interactWithControls()
-                                    onFavorite(actionItem)
-                                }.takeIf { actionItem.inLibrary },
-                                onTrash = {
-                                    interactWithControls()
-                                    requestTrash(actionItem)
-                                }.takeIf { actionItem.inLibrary },
-                                onCrop = {
-                                    interactWithControls()
+                                isFavorite = isFavorite(shownItem),
+                                onShare = onShown(onShare),
+                                onFavorite = onShown(onFavorite).takeIf { shownItem.inLibrary },
+                                onTrash = onShown(::requestTrash).takeIf { shownItem.inLibrary },
+                                onCrop = onShown { item ->
                                     when {
-                                        !showsPart -> startCrop(actionItem)
-                                        actionItem.isVideo ->
-                                            saveFrame(actionItem, frameOf(actionItem))
-                                        else -> savePhotoPart(actionItem)
+                                        !showsPart(item) -> startCrop(item)
+                                        item.isVideo -> saveFrame(item, frameOf(item))
+                                        else -> savePhotoPart(item)
                                     }
                                 },
-                                onEdit = {
-                                    interactWithControls()
-                                    startCrop(actionItem)
-                                },
-                                savesPart = showsPart,
-                                onDetails = {
-                                    interactWithControls()
+                                onEdit = onShown(::startCrop),
+                                savesPart = savesPart,
+                                onDetails = onShown { item ->
                                     savedPhoto = null
-                                    detailsOf = actionItem
+                                    detailsOf = item
                                 },
                             )
                         }
@@ -863,12 +867,12 @@ private fun ViewerPager(
                 }
             }
             val cropState = crop
-            val cropItem = items.getOrNull(pagerState.currentPage)
-            if (cropState != null && cropItem != null) {
+            val cropped = cropItem
+            if (cropState != null && cropped != null) {
                 CropEditor(
                     state = cropState,
                     onCancel = { stopCrop(cropState) },
-                    onSave = { saveCrop(cropItem, cropState) },
+                    onSave = { saveCrop(cropped, cropState) },
                 )
             }
             ReaderLayer(

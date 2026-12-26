@@ -53,4 +53,16 @@ class PhotoSaverTest {
     fun `a single pixel can still be cropped`() {
         assertEquals(CropArea(0, 0, 1, 1), PhotoSaver.cropArea(1, 1, FrameRect.Whole))
     }
+
+    @Test
+    fun `small pictures are shown as they are`() {
+        assertEquals(emptyList<Pair<Int, Int>>(), PhotoSaver.shrinkSteps(2560, 1920))
+    }
+
+    @Test
+    fun `large pictures are shown smaller, by half at most each time`() {
+        assertEquals(listOf(4080 to 3060, 2560 to 1920), PhotoSaver.shrinkSteps(8160, 6120))
+        assertEquals(listOf(1500 to 2560), PhotoSaver.shrinkSteps(3000, 5120))
+        assertEquals(1 to 2560, PhotoSaver.shrinkSteps(1, 20_000).last())
+    }
 }
