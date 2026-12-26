@@ -151,7 +151,11 @@ private fun AlbumCard(
         val cover = album.cover
         when {
             album.isRecent && album.items.size >= 4 -> FourCovers(album.items.take(4))
-            cover != null -> Thumbnail(uri = cover.contentUri, contentDescription = null)
+            cover != null -> Thumbnail(
+                uri = cover.contentUri,
+                contentDescription = null,
+                sharpen = !cover.isVideo,
+            )
             else -> Icon(
                 imageVector = loupeIcon(R.drawable.ic_heart),
                 contentDescription = null,
