@@ -95,6 +95,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mlkit.text)
+    implementation(libs.mlkit.devanagari)
+    implementation(libs.mlkit.barcode)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }
