@@ -42,7 +42,7 @@ import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.headerClearance
 import com.sira.loupe.ui.components.loupeIcon
-import com.sira.loupe.ui.theme.GlassInk
+import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.theme.Motion
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -196,7 +196,7 @@ fun BoxScope.DateHandle(gridState: LazyListState, dates: List<LocalDate>, bottom
                     Icon(
                         imageVector = loupeIcon(R.drawable.ic_scroll),
                         contentDescription = null,
-                        tint = GlassInk,
+                        tint = pillInk(),
                         modifier = Modifier.size(20.dp),
                     )
                 }

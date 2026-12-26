@@ -42,7 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
-import com.sira.loupe.ui.theme.GlassInk
+import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
 import kotlin.math.abs
@@ -247,7 +247,7 @@ private fun LensPill(width: Dp, height: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(width, height)
-            .selectedOnGlass(),
+            .selectedOnGlass(LocalSkin.current.glassSelected),
     )
 }
 
@@ -280,6 +280,6 @@ private fun NavCell(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = tab.label, style = LoupeType.button, color = GlassInk, maxLines = 1)
+        Text(text = tab.label, style = LoupeType.button, color = LocalSkin.current.glassInk, maxLines = 1)
     }
 }

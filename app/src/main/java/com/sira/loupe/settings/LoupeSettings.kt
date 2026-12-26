@@ -1,5 +1,6 @@
 package com.sira.loupe.settings
 
+import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.theme.ColorSet
 import com.sira.loupe.ui.theme.ThemeMode
 import com.sira.loupe.ui.viewer.ViewerRotation
@@ -21,6 +22,8 @@ data class LoupeSettings(
     val autoplay: Boolean = true,
     val startMuted: Boolean = false,
     val loop: Boolean = true,
+    /** Long edge of the miniplayer in dp, as last resized. Not on the settings screen. */
+    val miniEdge: Float = PlaybackMath.MINI_EDGE,
 ) {
     companion object {
         val DOUBLE_TAP_ZOOMS = listOf(1.5f, 2f, 2.5f, 3f)
@@ -37,6 +40,7 @@ object SettingsCodec {
     private const val AUTOPLAY = "autoplay"
     private const val START_MUTED = "startMuted"
     private const val LOOP = "loop"
+    private const val MINI_EDGE = "miniEdge"
 
     fun encode(settings: LoupeSettings): Map<String, String> = mapOf(
         COLORS to settings.colors.name,
@@ -47,6 +51,7 @@ object SettingsCodec {
         AUTOPLAY to settings.autoplay.toString(),
         START_MUTED to settings.startMuted.toString(),
         LOOP to settings.loop.toString(),
+        MINI_EDGE to settings.miniEdge.toString(),
     )
 
     fun decode(stored: Map<String, *>): LoupeSettings {
@@ -64,6 +69,8 @@ object SettingsCodec {
             autoplay = text(AUTOPLAY)?.toBooleanStrictOrNull() ?: defaults.autoplay,
             startMuted = text(START_MUTED)?.toBooleanStrictOrNull() ?: defaults.startMuted,
             loop = text(LOOP)?.toBooleanStrictOrNull() ?: defaults.loop,
+            miniEdge = text(MINI_EDGE)?.toFloatOrNull()
+                ?.takeIf { it in 1f..10_000f } ?: defaults.miniEdge,
         )
     }
 }

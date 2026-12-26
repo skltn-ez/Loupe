@@ -27,6 +27,14 @@ data class Skin(
 ) {
     /** The line around photos: clear on a photo in the page's own color, faint on others. */
     val photoEdge: Color get() = text.copy(alpha = if (isLight) 0.2f else 0.28f)
+
+    /** Glass over scrolling content, like the tab bar: light or dark with the theme. */
+    val glass: Color get() = if (isLight) off.copy(alpha = 0.66f) else card.copy(alpha = 0.74f)
+    val glassRim: Color get() = Color.White.copy(alpha = if (isLight) 0.5f else 0.16f)
+    val glassInk: Color get() = if (isLight) GlassInk else Color.White
+
+    /** The selected choice on glass, with [glassInk] on it. */
+    val glassSelected: Color get() = if (isLight) background else off
 }
 
 enum class ThemeMode(val label: String, val summary: String) {
@@ -125,7 +133,5 @@ private fun dark(
     isLight = false,
 )
 
-/** Clear light glass, the same over every photo and in every theme. */
-val GlassFill = Color.White.copy(alpha = 0.48f)
-val GlassRim = Color.White.copy(alpha = 0.5f)
+/** Text and icons on anything light. */
 val GlassInk = Color(0xFF0B0C0E)

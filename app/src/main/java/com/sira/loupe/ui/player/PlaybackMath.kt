@@ -2,6 +2,7 @@ package com.sira.loupe.ui.player
 
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.min
 
 /** Pure playback and gesture rules, kept free of Android types for unit tests. */
 object PlaybackMath {
@@ -26,12 +27,12 @@ object PlaybackMath {
         return if (durationMs > 0) target.coerceAtMost(durationMs) else target
     }
 
-    enum class Drag { Undecided, Down, Up, Other }
+    enum class Drag { Undecided, Down, Other }
 
-    /** Only a clearly vertical drag on an unzoomed video moves it: down to close, up to minimize. */
+    /** Only a clear drag down on an unzoomed video moves it, to close it. */
     fun classifyDrag(dx: Float, dy: Float, slop: Float, zoomed: Boolean): Drag = when {
         hypot(dx, dy) <= slop -> Drag.Undecided
-        !zoomed && abs(dy) > 2f * abs(dx) -> if (dy > 0f) Drag.Down else Drag.Up
+        !zoomed && dy > 2f * abs(dx) -> Drag.Down
         else -> Drag.Other
     }
 
@@ -57,6 +58,27 @@ object PlaybackMath {
         return if (a >= 1f) longEdge to longEdge / a else longEdge * a to longEdge
     }
 
-    /** Nearest side edge for a miniplayer released at [x]. */
-    fun snapX(x: Float, maxX: Float): Float = if (x < maxX / 2f) 0f else maxX
+    /** Long edge of a miniplayer nobody has resized, in dp. */
+    const val MINI_EDGE = 208f
+    private const val MIN_MINI_EDGE = 144f
+
+    /** [edge], or the nearest long edge that keeps the miniplayer usable and inside its room. */
+    fun limitEdge(aspect: Float, edge: Float, roomWidth: Float, roomHeight: Float): Float {
+        val (width, height) = miniSize(aspect, 1f)
+        val largest = min(roomWidth / width, roomHeight / height).coerceAtLeast(1f)
+        return edge.coerceIn(min(MIN_MINI_EDGE, largest), largest)
+    }
+
+    /**
+     * Long edge after pulling the corner of a [width] by [height] miniplayer by [outX], [outY],
+     * both counted away from its middle. The shape stays, so only the diagonal part counts.
+     */
+    fun pulledEdge(edge: Float, width: Float, height: Float, outX: Float, outY: Float): Float {
+        val diagonal = width * width + height * height
+        return edge * (1f + (outX * width + outY * height) / diagonal).coerceAtLeast(0f)
+    }
+
+    /** Tapping the resize button: larger each time, then back to the normal size. */
+    fun nextEdge(edge: Float, largest: Float): Float =
+        if (edge >= largest * 0.98f) min(MINI_EDGE, largest) else min(edge * 1.4f, largest)
 }

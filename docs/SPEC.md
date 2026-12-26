@@ -73,8 +73,7 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
-- Swipe an unzoomed video down to close it, up for the miniplayer. The video follows the
-  finger; let go early, or flick back, and it returns to its place.
+- Swipe an unzoomed video down to close it. The video follows the finger; let go early, or flick back, and it returns to its place.
 - Size the picture from the decoder, not MediaStore, which can report portrait videos
   with width and height swapped.
 - The screen stays on while a video plays.
@@ -96,9 +95,13 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
-- Opened by its pill or by swiping an unzoomed video up; returns to the previous
-  screen while the video plays on, uninterrupted, in a floating 208dp (long edge) window
+- Opened by its button beside the speed, never by a swipe; returns to the previous
+  screen while the video plays on, uninterrupted, in a floating window
   above all screens.
+- Resizes by pulling the arrows in its free top corner or by pinching; tapping the arrows steps
+  through larger sizes. From 144dp to all the width or height there is, 208dp at first, and
+  remembered. The bottom corner at its side stays put. Too small for the skip buttons, it hides
+  them. Close is in the other top corner.
 - Drag to move (settles on the nearest side), tap to return to the viewer, play/pause and
   close buttons, progress line.
 - Keeps playing while browsing and viewing photos; opening another video replaces it.
@@ -108,7 +111,7 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Leaving Loupe while a video plays, from the viewer or the miniplayer, keeps it playing over
   other apps. Paused videos don't float. Closing it or locking the phone pauses the video.
 - With Android's "Display over other apps" permission it is Loupe's own window
-  (`ui/player/FloatingWindow.kt`): the miniplayer's look, drag to move, tap to return to Loupe.
+  (`ui/player/FloatingWindow.kt`): the miniplayer's look and size, drag to move, resize the same way, tap to return to Loupe.
   Its back and forward buttons skip 10s on a tap; held, they play the previous or next video, as
   in the miniplayer and the viewer. Loupe never asks for this by itself: the row is in settings.
 - Without it, Android's picture-in-picture (`ui/player/FloatingVideo.kt`): back 10s, play/pause,
@@ -230,13 +233,14 @@ with cards and buttons one step darker. Default: Aurora + Black.
 Font: Albert Sans (`ui/theme/Type.kt`), bundled in four weights, digits of one width. SIL Open
 Font License, `docs/licenses/albert-sans-OFL.txt`.
 
-Clear light glass (`Modifier.frosted`, `ui/components/Frost.kt`), the same in every theme (not in
-the viewer, see above):
-- Over scrolling content or media: 27dp blur of what is behind, white at 48%, 1.5dp white edge
-  at 50%, soft shadow, `#0B0C0E` text and icons.
+Clear glass (`Modifier.frosted`, `ui/components/Frost.kt`), light in a light theme and dark in a
+dark one, in the colours of the set (`Skin.glass`; not in the viewer, see above):
+- Over scrolling content or media: 27dp blur of what is behind, then the set's `off` colour at
+  66% (light) or its `card` colour at 74% (dark), 1.5dp white edge at 50% or 16%, soft shadow,
+  `#0B0C0E` or white text and icons.
 - In the miniplayer: white at 60%, no blur, because the video under it moves all the time.
-- Selected tab or segment: solid white. On glass, the selected one also has a faint dark edge (`Modifier.selectedOnGlass`), so
-  that it shows when pale photos make the glass almost white.
+- Selected tab or segment on glass: solid, the page's colour (light) or the `off` colour (dark). It has a faint dark edge (`Modifier.selectedOnGlass`), so
+  that it shows when photos give the glass much the same colour.
 - `GlassScreen` records its content once; glass outside the content redraws the part behind it,
   blurred once at a quarter of the size and shared by every pill. Glass inside the content gets no blur.
 
@@ -262,7 +266,7 @@ while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 - Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
 - Back-to-top button: a 64 x 44dp pill, in the middle, 8dp above the bar. The bar stays where it is. The
   miniplayer and the date handle keep clear of it.
-- Cells: text only, 15sp, same colour selected or not; one shared white lens pill springs
+- Cells: text only, 15sp, same colour selected or not; one shared lens pill springs
   between tabs (dampingRatio 0.73, stiffness 420), stretches with velocity,
   grows on press.
 - Long-press 220ms + drag = slide-to-select (selects on release); plain tap

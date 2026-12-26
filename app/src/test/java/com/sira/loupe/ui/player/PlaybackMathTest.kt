@@ -36,11 +36,11 @@ class PlaybackMathTest {
     }
 
     @Test
-    fun `only a clearly vertical unzoomed drag moves the video`() {
+    fun `only a clear unzoomed drag down moves the video`() {
         assertEquals(Drag.Undecided, PlaybackMath.classifyDrag(2f, 5f, 18f, zoomed = false))
         assertEquals(Drag.Down, PlaybackMath.classifyDrag(3f, 30f, 18f, zoomed = false))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, 30f, 18f, zoomed = true))
-        assertEquals(Drag.Up, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = false))
+        assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = false))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = true))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(25f, -30f, 18f, zoomed = false))
         assertEquals(Drag.Other, PlaybackMath.classifyDrag(25f, 30f, 18f, zoomed = false))
@@ -66,8 +66,26 @@ class PlaybackMathTest {
     }
 
     @Test
-    fun `miniplayer settles on the nearest side`() {
-        assertEquals(0f, PlaybackMath.snapX(100f, 500f), 0f)
-        assertEquals(500f, PlaybackMath.snapX(300f, 500f), 0f)
+    fun `a resized miniplayer stays usable and inside its room`() {
+        assertEquals(300f, PlaybackMath.limitEdge(16f / 9f, 300f, 360f, 600f), 0.01f)
+        assertEquals(144f, PlaybackMath.limitEdge(16f / 9f, 20f, 360f, 600f), 0.01f)
+        assertEquals(360f, PlaybackMath.limitEdge(16f / 9f, 900f, 360f, 600f), 0.01f)
+        // Upright, the height runs out first.
+        assertEquals(600f, PlaybackMath.limitEdge(9f / 16f, 900f, 360f, 600f), 0.01f)
+        // Less room than the smallest size.
+        assertEquals(100f, PlaybackMath.limitEdge(9f / 16f, 208f, 360f, 100f), 0.01f)
+    }
+
+    @Test
+    fun `pulling a corner outwards enlarges, sideways slips do nothing`() {
+        assertEquals(400f, PlaybackMath.pulledEdge(200f, 200f, 100f, 200f, 100f), 0.01f)
+        assertEquals(100f, PlaybackMath.pulledEdge(200f, 200f, 100f, -100f, -50f), 0.01f)
+        assertEquals(200f, PlaybackMath.pulledEdge(200f, 200f, 100f, 50f, -100f), 0.01f)
+    }
+
+    @Test
+    fun `tapping resize grows to the largest size, then starts over`() {
+        val sizes = generateSequence(208f) { PlaybackMath.nextEdge(it, 360f) }.take(4).toList()
+        assertEquals(listOf(208f, 291.2f, 360f, 208f).map { it.toInt() }, sizes.map { it.toInt() })
     }
 }

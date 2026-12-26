@@ -101,7 +101,6 @@ import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.thumbnailKey
 import com.sira.loupe.ui.player.MiniVideo
 import com.sira.loupe.ui.player.PlaybackMath
-import com.sira.loupe.ui.player.PlaybackMath.Drag
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.detectVideoGestures
 import com.sira.loupe.ui.settings.rotationIconId
@@ -745,7 +744,7 @@ private fun ViewerPager(
                                 if (onMinimize != null) {
                                     PillIconButton(
                                         icon = loupeIcon(R.drawable.ic_mini),
-                                        contentDescription = "Miniplayer",
+                                        contentDescription = "Open miniplayer",
                                         onClick = { onMinimize(currentVideo) },
                                         size = 48.dp,
                                         iconSize = 20.dp,
@@ -895,7 +894,6 @@ private fun ViewerPager(
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
                     onClose = onBack,
-                    onMinimize = onMinimize?.let { minimize -> { minimize(item) } },
                     onShown = { onPictureShown(item) },
                 )
             } else {
@@ -1001,8 +999,6 @@ private fun VideoPage(
     zoomStates: MutableMap<Int, ZoomableState>,
     onSingleTap: () -> Unit,
     onClose: () -> Unit,
-    /** Null where there is no miniplayer. */
-    onMinimize: (() -> Unit)?,
     onShown: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -1050,7 +1046,6 @@ private fun VideoPage(
 
     val dragY = remember { Animatable(0f) }
     val currentOnClose by rememberUpdatedState(onClose)
-    val currentOnMinimize by rememberUpdatedState(onMinimize)
     // One swipe closes only one screen, also when a second follows while this one fades.
     var isClosing by remember { mutableStateOf(false) }
     val gestures = if (isActive) {
@@ -1063,15 +1058,12 @@ private fun VideoPage(
                     playback.setBoost(on)
                 },
                 onDrag = { y -> scope.launch { dragY.snapTo(y) } },
-                canMinimize = { currentOnMinimize != null },
-                onDragEnd = { swiped ->
-                    when (swiped) {
-                        Drag.Down -> if (!isClosing) {
-                            isClosing = true
-                            currentOnClose()
-                        }
-                        Drag.Up -> currentOnMinimize?.invoke()
-                        else -> scope.launch { dragY.animateTo(0f) }
+                onDragEnd = { isDone ->
+                    if (!isDone) {
+                        scope.launch { dragY.animateTo(0f) }
+                    } else if (!isClosing) {
+                        isClosing = true
+                        currentOnClose()
                     }
                 },
             )

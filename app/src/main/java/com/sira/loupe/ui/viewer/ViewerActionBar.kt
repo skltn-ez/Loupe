@@ -34,6 +34,7 @@ import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.components.pressScale
+import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
 
 /**
@@ -57,10 +58,11 @@ fun ViewerActionBar(
         animationSpec = Motion.heartPop,
         label = "heartScale",
     )
-    // On glass a white pill marks a favorite too; on a plate the filled heart says enough.
+    // On glass a solid pill marks a favorite too; on a plate the filled heart says enough.
     val onPlate = LocalPlate.current != null
+    val selectedFill = LocalSkin.current.glassSelected
     val heartFill by animateColorAsState(
-        if (isFavorite && !onPlate) Color.White else Color.White.copy(alpha = 0f),
+        selectedFill.copy(alpha = if (isFavorite && !onPlate) 1f else 0f),
         label = "heartFill",
     )
     // Six actions fit across a phone only when each is a little narrower.

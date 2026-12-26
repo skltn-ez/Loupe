@@ -3,6 +3,7 @@ package com.sira.loupe.ui.player
 import android.content.Context
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +28,8 @@ data class MiniVideo(val item: MediaItem, val source: String)
  */
 class PlaybackViewModel(
     private val appContext: Context,
+    /** Keeps a new long edge of the miniplayer. */
+    private val onResized: (Float) -> Unit,
     private val settings: () -> LoupeSettings,
 ) : ViewModel() {
 
@@ -47,6 +50,13 @@ class PlaybackViewModel(
     /** True while the video is held for 2x. */
     var boosted by mutableStateOf(false)
         private set
+
+    /** Long edge of the miniplayer in dp, inside Loupe and over other apps. */
+    var miniEdge by mutableFloatStateOf(settings().miniEdge)
+
+    fun saveMiniEdge() {
+        if (miniEdge != settings().miniEdge) onResized(miniEdge)
+    }
 
     /** The loaded video. */
     var current by mutableStateOf<MediaItem?>(null)
