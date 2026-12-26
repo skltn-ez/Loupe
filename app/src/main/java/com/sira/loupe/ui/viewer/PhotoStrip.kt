@@ -70,8 +70,15 @@ class PhotoStripState(private val pager: PagerState, private val scope: Coroutin
 
     val isMoving: Boolean get() = own != null
 
+    /** Where the strip is taking the pager, past all pages in between. */
+    private var heading by mutableStateOf<Int?>(null)
+
+    /** The page that was picked, or else the one mostly on screen. */
+    val page: Int get() = heading ?: pager.currentPage
+
     fun grab() {
         held = true
+        heading = null
         lead()
     }
 
@@ -84,6 +91,7 @@ class PhotoStripState(private val pager: PagerState, private val scope: Coroutin
         velocity = speed
         target = StripMath.flickTarget(position, speed, pager.pageCount)
         held = false
+        if (own != null) heading = target
     }
 
     fun goTo(page: Int) {
@@ -91,6 +99,7 @@ class PhotoStripState(private val pager: PagerState, private val scope: Coroutin
         target = page
         held = false
         lead()
+        heading = target
     }
 
     private fun lead() {
@@ -124,7 +133,10 @@ class PhotoStripState(private val pager: PagerState, private val scope: Coroutin
                     }
                 }
             } finally {
-                if (session === mine) own = null
+                if (session === mine) {
+                    own = null
+                    heading = null
+                }
             }
         }
     }

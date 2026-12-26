@@ -350,7 +350,7 @@ private fun ViewerPager(
             listOf(Uri.parse(item.contentUri)),
             /* value = */ true,
         )
-        pendingTrash = item to pagerState.currentPage
+        pendingTrash = item to strip.page
         trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
     }
 
@@ -548,6 +548,18 @@ private fun ViewerPager(
         savePart(FrameMath.part(part, shown)) {
             PhotoCutter.part(context, Uri.parse(item.contentUri), part)
         }
+    }
+
+    /** Not the settled page's, which lags behind while pages slide. */
+    fun shownItem(): MediaItem? = currentItems.getOrNull(strip.page)
+
+    fun showsPart(item: MediaItem): Boolean =
+        zoomed || (item.isVideo && frameOf(item).view == FrameView.Locked)
+
+    /** A button that finds its item when tapped: a page may have come since it was drawn. */
+    fun onShown(act: (MediaItem) -> Unit): () -> Unit = {
+        interactWithControls()
+        shownItem()?.let(act)
     }
 
     // ---- crop and rotate a photo or video ----
@@ -799,44 +811,28 @@ private fun ViewerPager(
                         if (hasStrip) {
                             PhotoStrip(items, strip, onTouch = ::interactWithControls)
                         }
-                        // The one mostly on screen. The settled page lags behind while pages slide.
-                        val actionItem = items.getOrNull(pagerState.currentPage)
-                        if (actionItem != null) {
+                        val shownItem = shownItem()
+                        if (shownItem != null) {
                             // What is on screen is already a crop: a tap keeps just that.
-                            val showsPart = zoomed || currentFrame?.view == FrameView.Locked
+                            val savesPart = showsPart(shownItem)
                             ViewerActionBar(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                isFavorite = isFavorite(actionItem),
-                                onShare = {
-                                    interactWithControls()
-                                    onShare(actionItem)
-                                },
-                                onFavorite = {
-                                    interactWithControls()
-                                    onFavorite(actionItem)
-                                }.takeIf { actionItem.inLibrary },
-                                onTrash = {
-                                    interactWithControls()
-                                    requestTrash(actionItem)
-                                }.takeIf { actionItem.inLibrary },
-                                onCrop = {
-                                    interactWithControls()
+                                isFavorite = isFavorite(shownItem),
+                                onShare = onShown(onShare),
+                                onFavorite = onShown(onFavorite).takeIf { shownItem.inLibrary },
+                                onTrash = onShown(::requestTrash).takeIf { shownItem.inLibrary },
+                                onCrop = onShown { item ->
                                     when {
-                                        !showsPart -> startCrop(actionItem)
-                                        actionItem.isVideo ->
-                                            saveFrame(actionItem, frameOf(actionItem))
-                                        else -> savePhotoPart(actionItem)
+                                        !showsPart(item) -> startCrop(item)
+                                        item.isVideo -> saveFrame(item, frameOf(item))
+                                        else -> savePhotoPart(item)
                                     }
                                 },
-                                onEdit = {
-                                    interactWithControls()
-                                    startCrop(actionItem)
-                                },
-                                savesPart = showsPart,
-                                onDetails = {
-                                    interactWithControls()
+                                onEdit = onShown(::startCrop),
+                                savesPart = savesPart,
+                                onDetails = onShown { item ->
                                     savedPhoto = null
-                                    detailsOf = actionItem
+                                    detailsOf = item
                                 },
                             )
                         }

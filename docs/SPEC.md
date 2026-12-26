@@ -130,7 +130,8 @@ starts at the rotation picked in settings (Auto by default).
 ## Actions (pill buttons in viewer)
 One pill at the bottom, the same place for photos and videos.
 - Share: ACTION_SEND with content URI.
-- Every button acts on the item mostly on screen, also while pages still slide.
+- Every button acts on the item mostly on screen, also while pages still slide. After a tap or
+  flick on the strip it is the one the strip is going to.
 - Favorite: in-app only (Room), heart toggle. A heart stays when its file can't be found, for
   example with the memory card out; Favorites leaves it out until the file is back. File name,
   size, date and folder are kept with it, so that it finds its file again when Android builds
