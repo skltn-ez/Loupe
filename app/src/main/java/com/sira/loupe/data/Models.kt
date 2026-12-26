@@ -1,5 +1,18 @@
 package com.sira.loupe.data
 
+/**
+ * What a file looks like from outside. Unlike its id, this stays the same when Android
+ * builds its media list anew.
+ */
+data class FileDetails(
+    val name: String,
+    val size: Long,
+    /** In epoch seconds. */
+    val modifiedAt: Long,
+    /** [MediaItem.bucketId]: made from the folder's path. */
+    val folder: Long,
+)
+
 data class MediaItem(
     val id: Long,
     val contentUri: String,
@@ -13,6 +26,8 @@ data class MediaItem(
     val bucketName: String?,
     /** When Android deletes it for good, in epoch seconds; only for items in the trash. */
     val expiresAt: Long? = null,
+    /** Null for a file another app opened. */
+    val file: FileDetails? = null,
 ) {
     /** False for a file another app opened that isn't in the phone's library. */
     val inLibrary: Boolean get() = id != OUTSIDE_LIBRARY_ID

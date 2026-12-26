@@ -130,7 +130,11 @@ starts at the rotation picked in settings (Auto by default).
 ## Actions (pill buttons in viewer)
 One pill at the bottom, the same place for photos and videos.
 - Share: ACTION_SEND with content URI.
-- Favorite: in-app only (Room), heart toggle.
+- Every button acts on the item mostly on screen, also while pages still slide.
+- Favorite: in-app only (Room), heart toggle. A heart stays when its file can't be found, for
+  example with the memory card out; Favorites leaves it out until the file is back. File name,
+  size, date and folder are kept with it, so that it finds its file again when Android builds
+  its media list anew and gives every file a new id (`data/Favorites.kt`).
 - Crop and rotate: see "Crop and rotate".
 - Details: a sheet with the date and time, file name, size in pixels, file size, length of a
   video, and album.
@@ -167,7 +171,7 @@ photo at full resolution instead, and holding the button opens this screen. The 
 Everything Android still has in its trash, last trashed first, in the same grid as an album,
 with the days left on each thumbnail. Tap (or long-press and drag) to pick, then "Restore":
 the system confirms and the items go back where they were. Loupe never deletes for good.
-Hearts are dropped when an item is trashed and do not come back.
+Hearts are dropped when an item is trashed in Loupe and do not come back.
 
 ## Moving through a grid
 - Photos keep their own shape (`ui/grid/MosaicLayout.kt`): rows fill the width, 1dp apart, and
@@ -310,8 +314,8 @@ Changing files in place, search, cloud sync, trimming.
 - **nav-classic:** DONE — Classic floating nav bar port (see "Nav bar" above).
 - **Phase 4:** DONE — viewer action bar — Share (ACTION_SEND with
   content URI + read grant, via chooser), Favorite (in-app only, Room
-  `favorites(mediaId PK, addedAt)`, heart toggles instantly, Favorites album
-  pinned first with newest-favorite cover and pruned stale ids), Trash
+  `favorites(mediaId PK, addedAt, name, size, modifiedAt, folder)`, heart toggles instantly, Favorites album
+  pinned first with newest-favorite cover), Trash
   (`MediaStore.createTrashRequest` system confirmation; on confirm remove from
   pager immediately — next item, or previous if last, back if empty — and drop
   from favorites; never permanent delete).

@@ -105,7 +105,7 @@ import kotlinx.coroutines.launch
 
 // Android 14+ must also be asked for the "selected photos" permission. Without
 // it a partial choice temporarily reports the other two as granted, which looks
-// like full access and would let hidden favorites be pruned.
+// like full access.
 private val mediaPermissions = buildList {
     add(Manifest.permission.READ_MEDIA_IMAGES)
     add(Manifest.permission.READ_MEDIA_VIDEO)
