@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -42,7 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
-import com.sira.loupe.ui.theme.GlassInk
+import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
 import kotlin.math.abs
@@ -75,7 +76,7 @@ fun FloatingNavBar(
         .coerceAtLeast(0)
     val top by animateFloatAsState(
         targetValue = if (showTopButton) 1f else 0f,
-        animationSpec = Motion.topButton,
+        animationSpec = if (showTopButton) Motion.topButton else Motion.topButtonExit,
         label = "topButton",
     )
 
@@ -120,13 +121,15 @@ fun FloatingNavBar(
                     .padding(bottom = (barHeight + NavBarMath.TOP_BUTTON_GAP_DP).dp)
                     .graphicsLayer {
                         alpha = top.coerceIn(0f, 1f)
-                        translationY = (1f - top) * 12.dp.toPx()
-                        scaleX = 0.6f + 0.4f * top
-                        scaleY = 0.6f + 0.4f * top
+                        // Pops up out of the bar, a little too far and back.
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        translationY = (1f - top) * 28.dp.toPx()
+                        scaleX = 0.2f + 0.8f * top
+                        scaleY = 0.2f + 0.8f * top
                     },
                 size = NavBarMath.TOP_BUTTON_HEIGHT_DP.dp,
                 width = NavBarMath.TOP_BUTTON_WIDTH_DP.dp,
-                iconSize = 22.dp,
+                iconSize = 16.dp,
             )
         }
         Box(
@@ -247,7 +250,7 @@ private fun LensPill(width: Dp, height: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(width, height)
-            .selectedOnGlass(),
+            .selectedOnGlass(LocalSkin.current.glassSelected),
     )
 }
 
@@ -280,6 +283,6 @@ private fun NavCell(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = tab.label, style = LoupeType.button, color = GlassInk, maxLines = 1)
+        Text(text = tab.label, style = LoupeType.button, color = LocalSkin.current.glassInk, maxLines = 1)
     }
 }

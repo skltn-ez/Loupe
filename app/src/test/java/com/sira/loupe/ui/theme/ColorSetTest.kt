@@ -75,4 +75,18 @@ class ColorSetTest {
             }
         }
     }
+
+    @Test
+    fun `text on glass can be read over any photo`() {
+        for (set in ColorSet.entries) {
+            for (mode in listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.Black)) {
+                val skin = set.skin(mode, phoneIsDark = false)
+                val behind = listOf(Color.Black, Color.White, skin.background)
+                val fills = behind.map { skin.glass.compositeOver(it) } + skin.glassSelected
+                for (fill in fills) {
+                    assertTrue("$set $mode $fill", contrast(skin.glassInk, fill) >= 4.5f)
+                }
+            }
+        }
+    }
 }
