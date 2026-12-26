@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -574,6 +575,11 @@ private fun LoupeNavHost(
                 startKey = startKey,
                 playback = playback,
                 onBack = { navController.popBackStack() },
+                // A slow first frame can bring it in while its picture is still at its tile.
+                modifier = Modifier.graphicsLayer {
+                    val opening = growOrigins.opening
+                    alpha = if (opening?.key == startKey && !opening.isCovering) 0f else 1f
+                },
             )
         }
     }
