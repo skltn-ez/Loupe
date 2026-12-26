@@ -4,11 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.net.Uri
-import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import android.util.Log
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
-import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState
 import com.google.android.gms.tasks.Task
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -20,20 +20,24 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface Reading {
-    class Done(val text: PhotoText) : Reading
+    /** [isWhole] is false while the Devanagari reader is missing, so reading again finds more. */
+    class Done(val text: PhotoText, val isWhole: Boolean = true) : Reading
 
     /** The file can't be opened. */
     data object NoPhoto : Reading
 
-    /** Google Play services couldn't get what it needs to read, for example without internet. */
+    /** Google Play services doesn't have the readers yet, for example without internet. */
     data object NoReader : Reading
+
+    /** A reader is there, but it couldn't read this photo. */
+    data object Failed : Reading
 }
 
 /**
@@ -52,59 +56,82 @@ object PhotoReader {
         )
     }
 
-    private var isReady = false
-
-    /** [onDownload] is called when the first use has to wait for Google Play services. */
+    /**
+     * [onDownload] is called when the first use has to wait for Google Play services.
+     *
+     * Each reader is simply tried, and tried again while it's missing. Play services can say
+     * whether it has them, but waiting for that answer left the reader stuck on a real phone
+     * that had them all.
+     */
     suspend fun read(context: Context, uri: Uri, onDownload: () -> Unit): Reading {
         val picture = PhotoCutter.forReading(context, uri) ?: return Reading.NoPhoto
-        return try {
-            if (!isReady) isReady = getReady(context, onDownload)
-            if (isReady) Reading.Done(read(picture)) else Reading.NoReader
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Play services is missing, too old or still busy. Ask it again next time.
-            isReady = false
-            Reading.NoReader
-        }
-    }
-
-    private suspend fun read(picture: Bitmap): PhotoText = coroutineScope {
-        val image = InputImage.fromBitmap(picture, 0)
-        val inLatin = async { latin.process(image).await() }
-        val inDevanagari = async { devanagari.process(image).await() }
-        val found = codes.process(image).await()
-        PhotoText(
-            width = picture.width,
-            height = picture.height,
-            words = PhotoText.better(wordsOf(inLatin.await()), wordsOf(inDevanagari.await())),
-            codes = found.mapNotNull { code ->
-                val text = code.rawValue?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                quadOf(code.cornerPoints)?.let { PhotoCode(text, it) }
-            },
-        )
-    }
-
-    private suspend fun getReady(context: Context, onDownload: () -> Unit): Boolean {
-        val client = ModuleInstall.getClient(context)
-        val readers = arrayOf(latin, devanagari, codes)
-        if (client.areModulesAvailable(*readers).await().areModulesAvailable()) return true
+        val first = read(picture)
+        if (!first.isMissing) return first
+        download(context)
+        if (first !is Reading.NoReader) return first
         onDownload()
-        val installed = CompletableDeferred<Boolean>()
-        val listener = InstallStatusListener { update ->
-            when (update.installState) {
-                InstallState.STATE_COMPLETED -> installed.complete(true)
-                InstallState.STATE_FAILED, InstallState.STATE_CANCELED -> installed.complete(false)
-            }
+        return withTimeoutOrNull(DOWNLOAD_MS) {
+            var reading: Reading
+            do {
+                delay(RETRY_MS)
+                reading = read(picture)
+            } while (reading is Reading.NoReader)
+            reading
+        } ?: Reading.NoReader
+    }
+
+    private val Reading.isMissing get() = this is Reading.NoReader || this is Reading.Done && !isWhole
+
+    private suspend fun read(picture: Bitmap): Reading = coroutineScope {
+        val image = InputImage.fromBitmap(picture, 0)
+        val inLatin = async { attempt("Latin") { latin.process(image) } }
+        val inDevanagari = async { attempt("Devanagari") { devanagari.process(image) } }
+        val inCodes = async { attempt("QR") { codes.process(image) } }
+        val text = inLatin.await()
+        val found = inCodes.await()
+        // Text in Latin letters and codes are read in any case. Devanagari joins when it's there.
+        val more = inDevanagari.await()
+        val needed = listOf(text, found)
+        when {
+            needed.any { it.isMissing } -> Reading.NoReader
+            needed.any { it.value == null } -> Reading.Failed
+            else -> Reading.Done(
+                PhotoText(
+                    width = picture.width,
+                    height = picture.height,
+                    words = PhotoText.better(
+                        text.value?.let(::wordsOf).orEmpty(),
+                        more.value?.let(::wordsOf).orEmpty(),
+                    ),
+                    codes = found.value.orEmpty().mapNotNull(::codeOf),
+                ),
+                isWhole = more.value != null,
+            )
         }
-        val request = ModuleInstallRequest.newBuilder().setListener(listener)
-        readers.forEach { request.addApi(it) }
-        return try {
-            client.installModules(request.build()).await().areModulesAlreadyInstalled() ||
-                withTimeoutOrNull(DOWNLOAD_MS) { installed.await() } ?: false
-        } finally {
-            client.unregisterListener(listener)
-        }
+    }
+
+    private class Attempt<T>(val value: T?, val isMissing: Boolean = false)
+
+    private suspend fun <T> attempt(reader: String, process: () -> Task<T>): Attempt<T> = try {
+        Attempt(process().await())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "$reader reader failed", e)
+        Attempt(null, isMissing = (e as? MlKitException)?.errorCode == MlKitException.UNAVAILABLE)
+    }
+
+    /** ML Kit asks for a missing reader only once while the app runs, so this asks every time. */
+    private fun download(context: Context) {
+        val request = ModuleInstallRequest.newBuilder()
+        listOf(latin, devanagari, codes).forEach { request.addApi(it) }
+        ModuleInstall.getClient(context).installModules(request.build())
+            .addOnFailureListener { Log.w(TAG, "The readers can't be downloaded", it) }
+    }
+
+    private fun codeOf(code: Barcode): PhotoCode? {
+        val text = code.rawValue?.takeIf { it.isNotBlank() } ?: return null
+        return quadOf(code.cornerPoints)?.let { PhotoCode(text, it) }
     }
 
     private fun wordsOf(text: Text): List<PhotoWord> =
@@ -126,5 +153,7 @@ object PhotoReader {
         addOnCanceledListener { waiting.cancel() }
     }
 
+    private const val TAG = "PhotoReader"
     private const val DOWNLOAD_MS = 60_000L
+    private const val RETRY_MS = 1_500L
 }
