@@ -1,6 +1,7 @@
 package com.sira.loupe.ui.viewer
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -106,6 +107,7 @@ import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.detectVideoGestures
 import com.sira.loupe.ui.copyText
+import com.sira.loupe.ui.joinWifi
 import com.sira.loupe.ui.openLink
 import com.sira.loupe.ui.settings.rotationIconId
 import com.sira.loupe.ui.shareMedia
@@ -673,6 +675,8 @@ private fun ViewerPager(
 
     // ---- text and QR codes in a photo ----
     val haptics = LocalHapticFeedback.current
+    // Android says itself how joining went.
+    val wifiPanel = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val reader = remember(pagerState, context) {
         ReaderState(
             scope = scope,
@@ -877,8 +881,8 @@ private fun ViewerPager(
             }
             ReaderLayer(
                 state = reader,
-                onCopy = { text ->
-                    copyText(context, text)
+                onCopy = { text, isSecret ->
+                    copyText(context, text, isSecret)
                     reader.dismiss()
                 },
                 onShare = { text ->
@@ -890,6 +894,14 @@ private fun ViewerPager(
                         reader.dismiss()
                     } else {
                         toast = ViewerToast("No app here can open this link", R.drawable.ic_close)
+                    }
+                },
+                onJoin = { wifi ->
+                    try {
+                        wifiPanel.launch(joinWifi(wifi))
+                        reader.dismiss()
+                    } catch (_: ActivityNotFoundException) {
+                        toast = ViewerToast("This phone can't join Wi-Fi from here", R.drawable.ic_close)
                     }
                 },
             )

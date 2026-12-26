@@ -36,7 +36,7 @@ Android 13 or newer · [Build it yourself](#build)
   changes. While zoomed, hold crop to get here.
 - **Copy text from photos.** Hold a word in a photo, drag to choose more, then copy or share it. Works
   with Latin letters and Devanagari.
-- **QR codes.** Hold a QR code in a photo to see its full link, then open or copy it.
+- **QR codes.** Hold a QR code in a photo to see its full link, then open or copy it. A Wi-Fi code can connect your phone.
 - **Miniplayer.** Tap its button beside the seek bar and the video keeps playing while you browse the rest
   of the app. Pull its corner or pinch it to resize.
 - **Float over other apps.** Leave Loupe while a video plays and it carries on in a small window. Allow

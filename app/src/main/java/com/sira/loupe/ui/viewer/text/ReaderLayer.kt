@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.data.PhotoCode
 import com.sira.loupe.data.Spot
+import com.sira.loupe.data.WifiLogin
 import com.sira.loupe.ui.components.LocalPlate
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.components.PillShape
@@ -55,9 +56,10 @@ import kotlin.math.roundToInt
 @Composable
 fun ReaderLayer(
     state: ReaderState,
-    onCopy: (String) -> Unit,
+    onCopy: (text: String, isSecret: Boolean) -> Unit,
     onShare: (String) -> Unit,
     onOpen: (link: String) -> Unit,
+    onJoin: (WifiLogin) -> Unit,
 ) {
     val color = LocalSkin.current.accent
     Canvas(Modifier.fillMaxSize()) {
@@ -91,7 +93,7 @@ fun ReaderLayer(
                 .pointerInput(Unit) { detectTapGestures {} }
                 .padding(horizontal = 4.dp),
         ) {
-            MenuButton("Copy") { onCopy(state.selectedText) }
+            MenuButton("Copy") { onCopy(state.selectedText, false) }
             MenuButton("Share") { onShare(state.selectedText) }
             if (!state.hasAll) MenuButton("Select all", state::selectAll)
         }
@@ -100,7 +102,7 @@ fun ReaderLayer(
     var last by remember { mutableStateOf(state.code) }
     state.code?.let { last = it }
     Beside(state, visible = state.code != null) {
-        last?.let { CodeCard(it, onCopy, onOpen) }
+        last?.let { CodeCard(it, onCopy, onOpen, onJoin) }
     }
 }
 
@@ -111,8 +113,14 @@ private fun MenuButton(text: String, onClick: () -> Unit) {
 
 /** Shows all of what the code says, so that a link can be judged before it is opened. */
 @Composable
-private fun CodeCard(code: PhotoCode, onCopy: (String) -> Unit, onOpen: (String) -> Unit) {
+private fun CodeCard(
+    code: PhotoCode,
+    onCopy: (String, Boolean) -> Unit,
+    onOpen: (String) -> Unit,
+    onJoin: (WifiLogin) -> Unit,
+) {
     val link = code.link
+    val wifi = code.wifi
     val plate = LocalPlate.current
     Column(
         modifier = Modifier
@@ -123,7 +131,7 @@ private fun CodeCard(code: PhotoCode, onCopy: (String) -> Unit, onOpen: (String)
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = link ?: code.text,
+            text = link ?: wifi?.summary ?: code.text,
             style = LoupeType.group,
             color = pillInk(),
             modifier = Modifier
@@ -133,17 +141,19 @@ private fun CodeCard(code: PhotoCode, onCopy: (String) -> Unit, onOpen: (String)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (link != null) {
+            if (link != null || wifi != null) {
                 PillButton(
-                    text = "Open",
-                    onClick = { onOpen(link) },
+                    text = if (link != null) "Open" else "Connect",
+                    onClick = {
+                        if (link != null) onOpen(link) else wifi?.let(onJoin)
+                    },
                     fill = plate?.ink ?: Color.White,
                     ink = plate?.onInk ?: GlassInk,
                 )
             }
             PillButton(
-                text = "Copy",
-                onClick = { onCopy(link ?: code.text) },
+                text = if (wifi?.password != null) "Copy password" else "Copy",
+                onClick = { onCopy(link ?: wifi?.password ?: wifi?.name ?: code.text, wifi?.password != null) },
                 fill = pillInk().copy(alpha = 0.12f),
                 ink = pillInk(),
             )
