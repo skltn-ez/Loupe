@@ -6,11 +6,10 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.data.PhotoCode
 import com.sira.loupe.data.PhotoText
@@ -205,7 +204,7 @@ class ReaderState(
      * Follows the finger of a long press, and the handles. Goes around the zoomable photo, so
      * that it sees fingers first; those it doesn't need still pan, zoom and swipe.
      */
-    fun Modifier.readerGestures(): Modifier = pointerInput(this@ReaderState) {
+    suspend fun PointerInputScope.followFingers() {
         val reach = HandleReach.toPx()
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {

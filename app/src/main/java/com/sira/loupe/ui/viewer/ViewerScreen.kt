@@ -1042,7 +1042,7 @@ private fun PhotoPage(
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
-            .then(with(reader) { Modifier.readerGestures() }),
+            .pointerInput(reader) { with(reader) { followFingers() } },
         onClick = { onSingleTap() },
         onLongClick = { at -> reader.press(item.contentUri, at, reach) },
         onDoubleClick = { state, centroid ->
