@@ -23,10 +23,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -64,14 +68,16 @@ class FloatingWindow(
     fun show(): Boolean {
         if (shown != null) return true
         val owner = WindowOwner()
-        val frame = DragFrame(context, windows).apply {
+        val frame = DragFrame(context, windows, playback).apply frame@{
             setViewTreeLifecycleOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
             addView(
                 ComposeView(context).apply {
                     setContent {
                         val current by settings.settings.collectAsState()
-                        LoupeTheme(current) { WindowVideo(playback, ::openLoupe, ::close) }
+                        LoupeTheme(current) {
+                            WindowVideo(playback, this@frame, ::openLoupe, ::close)
+                        }
                     }
                 },
             )
@@ -109,13 +115,21 @@ class FloatingWindow(
 }
 
 @Composable
-private fun WindowVideo(playback: PlaybackViewModel, onOpen: () -> Unit, onClose: () -> Unit) {
+private fun WindowVideo(
+    playback: PlaybackViewModel,
+    frame: DragFrame,
+    onOpen: () -> Unit,
+    onClose: () -> Unit,
+) {
     val video = playback.current ?: return
     val view = LocalView.current
     val isPlaying = playback.isPlaying
     SideEffect { view.keepScreenOn = isPlaying }
     val aspect = playback.shownAspect(video)
-    val (width, height) = PlaybackMath.miniSize(aspect, LongEdge.value)
+    // Another room once the phone turns.
+    val configuration = LocalConfiguration.current
+    val edge = remember(configuration, playback.miniEdge, aspect) { frame.limited(playback.miniEdge) }
+    val (width, height) = PlaybackMath.miniSize(aspect, edge)
     Box(
         Modifier
             .size(width.dp, height.dp)
@@ -126,24 +140,56 @@ private fun WindowVideo(playback: PlaybackViewModel, onOpen: () -> Unit, onClose
     ) {
         // The next video lets go of this view, so it gets one of its own.
         key(video.contentUri) {
-            MiniVideoContent(aspect, playback, holdsVideo = { true }, onClose = onClose)
+            MiniVideoContent(
+                aspect = aspect,
+                edge = edge,
+                isRight = frame.isRight,
+                playback = playback,
+                holdsVideo = { true },
+                onClose = onClose,
+                onNextSize = {
+                    playback.miniEdge = PlaybackMath.nextEdge(edge, frame.limited(Float.MAX_VALUE))
+                    playback.saveMiniEdge()
+                },
+            )
         }
     }
 }
 
-/** Moves its window with the finger. Fingers that stay put go to the buttons inside. */
+/**
+ * Moves its window with the finger, and resizes it by its free top corner or with two fingers.
+ * Fingers that stay put go to the buttons inside.
+ */
 private class DragFrame(
     context: Context,
     private val windows: WindowManager,
+    private val playback: PlaybackViewModel,
 ) : FrameLayout(context) {
+    private enum class Drag { None, Move, Corner, Pinch, Over }
+
+    private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private val margin = (12 * resources.displayMetrics.density).toInt()
+    private val margin = (12 * density).toInt()
+    private val corner = 44 * density
+
+    private var drag = Drag.None
+    private var isTouched = false
+    private var startsInCorner = false
     private var fingerX = 0f
     private var fingerY = 0f
     private var startX = 0
     private var startY = 0
+    private var startEdge = 0f
+    private var startWidth = 0
+    private var startHeight = 0
+    private var startSpread = 0f
     private var settling: ValueAnimator? = null
 
+    /** The side of the screen it is on. */
+    var isRight by mutableStateOf(true)
+        private set
+
+    // Placed from the bottom of its own side, so that corner stays put when the size changes.
     val params = WindowManager.LayoutParams(
         WRAP_CONTENT,
         WRAP_CONTENT,
@@ -152,10 +198,9 @@ private class DragFrame(
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT,
     ).apply {
-        gravity = Gravity.TOP or Gravity.START
-        // Bottom right, until its size is known.
-        x = Int.MAX_VALUE / 4
-        y = Int.MAX_VALUE / 4
+        gravity = Gravity.BOTTOM or Gravity.RIGHT
+        x = margin
+        y = margin
     }
 
     private fun roomX() = (space().first - width - margin).coerceAtLeast(margin)
@@ -171,35 +216,79 @@ private class DragFrame(
             metrics.bounds.height() - bars.top - bars.bottom
     }
 
+    /** The long edge nearest to [edge] that fits this screen. */
+    fun limited(edge: Float): Float {
+        val aspect = playback.current?.let(playback::shownAspect) ?: return edge
+        val (width, height) = space()
+        return PlaybackMath.limitEdge(
+            aspect,
+            edge,
+            roomWidth = (width - 2 * margin) / density,
+            roomHeight = (height - 2 * margin) / density,
+        )
+    }
+
     private fun moveTo(x: Int, y: Int) {
-        params.x = x.coerceIn(margin, roomX())
-        params.y = y.coerceIn(margin, roomY())
+        val newX = x.coerceIn(margin, roomX())
+        val newY = y.coerceIn(margin, roomY())
+        if (newX == params.x && newY == params.y) return
+        params.x = newX
+        params.y = newY
+        update()
+    }
+
+    private fun update() {
         if (isAttachedToWindow) windows.updateViewLayout(this, params)
     }
 
     /** To the nearest side. */
+    @SuppressLint("RtlHardcoded")
     private fun settle() {
-        val from = params.x
-        val to = PlaybackMath.snapX((from - margin).toFloat(), (roomX() - margin).toFloat())
-            .toInt() + margin
-        settling = ValueAnimator.ofInt(from, to).apply {
+        settling?.cancel()
+        if (params.x > (margin + roomX()) / 2) {
+            isRight = !isRight
+            params.gravity = Gravity.BOTTOM or if (isRight) Gravity.RIGHT else Gravity.LEFT
+            params.x = space().first - width - params.x
+            update()
+        }
+        if (params.x == margin) return
+        settling = ValueAnimator.ofInt(params.x, margin).apply {
             duration = SETTLE_MS
             addUpdateListener { moveTo(it.animatedValue as Int, params.y) }
             start()
         }
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) isTouched = true
+        val isHandled = super.dispatchTouchEvent(event)
+        // Also after a tap, which may have caught it on its way to a side.
+        if (event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            isTouched = false
+            if (drag == Drag.Corner || drag == Drag.Pinch || drag == Drag.Over) {
+                playback.saveMiniEdge()
+            }
+            drag = Drag.None
+            stayInside()
+        }
+        return isHandled
+    }
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 settling?.cancel()
-                fingerX = event.rawX
-                fingerY = event.rawY
-                startX = params.x
-                startY = params.y
+                val fromSide = if (isRight) event.x else width - event.x
+                startsInCorner = fromSide < corner && event.y < corner
+                start(event)
             }
-            MotionEvent.ACTION_MOVE ->
-                return hypot(event.rawX - fingerX, event.rawY - fingerY) > slop
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                startPinch(event)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> return isDragging(event)
         }
         return false
     }
@@ -208,14 +297,58 @@ private class DragFrame(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_MOVE -> moveTo(
-                startX + (event.rawX - fingerX).toInt(),
-                startY + (event.rawY - fingerY).toInt(),
-            )
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> settle()
+            MotionEvent.ACTION_POINTER_DOWN -> startPinch(event)
+            MotionEvent.ACTION_POINTER_UP -> drag = Drag.Over
+            MotionEvent.ACTION_MOVE -> if (isDragging(event)) follow(event)
         }
         return true
     }
+
+    private fun start(event: MotionEvent) {
+        drag = Drag.None
+        fingerX = event.rawX
+        fingerY = event.rawY
+        startX = params.x
+        startY = params.y
+        startWidth = width
+        startHeight = height
+        startEdge = limited(playback.miniEdge)
+    }
+
+    private fun startPinch(event: MotionEvent) {
+        start(event)
+        startSpread = spread(event)
+        drag = Drag.Pinch
+    }
+
+    private fun isDragging(event: MotionEvent): Boolean {
+        if (drag == Drag.None && hypot(event.rawX - fingerX, event.rawY - fingerY) > slop) {
+            drag = if (startsInCorner) Drag.Corner else Drag.Move
+        }
+        return drag != Drag.None
+    }
+
+    private fun follow(event: MotionEvent) {
+        // Away from its own side and up, the way its place is counted.
+        val outX = (event.rawX - fingerX) * if (isRight) -1f else 1f
+        val outY = fingerY - event.rawY
+        when (drag) {
+            Drag.Move -> moveTo(startX + outX.toInt(), startY + outY.toInt())
+            Drag.Corner -> playback.miniEdge = limited(
+                PlaybackMath.pulledEdge(
+                    startEdge, startWidth.toFloat(), startHeight.toFloat(), outX, outY,
+                ),
+            )
+            Drag.Pinch -> if (event.pointerCount > 1 && startSpread > 0f) {
+                playback.miniEdge = limited(startEdge * spread(event) / startSpread)
+            }
+            Drag.None, Drag.Over -> {}
+        }
+    }
+
+    /** How far the first two fingers are apart. On the screen, because the window changes. */
+    private fun spread(event: MotionEvent): Float =
+        hypot(event.getRawX(0) - event.getRawX(1), event.getRawY(0) - event.getRawY(1))
 
     // Another video can have another shape, and the phone can turn.
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
@@ -230,7 +363,7 @@ private class DragFrame(
 
     private fun stayInside() {
         moveTo(params.x, params.y)
-        settle()
+        if (!isTouched) settle()
     }
 
     override fun onDetachedFromWindow() {

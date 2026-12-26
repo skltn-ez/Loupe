@@ -71,6 +71,22 @@ object PhotoCutter {
             }
         }
 
+    /** The [part] of the photo at [uri], in full quality. Null if it can't be read. */
+    suspend fun part(context: Context, uri: Uri, part: FrameRect): Bitmap? =
+        withContext(Dispatchers.IO) {
+            try {
+                val photo = decode(context, uri) { decoder, _ ->
+                    // Compressed later, which reads every pixel.
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+                photo?.let { whole ->
+                    PhotoSaver.crop(whole, part).also { if (it !== whole) whole.recycle() }
+                }
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
+
     fun cut(photo: Bitmap, cut: PhotoCut): Bitmap {
         val copy = Bitmap.createBitmap(
             cut.width,

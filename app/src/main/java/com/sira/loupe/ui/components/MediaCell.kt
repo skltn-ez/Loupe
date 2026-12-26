@@ -94,7 +94,7 @@ fun MediaCell(
             },
     ) {
         Box(Modifier.fillMaxSize().then(selectedScale(selected)).photoEdge()) {
-            Thumbnail(uri = item.contentUri, contentDescription = null)
+            Thumbnail(uri = item.contentUri, contentDescription = null, sharpen = !item.isVideo)
         }
         if (selected != null) {
             SelectionMark(

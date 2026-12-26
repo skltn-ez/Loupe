@@ -4,7 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +34,7 @@ import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.components.pressScale
+import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
 
 /**
@@ -47,8 +48,11 @@ fun ViewerActionBar(
     onFavorite: (() -> Unit)?,
     onTrash: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    onSaveFrame: (() -> Unit)? = null,
     onCrop: (() -> Unit)? = null,
+    /** Holding the crop button. */
+    onEdit: (() -> Unit)? = null,
+    /** [onCrop] saves the part on screen at once. */
+    savesPart: Boolean = false,
     onDetails: (() -> Unit)? = null,
 ) {
     // The heart settles with a small bounce when turned on.
@@ -57,18 +61,14 @@ fun ViewerActionBar(
         animationSpec = Motion.heartPop,
         label = "heartScale",
     )
-    // On glass a white pill marks a favorite too; on a plate the filled heart says enough.
+    // On glass a solid pill marks a favorite too; on a plate the filled heart says enough.
     val onPlate = LocalPlate.current != null
+    val selectedFill = LocalSkin.current.glassSelected
     val heartFill by animateColorAsState(
-        if (isFavorite && !onPlate) Color.White else Color.White.copy(alpha = 0f),
+        selectedFill.copy(alpha = if (isFavorite && !onPlate) 1f else 0f),
         label = "heartFill",
     )
-    // Six actions fit across a phone only when each is a little narrower.
-    val cell = when {
-        onSaveFrame != null -> 50.dp
-        onPlate -> 66.dp
-        else -> 64.dp
-    }
+    val cell = if (onPlate) 66.dp else 64.dp
     Row(
         modifier = modifier
             .frosted(PillShape)
@@ -87,14 +87,12 @@ fun ViewerActionBar(
             )
         }
         if (onCrop != null) {
-            ActionIcon(loupeIcon(R.drawable.ic_crop), "Crop and rotate", onCrop, cell)
-        }
-        if (onSaveFrame != null) {
             ActionIcon(
-                icon = loupeIcon(R.drawable.ic_camera),
-                contentDescription = "Save this frame as a photo",
-                onClick = onSaveFrame,
+                icon = loupeIcon(R.drawable.ic_crop),
+                contentDescription = if (savesPart) "Save this part as a photo" else "Crop and rotate",
+                onClick = onCrop,
                 width = cell,
+                onLongClick = onEdit,
             )
         }
         if (onDetails != null) {
@@ -115,6 +113,7 @@ private fun RowScope.ActionIcon(
     width: Dp,
     fill: Color = Color.Transparent,
     iconScale: State<Float>? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
@@ -125,10 +124,12 @@ private fun RowScope.ActionIcon(
             .size(width, 44.dp)
             .clip(PillShape)
             .background(fill)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 role = Role.Button,
+                onLongClickLabel = "Crop and rotate",
+                onLongClick = onLongClick,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,

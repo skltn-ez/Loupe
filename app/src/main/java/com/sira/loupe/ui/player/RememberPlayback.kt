@@ -27,7 +27,13 @@ fun rememberPlayback(settingsStore: SettingsStore): PlaybackViewModel {
     val lifecycleOwner = LocalLifecycleOwner.current
     val playback: PlaybackViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { PlaybackViewModel(context.applicationContext) { settingsStore.settings.value } }
+            initializer {
+                PlaybackViewModel(
+                    appContext = context.applicationContext,
+                    onResized = { edge -> settingsStore.update { it.copy(miniEdge = edge) } },
+                    settings = { settingsStore.settings.value },
+                )
+            }
         },
     )
     val settings = LocalSettings.current

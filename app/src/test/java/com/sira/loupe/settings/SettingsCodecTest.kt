@@ -24,6 +24,7 @@ class SettingsCodecTest {
             autoplay = false,
             startMuted = true,
             loop = false,
+            miniEdge = 312.5f,
         )
         assertEquals(changed, SettingsCodec.decode(SettingsCodec.encode(changed)))
     }
@@ -46,6 +47,7 @@ class SettingsCodecTest {
             "photoSize" to "3",
             "doubleTapZoom" to "NaN",
             "rotation" to 4,
+            "miniEdge" to "NaN",
             "autoplay" to "yes",
             "startMuted" to "true",
         )

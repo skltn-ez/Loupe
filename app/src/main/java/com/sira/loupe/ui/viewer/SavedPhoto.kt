@@ -201,7 +201,7 @@ fun SavedPhotoPage(photo: SavedPhoto?, onClose: () -> Unit) {
                     ) {
                         PillIconButton(
                             icon = loupeIcon(R.drawable.ic_back),
-                            contentDescription = "Back to the video",
+                            contentDescription = "Back",
                             onClick = onClose,
                         )
                         PillLabel("Saved photo, ${shown.size}")
