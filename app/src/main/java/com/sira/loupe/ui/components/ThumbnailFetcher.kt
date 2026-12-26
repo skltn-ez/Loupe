@@ -19,8 +19,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** A photo or video to show small. */
-data class ThumbnailOf(val uri: String)
+/** A photo or video to show small. [sharp] ones come from the file itself, whatever that costs. */
+data class ThumbnailOf(val uri: String, val sharp: Boolean = false)
 
 /**
  * Loads small pictures from the thumbnails Android keeps for its library, which is far less
@@ -34,7 +34,7 @@ class ThumbnailFetcher(
 
     override suspend fun fetch(): FetchResult? {
         val longSide = maxOf(options.size.width.pxOrElse { 0 }, options.size.height.pxOrElse { 0 })
-        val ready = if (longSide in 1..MAX_SIDE) loadReady(longSide) else null
+        val ready = if (!data.sharp && longSide in 1..MAX_SIDE) loadReady(longSide) else null
         if (ready != null) {
             return ImageFetchResult(ready.asImage(), isSampled = true, DataSource.DISK)
         }
@@ -69,7 +69,7 @@ class ThumbnailFetcher(
         /** Android's own thumbnails are about half a phone screen wide. */
         const val MAX_SIDE = 600
 
-        /** Smaller than this share of the space would look soft. */
+        /** Smaller than this share of the space would look too soft, even while scrolling. */
         const val MIN_SHARPNESS = 0.8f
 
         /** Leaves the phone's other cores free to draw. */

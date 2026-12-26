@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.settings.PhotoSize
+import com.sira.loupe.ui.components.LocalIsScrolling
 import com.sira.loupe.ui.components.MediaCell
 import com.sira.loupe.ui.components.topEdgeFade
 import com.sira.loupe.ui.selection.SelectionViewModel
@@ -212,6 +214,9 @@ fun PhotoMosaic(
 ) {
     val favorites by selection.favoriteKeys.collectAsState()
     val pinch = rememberGridPinch(mosaic)
+    val isMoving = remember(mosaic, pinch) {
+        { mosaic.list.isScrollInProgress || pinch.isActive }
+    }
     val titleLayer = rememberGraphicsLayer()
     var titleHeight by remember { mutableIntStateOf(0) }
     val pixels = mosaicPixels()
@@ -249,14 +254,16 @@ fun PhotoMosaic(
             when (row) {
                 is MosaicRow.Day -> DayHeader(row.label, motion)
                 is MosaicRow.Photos -> TileRow(row, motion) { tile ->
-                    MediaCell(
-                        item = tile.item,
-                        onOpen = { from -> onOpen(tile.item, from) },
-                        onSelect = { selection.toggle(tile.item) },
-                        selected = selection.selectedOrNull(tile.item),
-                        favorite = Favorites.keyFor(tile.item) in favorites,
-                        note = note(tile.item),
-                    )
+                    CompositionLocalProvider(LocalIsScrolling provides isMoving) {
+                        MediaCell(
+                            item = tile.item,
+                            onOpen = { from -> onOpen(tile.item, from) },
+                            onSelect = { selection.toggle(tile.item) },
+                            selected = selection.selectedOrNull(tile.item),
+                            favorite = Favorites.keyFor(tile.item) in favorites,
+                            note = note(tile.item),
+                        )
+                    }
                 }
             }
         }
