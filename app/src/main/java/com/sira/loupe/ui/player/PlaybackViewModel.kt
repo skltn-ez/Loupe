@@ -44,8 +44,6 @@ class PlaybackViewModel(
         private set
     var muted by mutableStateOf(false)
         private set
-    var speed by mutableStateOf(1f)
-        private set
 
     /** True while the video is held for 2x. */
     var boosted by mutableStateOf(false)
@@ -241,7 +239,6 @@ class PlaybackViewModel(
         wantsToPlay = false
         loadedSize = null
         boosted = false
-        speed = 1f
         exoPlayer?.run {
             stop()
             clearMediaItems()
@@ -280,11 +277,6 @@ class PlaybackViewModel(
             if (settings().loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
-    fun cycleSpeed() {
-        speed = PlaybackMath.nextSpeed(speed)
-        applySpeed()
-    }
-
     fun setBoost(on: Boolean) {
         if (boosted == on) return
         boosted = on
@@ -292,7 +284,7 @@ class PlaybackViewModel(
     }
 
     private fun applySpeed() {
-        exoPlayer?.setPlaybackSpeed(if (boosted) PlaybackMath.HOLD_SPEED else speed)
+        exoPlayer?.setPlaybackSpeed(if (boosted) PlaybackMath.HOLD_SPEED else 1f)
     }
 
     /** Pause in background, resume where it left off on return. */

@@ -67,8 +67,8 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Loops and autoplays when the page settles, sound on; each can be changed in settings.
   With looping off, play at the end starts over.
 - Controls (auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
-  at the bottom the scrubber with time and length (and a loop icon while looping), with speed
-  (1x -> 1.5x -> 2x -> 0.5x) and miniplayer beside it. Mute is at the top, beside rotation (which
+  at the bottom the scrubber with time and length, and the
+  miniplayer button beside it. Mute is at the top, beside rotation (which
   makes way while the video is zoomed).
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
@@ -77,7 +77,7 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Size the picture from the decoder, not MediaStore, which can report portrait videos
   with width and height swapped.
 - The screen stays on while a video plays.
-- Save this frame: the camera button saves the part of the picture on screen as a JPEG in
+- Save this frame: while zoomed, or in a locked frame, a tap on the crop button saves the part of the picture on screen as a JPEG in
   `Pictures/Loupe`, at the video's own resolution. A note with the size and "View" shows for
   about 4 seconds; "View" pauses the video and shows the photo.
 
@@ -95,7 +95,7 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
-- Opened by its button beside the speed, never by a swipe; returns to the previous
+- Opened by its button beside the scrubber, never by a swipe; returns to the previous
   screen while the video plays on, uninterrupted, in a floating window
   above all screens.
 - Resizes by pulling the arrows in its free top corner or by pinching; tapping the arrows steps
@@ -128,10 +128,9 @@ Cycles Auto -> Portrait lock -> Landscape lock, with a short note saying which. 
 starts at the rotation picked in settings (Auto by default).
 
 ## Actions (pill buttons in viewer)
-One pill at the bottom, the same place for photos and videos; save this frame shows for videos only.
+One pill at the bottom, the same place for photos and videos.
 - Share: ACTION_SEND with content URI.
 - Favorite: in-app only (Room), heart toggle.
-- Save this frame: see "Video".
 - Crop and rotate: see "Crop and rotate".
 - Details: a sheet with the date and time, file name, size in pixels, file size, length of a
   video, and album.
@@ -139,7 +138,8 @@ One pill at the bottom, the same place for photos and videos; save this frame sh
   the only one; Loupe adds none. Recoverable for 30 days.
 
 ## Crop and rotate
-For photos and videos, from the crop button. The photo, or the video's frame on screen, moves under an upright frame (`ui/viewer/crop`).
+For photos and videos, from the crop button. While zoomed, a tap saves what is on screen as a new
+photo at full resolution instead, and holding the button opens this screen. The photo, or the video's frame on screen, moves under an upright frame (`ui/viewer/crop`).
 - Drag to move the photo, pinch to zoom it, pull a corner to resize the frame. The frame never
   leaves the photo. Lines at the thirds show while a finger is down.
 - A dial straightens up to 45 degrees each way in whole degrees; a button turns the photo a
@@ -223,8 +223,8 @@ Refresh on resume.
 Every button is a fully rounded pill or circle, minimal text, no app bars, edge-to-edge with
 correct insets. Screens have a plain background in the theme's colour. The viewer is always
 black, whatever the theme; its pills are plain and nearly solid, light grey in a light theme and
-dark grey in a dark one, with thin icons (`components/Plate.kt`), modelled on Samsung Gallery. A speed other than 1x and
-the chosen frame shape show in reversed colours. Its sheets and menus use the theme's card colour.
+dark grey in a dark one, with thin icons (`components/Plate.kt`), modelled on Samsung Gallery. The chosen
+frame shape shows in reversed colours. Its sheets and menus use the theme's card colour.
 
 Themes (`ui/theme/Color.kt`): each of the six colour sets has a light and a dark version, a
 `Skin` with every colour a screen uses. Black is the dark version on a pure black background,
@@ -249,7 +249,7 @@ no fill, the one main action and the selected choice on a card in the theme's ma
 Labels on thumbnails (length, heart, days left) are white text with a shadow, no pill. Content
 fades into the background under the status bar once scrolled.
 
-Sizes: buttons 44dp, gear, scrubber, speed and miniplayer 48dp, main action 52dp, skip 52dp,
+Sizes: buttons 44dp, gear, scrubber and miniplayer 48dp, main action 52dp, skip 52dp,
 play 72dp, action pill 52dp. Titles: tab 32sp, album 26sp, settings pages 28sp.
 Shared parts are in `ui/components`: `GlassScreen`, `TabTitle`, `AlbumTitle`, `BackButton`,
 `PillButton`, `PrimaryButton`, `PillIconButton`, `PillLabel`, `Segments`, `RowGroup`, `IconRow`.
@@ -264,7 +264,7 @@ while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 - slot = clamp((screenWidth − 106) / 3, 56, 88); width = slot*3 + 8; pad 4;
   height 58; corner radius = height/2. The size never changes.
 - Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
-- Back-to-top button: a 64 x 44dp pill, in the middle, 8dp above the bar. The bar stays where it is. The
+- Back-to-top button: a 45 x 31dp pill, in the middle, 8dp above the bar. The bar stays where it is. The
   miniplayer and the date handle keep clear of it.
 - Cells: text only, 15sp, same colour selected or not; one shared lens pill springs
   between tabs (dampingRatio 0.73, stiffness 420), stretches with velocity,

@@ -12,11 +12,6 @@ object PlaybackMath {
 
     const val SKIP_MS = 10_000L
 
-    private val speeds = listOf(1f, 1.5f, 2f, 0.5f)
-
-    /** Speed button cycle: 1x -> 1.5x -> 2x -> 0.5x -> 1x. */
-    fun nextSpeed(current: Float): Float = speeds[(speeds.indexOf(current) + 1) % speeds.size]
-
     /** "1x", "1.5x" — no trailing ".0", same in every locale. */
     fun speedLabel(speed: Float): String =
         if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x"

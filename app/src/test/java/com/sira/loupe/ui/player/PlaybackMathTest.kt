@@ -9,12 +9,6 @@ import org.junit.Test
 class PlaybackMathTest {
 
     @Test
-    fun `speed button visits every speed and returns to normal`() {
-        val seen = generateSequence(1f) { PlaybackMath.nextSpeed(it) }.take(5).toList()
-        assertEquals(listOf(1f, 1.5f, 2f, 0.5f, 1f), seen)
-    }
-
-    @Test
     fun `speed labels drop the trailing zero`() {
         assertEquals("1x", PlaybackMath.speedLabel(1f))
         assertEquals("1.5x", PlaybackMath.speedLabel(1.5f))

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -111,6 +112,7 @@ import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.viewer.crop.CropEditor
 import com.sira.loupe.ui.viewer.crop.CropState
+import com.sira.loupe.ui.viewer.frame.Box4
 import com.sira.loupe.ui.viewer.frame.FrameEditor
 import com.sira.loupe.ui.viewer.frame.FrameMath
 import com.sira.loupe.ui.viewer.frame.FrameView
@@ -498,6 +500,26 @@ private fun ViewerPager(
 
     // ---- save what is on screen as a photo ----
     var saving by remember { mutableStateOf(false) }
+    /** Saves [picture] as a photo; [from] is where it is on the page. */
+    fun savePart(from: Box4, picture: suspend () -> Bitmap?) {
+        if (saving) return
+        saving = true
+        toast = null
+        scope.launch {
+            val still = picture()
+            if (still != null) savedPhoto = SavedPhoto(still.asImageBitmap(), from)
+            // Finishes even if the viewer closes right after the tap.
+            val saved = still != null &&
+                withContext(NonCancellable) { PhotoSaver.save(context, still) }
+            if (!saved) {
+                savedPhoto = null
+                viewedPhoto = null
+                toast = ViewerToast("The photo couldn't be saved", R.drawable.ic_close)
+            }
+            saving = false
+        }
+    }
+
     fun saveFrame(item: MediaItem, frame: VideoFrameState) {
         val size = playback.displaySize(item)
         if (saving || size == null) return
@@ -506,19 +528,16 @@ private fun ViewerPager(
         val from = FrameMath.part(part, frame.shown(zoom))
         val picture = playback.surface.picture(size.width.roundToInt(), size.height.roundToInt())
             ?: return
-        saving = true
-        toast = null
-        scope.launch {
-            val still = withContext(Dispatchers.Default) { PhotoSaver.crop(picture, part) }
-            savedPhoto = SavedPhoto(still.asImageBitmap(), from)
-            // Finishes even if the viewer closes right after the tap.
-            val saved = withContext(NonCancellable) { PhotoSaver.save(context, still) }
-            if (!saved) {
-                savedPhoto = null
-                viewedPhoto = null
-                toast = ViewerToast("The photo couldn't be saved", R.drawable.ic_close)
-            }
-            saving = false
+        savePart(from) { withContext(Dispatchers.Default) { PhotoSaver.crop(picture, part) } }
+    }
+
+    fun savePhotoPart(item: MediaItem) {
+        val bounds = zoomStates[pagerState.currentPage]?.transformedContentBounds ?: return
+        val page = pagerState.layoutInfo.viewportSize
+        val shown = Box4(bounds.left, bounds.top, bounds.width, bounds.height)
+        val part = FrameMath.visible(shown, page.width.toFloat(), page.height.toFloat())
+        savePart(FrameMath.part(part, shown)) {
+            PhotoCutter.part(context, Uri.parse(item.contentUri), part)
         }
     }
 
@@ -718,7 +737,6 @@ private fun ViewerPager(
                                 ScrubberPill(
                                     position = { positionMs },
                                     duration = { durationMs },
-                                    looping = settings.loop,
                                     onScrubStart = {
                                         isScrubbing = true
                                         interactWithControls()
@@ -733,13 +751,6 @@ private fun ViewerPager(
                                         interactWithControls()
                                     },
                                     modifier = Modifier.weight(1f),
-                                )
-                                SpeedButton(
-                                    speed = playback.speed,
-                                    onClick = {
-                                        interactWithControls()
-                                        playback.cycleSpeed()
-                                    },
                                 )
                                 if (onMinimize != null) {
                                     PillIconButton(
@@ -757,6 +768,8 @@ private fun ViewerPager(
                         }
                         val actionItem = items.getOrNull(pagerState.settledPage)
                         if (actionItem != null) {
+                            // What is on screen is already a crop: a tap keeps just that.
+                            val showsPart = zoomed || currentFrame?.view == FrameView.Locked
                             ViewerActionBar(
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 isFavorite = isFavorite(actionItem),
@@ -772,14 +785,20 @@ private fun ViewerPager(
                                     interactWithControls()
                                     requestTrash(actionItem)
                                 }.takeIf { actionItem.inLibrary },
-                                onSaveFrame = {
-                                    interactWithControls()
-                                    saveFrame(actionItem, frameOf(actionItem))
-                                }.takeIf { actionItem.isVideo },
                                 onCrop = {
+                                    interactWithControls()
+                                    when {
+                                        !showsPart -> startCrop(actionItem)
+                                        actionItem.isVideo ->
+                                            saveFrame(actionItem, frameOf(actionItem))
+                                        else -> savePhotoPart(actionItem)
+                                    }
+                                },
+                                onEdit = {
                                     interactWithControls()
                                     startCrop(actionItem)
                                 },
+                                savesPart = showsPart,
                                 onDetails = {
                                     interactWithControls()
                                     savedPhoto = null

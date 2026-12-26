@@ -1,11 +1,8 @@
 package com.sira.loupe.ui.viewer
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,22 +30,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
 import com.sira.loupe.data.MediaGrouper
-import com.sira.loupe.ui.components.LocalPlate
 import com.sira.loupe.ui.components.PillIconButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pillInk
-import com.sira.loupe.ui.components.pressScale
 import com.sira.loupe.ui.player.PlaybackMath
-import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LoupeType
 import kotlin.math.roundToInt
 
@@ -94,43 +85,13 @@ fun PlayControls(
     }
 }
 
-/** Shows the playback speed and steps to the next one; in reversed colors when not 1x. */
-@Composable
-fun SpeedButton(speed: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val changed = speed != 1f
-    val plate = LocalPlate.current
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .pressScale(interactionSource)
-            .size(48.dp)
-            .frosted(CircleShape, fill = if (changed) plate?.ink ?: Color.White else null)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClickLabel = "Change speed",
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = PlaybackMath.speedLabel(speed),
-            style = LoupeType.plate,
-            color = if (changed) plate?.onInk ?: GlassInk else pillInk(),
-        )
-    }
-}
-
 /**
- * Time, track with a knob, length and, while [looping], the loop icon. Dragging
- * seeks; [onScrubStart]/[onScrubEnd] bracket the gesture so the host can pause auto-hide.
+ * Time, track with a knob, and length. Dragging seeks; [onScrubStart]/[onScrubEnd] bracket the gesture so the host can pause auto-hide.
  */
 @Composable
 fun ScrubberPill(
     position: () -> Long,
     duration: () -> Long,
-    looping: Boolean,
     onScrubStart: () -> Unit,
     onScrub: (fraction: Float) -> Unit,
     onScrubEnd: () -> Unit,
@@ -166,14 +127,6 @@ fun ScrubberPill(
             style = LoupeType.tile,
             color = pillInk(),
         )
-        if (looping) {
-            Icon(
-                imageVector = loupeIcon(R.drawable.ic_loop),
-                contentDescription = "Looping",
-                tint = pillInk(),
-                modifier = Modifier.size(16.dp),
-            )
-        }
     }
 }
 
