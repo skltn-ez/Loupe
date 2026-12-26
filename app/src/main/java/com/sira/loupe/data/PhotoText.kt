@@ -49,6 +49,9 @@ data class PhotoCode(val text: String, val quad: Quad) {
     /** The web address it holds, or null when it holds something else. */
     val link: String? get() = webLink(text)
 
+    /** The Wi-Fi network it lets a phone join, or null when it holds something else. */
+    val wifi: WifiLogin? get() = WifiLogin.parse(text)
+
     companion object {
         /** Only plain web addresses, with nothing hidden in them. */
         fun webLink(text: String): String? {

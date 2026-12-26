@@ -20,10 +20,12 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface Reading {
@@ -86,7 +88,7 @@ object PhotoReader {
         val image = InputImage.fromBitmap(picture, 0)
         val inLatin = async { attempt("Latin") { latin.process(image) } }
         val inDevanagari = async { attempt("Devanagari") { devanagari.process(image) } }
-        val inCodes = async { attempt("QR") { codes.process(image) } }
+        val inCodes = async { readCodes(picture) }
         val text = inLatin.await()
         val found = inCodes.await()
         // Text in Latin letters and codes are read in any case. Devanagari joins when it's there.
@@ -103,11 +105,36 @@ object PhotoReader {
                         text.value?.let(::wordsOf).orEmpty(),
                         more.value?.let(::wordsOf).orEmpty(),
                     ),
-                    codes = found.value.orEmpty().mapNotNull(::codeOf),
+                    codes = found.value.orEmpty(),
                 ),
                 isWhole = more.value != null,
             )
         }
+    }
+
+    /**
+     * A sharp photo of a screen shows the screen's own dots, and those can hide a code. They blur
+     * away in a smaller copy, so that is tried when nothing is found.
+     */
+    private suspend fun readCodes(picture: Bitmap): Attempt<List<PhotoCode>> {
+        var copy = picture
+        var share = 1
+        while (true) {
+            val found = attempt("QR") { codes.process(InputImage.fromBitmap(copy, 0)) }
+            val read = found.value?.mapNotNull { codeOf(it, share) }
+                ?: return Attempt(null, found.isMissing)
+            if (read.isNotEmpty() || share == SMALLEST_SHARE) return Attempt(read)
+            share *= 2
+            copy = withContext(Dispatchers.Default) { halved(copy) } ?: return Attempt(read)
+        }
+    }
+
+    /** Null when it would get too small to read. */
+    private fun halved(picture: Bitmap): Bitmap? {
+        val width = picture.width / 2
+        val height = picture.height / 2
+        if (minOf(width, height) < SMALLEST_SIDE) return null
+        return Bitmap.createScaledBitmap(picture, width, height, true)
     }
 
     private class Attempt<T>(val value: T?, val isMissing: Boolean = false)
@@ -129,9 +156,10 @@ object PhotoReader {
             .addOnFailureListener { Log.w(TAG, "The readers can't be downloaded", it) }
     }
 
-    private fun codeOf(code: Barcode): PhotoCode? {
+    /** [share] is how many times smaller than the photo the picture was that [code] was read in. */
+    private fun codeOf(code: Barcode, share: Int): PhotoCode? {
         val text = code.rawValue?.takeIf { it.isNotBlank() } ?: return null
-        return quadOf(code.cornerPoints)?.let { PhotoCode(text, it) }
+        return quadOf(code.cornerPoints, share)?.let { PhotoCode(text, it) }
     }
 
     private fun wordsOf(text: Text): List<PhotoWord> =
@@ -141,9 +169,9 @@ object PhotoReader {
             }
         }
 
-    private fun quadOf(corners: Array<Point>?): Quad? {
+    private fun quadOf(corners: Array<Point>?, share: Int = 1): Quad? {
         if (corners?.size != 4) return null
-        val (a, b, c, d) = corners.map { Spot(it.x.toFloat(), it.y.toFloat()) }
+        val (a, b, c, d) = corners.map { Spot(it.x.toFloat() * share, it.y.toFloat() * share) }
         return Quad(a, b, c, d)
     }
 
@@ -156,4 +184,6 @@ object PhotoReader {
     private const val TAG = "PhotoReader"
     private const val DOWNLOAD_MS = 60_000L
     private const val RETRY_MS = 1_500L
+    private const val SMALLEST_SHARE = 4
+    private const val SMALLEST_SIDE = 200
 }

@@ -148,12 +148,17 @@ long-pressed, not before (`data/PhotoReader.kt`, `ui/viewer/text`).
 - On a word: the word is chosen. Keep the finger down and drag, or drag the two handles, to choose
   more, in reading order. Copy, Share and Select all float beside it. Line breaks are kept.
 - On a QR code: a card shows everything it says. A web address (http or https) can be opened or
-  copied; anything else only copied. Loupe never opens a link before showing all of it, and never
+  copied. A Wi-Fi code shows the network and its password, with Connect and Copy password (hidden in
+  Android's copy preview). Connect opens Android's own panel, which asks before it saves and joins, so
+  Loupe needs no Wi-Fi permission. Old WEP and company logins can't be joined that way and are only
+  copied, like anything else. Loupe never opens a link before showing all of it, and never
   opens one with spaces or invisible characters in it.
 - On neither: a short note says so. A wait of more than 0.4 seconds shows a note too.
 - The other buttons hide meanwhile. A tap, back or swiping to another photo puts it away; pinching and
   panning don't, and the marks stay on the photo.
 - Reads the Latin alphabet and Devanagari, up to 8 megapixels of the photo.
+- A sharp photo of a screen shows the screen's own dots, which hide a QR code from the reader. When no
+  code is found, it looks again at half and a quarter of the size.
 - ML Kit through Google Play services, which downloads what it needs once (on a phone where no other app
   has done so, the first long press waits for it and needs internet). Loupe itself has no internet
   permission: the manifest takes out the ones ML Kit's library asks for, and the service through

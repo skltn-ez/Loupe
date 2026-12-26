@@ -3,11 +3,15 @@ package com.sira.loupe.ui
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.wifi.WifiNetworkSuggestion
+import android.os.PersistableBundle
 import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -21,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.ViewerActions
+import com.sira.loupe.data.WifiLogin
 
 /**
  * Opens Android's share sheet for [items] with a read grant. [context] must be the
@@ -51,10 +56,30 @@ fun shareText(context: Context, text: String) {
     context.startActivity(Intent.createChooser(send, null))
 }
 
-/** Android itself shows what was copied. */
-fun copyText(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java)
-        .setPrimaryClip(ClipData.newPlainText("Loupe", text))
+/** Android itself shows what was copied, or only dots when [isSecret]. */
+fun copyText(context: Context, text: String, isSecret: Boolean = false) {
+    val clip = ClipData.newPlainText("Loupe", text)
+    if (isSecret) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
+
+/**
+ * Android's own panel that asks to save and join [wifi]. It must be started for a result:
+ * the panel shows which app is asking.
+ */
+fun joinWifi(wifi: WifiLogin): Intent {
+    val network = WifiNetworkSuggestion.Builder().setSsid(wifi.name).setIsHiddenSsid(wifi.isHidden)
+    wifi.password?.let {
+        if (wifi.isWpa3) network.setWpa3Passphrase(it) else network.setWpa2Passphrase(it)
+    }
+    return Intent(Settings.ACTION_WIFI_ADD_NETWORKS).putParcelableArrayListExtra(
+        Settings.EXTRA_WIFI_NETWORK_LIST,
+        arrayListOf(network.build()),
+    )
 }
 
 /** Opens [link] in the browser, or the app that handles it. False if there is none. */
