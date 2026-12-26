@@ -34,6 +34,9 @@ Android 13 or newer · [Build it yourself](#build)
   full resolution.
 - **Crop and straighten.** Crop, turn or tilt a photo or a video and save it as a copy. The original never
   changes. While zoomed, hold crop to get here.
+- **Copy text from photos.** Hold a word in a photo, drag to choose more, then copy or share it. Works
+  with Latin letters and Devanagari.
+- **QR codes.** Hold a QR code in a photo to see its full link, then open or copy it.
 - **Miniplayer.** Tap its button beside the seek bar and the video keeps playing while you browse the rest
   of the app. Pull its corner or pinch it to resize.
 - **Float over other apps.** Leave Loupe while a video plays and it carries on in a small window. Allow
@@ -49,7 +52,8 @@ Android 13 or newer · [Build it yourself](#build)
 
 ## Your photos stay yours
 
-Loupe does not ask for internet access. Favorites and settings are stored in the app.
+Loupe does not ask for internet access. Favorites and settings are stored in the app. Text and QR codes
+are read on your phone by Google Play services, which downloads what it needs for that once.
 
 ## Build
 
@@ -74,7 +78,7 @@ sh gradlew assembleRelease               # app/build/outputs/apk/release/
 
 ## Built with
 
-Kotlin, Jetpack Compose, Media3 ExoPlayer, Coil, Room and
+Kotlin, Jetpack Compose, Media3 ExoPlayer, Coil, Room, ML Kit and
 [Telephoto](https://github.com/saket/telephoto). The font is Albert Sans, under the
 [SIL Open Font License](docs/licenses/albert-sans-OFL.txt).
 

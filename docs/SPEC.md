@@ -12,7 +12,7 @@ Kotlin, Jetpack Compose (Material 3), single activity, Navigation Compose, ViewM
 StateFlow, coroutines, Coil 3 (incl. video frame thumbnails via `coil-video`; small ones come from
 Android's own thumbnails), Room
 (set up in phase 1; favorites land in phase 4), Media3 ExoPlayer (phase 3),
-saket/telephoto zoomable (phase 2). No Hilt — manual DI. minSdk 33, compile/targetSdk
+saket/telephoto zoomable (phase 2), ML Kit through Play services for text and QR codes. No Hilt — manual DI. minSdk 33, compile/targetSdk
 latest stable. All versions pinned in `gradle/libs.versions.toml`; agents must not
 upgrade them.
 
@@ -20,7 +20,7 @@ Package layout (`com.sira.loupe`):
 - `data/` — `MediaRepository` interface + MediaStore impl, models, pure grouping/sorting/formatting
 - `settings/` — the settings and how they are stored
 - `ui/` — one package per screen (`timeline`, `albums`, `album`, `viewer`, `settings`, `trash`,
-  `open`), plus `grid`, `selection`, `player`, `viewer/frame`, `theme` and `components`
+  `open`), plus `grid`, `selection`, `player`, `viewer/frame`, `viewer/text`, `theme` and `components`
 
 ## Screens
 Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid,
@@ -136,6 +136,23 @@ One pill at the bottom, the same place for photos and videos.
   video, and album.
 - Trash: MediaStore.createTrashRequest, then remove from pager. Android's own confirmation is
   the only one; Loupe adds none. Recoverable for 30 days.
+
+## Text and QR codes in photos
+Photos only: a long press on a video plays it at 2x. The whole photo is read on the phone when it is
+long-pressed, not before (`data/PhotoReader.kt`, `ui/viewer/text`).
+- On a word: the word is chosen. Keep the finger down and drag, or drag the two handles, to choose
+  more, in reading order. Copy, Share and Select all float beside it. Line breaks are kept.
+- On a QR code: a card shows everything it says. A web address (http or https) can be opened or
+  copied; anything else only copied. Loupe never opens a link before showing all of it, and never
+  opens one with spaces or invisible characters in it.
+- On neither: a short note says so. A wait of more than 0.4 seconds shows a note too.
+- The other buttons hide meanwhile. A tap, back or swiping to another photo puts it away; pinching and
+  panning don't, and the marks stay on the photo.
+- Reads the Latin alphabet and Devanagari, up to 8 megapixels of the photo.
+- ML Kit through Google Play services, which downloads what it needs once (on a phone where no other app
+  has done so, the first long press waits for it and needs internet). Loupe itself has no internet
+  permission: the manifest takes out the ones ML Kit's library asks for, and the service through
+  which it would send usage reports.
 
 ## Crop and rotate
 For photos and videos, from the crop button. While zoomed, a tap saves what is on screen as a new

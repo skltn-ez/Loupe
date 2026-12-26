@@ -10,6 +10,7 @@ import android.net.Uri
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,6 +33,9 @@ class CropPreview(val picture: Bitmap, val width: Int, val height: Int)
 object PhotoCutter {
 
     private const val PREVIEW_SIDE = 2048
+
+    /** Enough to read a page of small print, and little enough to do so quickly. */
+    private const val READING_PIXELS = 8_000_000f
 
     /** Null if the photo can't be read. */
     suspend fun preview(context: Context, uri: Uri): CropPreview? = withContext(Dispatchers.IO) {
@@ -98,6 +102,27 @@ object PhotoCutter {
             drawBitmap(photo, -cut.centerX, -cut.centerY, paint)
         }
         return copy
+    }
+
+    /** The photo at a size good for finding text in it. Null if it can't be read. */
+    suspend fun forReading(context: Context, uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            decode(context, uri) { decoder, info ->
+                // Its pixels are read, which hardware pictures don't allow.
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val width = info.size.width
+                val height = info.size.height
+                val share = sqrt(READING_PIXELS / (width.toFloat() * height))
+                if (share < 1f) {
+                    decoder.setTargetSize(
+                        (width * share).roundToInt().coerceAtLeast(1),
+                        (height * share).roundToInt().coerceAtLeast(1),
+                    )
+                }
+            }
+        } catch (_: OutOfMemoryError) {
+            null
+        }
     }
 
     /** The decoder also turns the photo the way its file says it was held. */
