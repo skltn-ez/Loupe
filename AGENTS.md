@@ -46,4 +46,5 @@ github.com/skltn-ez/Loupe, branch `main`, remote `origin` set.
 | io.coil-kt.coil3:coil-compose / coil-video | 3.2.0 |
 | androidx.room:room-ktx | 2.7.2 |
 | org.jetbrains.kotlinx:kotlinx-coroutines(-android) | 1.10.2 |
+| ML Kit text / Devanagari / barcode (Play services) | 19.0.2 / 16.0.2 / 18.3.1 |
 | junit | 4.13.2 |

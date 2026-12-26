@@ -1,6 +1,9 @@
 package com.sira.loupe.ui
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -40,6 +43,28 @@ fun shareMedia(context: Context, items: List<MediaItem>) {
         // A file opened from an app that lets Loupe view it but not pass it on.
         Toast.makeText(context, "This file can't be shared from here", Toast.LENGTH_LONG).show()
     }
+}
+
+/** Opens Android's share sheet for [text]. */
+fun shareText(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+/** Android itself shows what was copied. */
+fun copyText(context: Context, text: String) {
+    context.getSystemService(ClipboardManager::class.java)
+        .setPrimaryClip(ClipData.newPlainText("Loupe", text))
+}
+
+/** Opens [link] in the browser, or the app that handles it. False if there is none. */
+fun openLink(context: Context, link: String): Boolean = try {
+    context.startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE),
+    )
+    true
+} catch (_: ActivityNotFoundException) {
+    false
 }
 
 /**

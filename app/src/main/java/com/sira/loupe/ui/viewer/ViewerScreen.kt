@@ -88,6 +88,7 @@ import com.sira.loupe.data.CropPreview
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.PhotoCutter
+import com.sira.loupe.data.PhotoReader
 import com.sira.loupe.data.PhotoSaver
 import com.sira.loupe.data.VideoCutter
 import com.sira.loupe.data.ViewerItems
@@ -104,8 +105,11 @@ import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.player.PlaybackMath.Drag
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.detectVideoGestures
+import com.sira.loupe.ui.copyText
+import com.sira.loupe.ui.openLink
 import com.sira.loupe.ui.settings.rotationIconId
 import com.sira.loupe.ui.shareMedia
+import com.sira.loupe.ui.shareText
 import com.sira.loupe.ui.theme.LocalGrowOrigins
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
@@ -117,6 +121,8 @@ import com.sira.loupe.ui.viewer.frame.FrameMath
 import com.sira.loupe.ui.viewer.frame.FrameView
 import com.sira.loupe.ui.viewer.frame.LockMenu
 import com.sira.loupe.ui.viewer.frame.VideoFrameState
+import com.sira.loupe.ui.viewer.text.ReaderLayer
+import com.sira.loupe.ui.viewer.text.ReaderState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
@@ -628,6 +634,25 @@ private fun ViewerPager(
         }
     }
 
+    // ---- text and QR codes in a photo ----
+    val haptics = LocalHapticFeedback.current
+    val reader = remember(pagerState, context) {
+        ReaderState(
+            scope = scope,
+            photoOnPage = { zoomStates[pagerState.currentPage]?.transformedContentBounds },
+            read = { uri, onDownload -> PhotoReader.read(context, Uri.parse(uri), onDownload) },
+            onFound = {
+                savedPhoto = null
+                toast = null
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            onNothing = { toast = ViewerToast(it, R.drawable.ic_info) },
+        )
+    }
+    val shownUri = items.getOrNull(pagerState.currentPage)?.contentUri
+    LaunchedEffect(reader, shownUri, pagerState.isScrollInProgress) { reader.dismiss() }
+
+    BackHandler(enabled = reader.isActive) { reader.dismiss() }
     BackHandler(enabled = lockMenuOpen) { lockMenuOpen = false }
     BackHandler(enabled = editingFrame) { currentFrame?.let { stopFraming(it, lock = false) } }
 
@@ -637,6 +662,7 @@ private fun ViewerPager(
         overlay = {
             AnimatedVisibility(
                 visible = controlsVisible && !playback.boosted && !editingFrame && !cropping &&
+                    !reader.isActive &&
                     !playback.isFloating && !playback.isStartingToFloat,
                 modifier = Modifier.fillMaxSize(),
                 enter = Motion.fadeEnter,
@@ -827,6 +853,24 @@ private fun ViewerPager(
                     onSave = { saveCrop(cropItem, cropState) },
                 )
             }
+            ReaderLayer(
+                state = reader,
+                onCopy = { text ->
+                    copyText(context, text)
+                    reader.dismiss()
+                },
+                onShare = { text ->
+                    shareText(context, text)
+                    reader.dismiss()
+                },
+                onOpen = { link ->
+                    if (openLink(context, link)) {
+                        reader.dismiss()
+                    } else {
+                        toast = ViewerToast("No app here can open this link", R.drawable.ic_close)
+                    }
+                },
+            )
             LockMenu(
                 visible = lockMenuOpen,
                 onDismiss = { lockMenuOpen = false },
@@ -843,10 +887,11 @@ private fun ViewerPager(
                 },
             )
             ViewerToastPill(
-                toast = toast ?: copyProgress?.let {
-                    // In steps, so that a screen reader isn't talking all the time.
-                    ViewerToast("Saving a copy, ${it / 10 * 10}%", R.drawable.ic_crop)
-                },
+                toast = toast ?: reader.note?.let { ViewerToast(it, R.drawable.ic_info) }
+                    ?: copyProgress?.let {
+                        // In steps, so that a screen reader isn't talking all the time.
+                        ViewerToast("Saving a copy, ${it / 10 * 10}%", R.drawable.ic_crop)
+                    },
                 onGone = { toast = null },
             )
             SavedPhotoNote(
@@ -903,7 +948,8 @@ private fun ViewerPager(
                     item = item,
                     page = page,
                     zoomStates = zoomStates,
-                    onSingleTap = onSingleTap,
+                    reader = reader,
+                    onSingleTap = { if (!reader.dismiss()) onSingleTap() },
                     onShown = { onPictureShown(item) },
                 )
             }
@@ -953,6 +999,7 @@ private fun PhotoPage(
     item: MediaItem,
     page: Int,
     zoomStates: MutableMap<Int, ZoomableState>,
+    reader: ReaderState,
     onSingleTap: () -> Unit,
     /** There is a picture on the page, if only a small one at first. */
     onShown: () -> Unit,
@@ -971,12 +1018,16 @@ private fun PhotoPage(
         zoomStates[page] = zoomableState
     }
 
+    val reach = with(LocalDensity.current) { TEXT_REACH.toPx() }
     ZoomableAsyncImage(
         model = rememberFullPicture(item),
         state = imageState,
         contentDescription = null,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(with(reader) { Modifier.readerGestures() }),
         onClick = { onSingleTap() },
+        onLongClick = { at -> reader.press(item.contentUri, at, reach) },
         onDoubleClick = { state, centroid ->
             scope.launch {
                 val zoomed = (state.zoomFraction ?: 0f) > ZOOM_EPSILON
@@ -1162,6 +1213,9 @@ private fun videoAspect(item: MediaItem): Float =
     } else {
         16f / 9f
     }
+
+/** How far beside a word or QR code a long press still counts as on it. */
+private val TEXT_REACH = 16.dp
 
 /** Longest side of the picture that a video is cropped on. */
 private const val CROP_PREVIEW_SIDE = 2048f
