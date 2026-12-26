@@ -80,7 +80,6 @@ import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.photoEdge
 import com.sira.loupe.ui.components.topEdgeFade
 import com.sira.loupe.ui.grid.MosaicLayout
-import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
@@ -423,7 +422,7 @@ private fun SegmentText(text: String) {
     Text(
         text = text,
         style = LoupeType.button,
-        color = GlassInk,
+        color = LocalSkin.current.glassInk,
         modifier = Modifier.clearAndSetSemantics {},
     )
 }

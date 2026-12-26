@@ -34,8 +34,7 @@ import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.sira.loupe.ui.theme.GlassFill
-import com.sira.loupe.ui.theme.GlassRim
+import com.sira.loupe.ui.theme.LocalSkin
 import kotlin.math.ceil
 
 /**
@@ -65,7 +64,7 @@ private val ShadowColor = Color.Black.copy(alpha = 0.5f)
 fun Modifier.frostSource(state: FrostState): Modifier = this then FrostSourceElement(state)
 
 /**
- * Clear light glass in [shape], or the screen's [LocalPlate], for text and icons in [pillInk].
+ * Clear glass in the theme's colors in [shape], or the screen's [LocalPlate], for text and icons in [pillInk].
  * [fill] replaces it with a flat color.
  */
 @Composable
@@ -79,18 +78,19 @@ fun Modifier.frosted(shape: Shape, fill: Color? = null): Modifier {
         shadow(8.dp, shape, ambientColor = ShadowColor, spotColor = ShadowColor)
             .then(FrostedElement(frost))
     }
-    return glass.background(GlassFill).border(1.5.dp, GlassRim, shape)
+    val skin = LocalSkin.current
+    return glass.background(skin.glass).border(1.5.dp, skin.glassRim, shape)
 }
 
 /** How far each step of [selectedOnGlass]'s dark edge reaches, in dp, and how dark it is. */
 private val EdgeSteps = listOf(2.6f to 0.035f, 1.5f to 0.05f, 0.7f to 0.11f)
 
 /**
- * The solid white pill of the selected choice on glass. Its soft dark edge keeps it apart when
- * the glass itself is almost white, over pale photos. The edge is three flat shapes, not a
+ * The solid pill of the selected choice on glass, in [color]. Its soft dark edge keeps it apart
+ * when the glass gets much the same color from the photos behind it. The edge is three flat shapes, not a
  * blurred shadow, because the pill changes size while it moves.
  */
-fun Modifier.selectedOnGlass(): Modifier = drawBehind {
+fun Modifier.selectedOnGlass(color: Color): Modifier = drawBehind {
     for ((reach, alpha) in EdgeSteps) {
         val spread = reach.dp.toPx()
         drawRoundRect(
@@ -100,7 +100,7 @@ fun Modifier.selectedOnGlass(): Modifier = drawBehind {
             cornerRadius = CornerRadius(size.height / 2 + spread),
         )
     }
-    drawRoundRect(Color.White, cornerRadius = CornerRadius(size.height / 2))
+    drawRoundRect(color, cornerRadius = CornerRadius(size.height / 2))
 }
 
 // Not a data class: its generated copy() crashes the Compose lint check.

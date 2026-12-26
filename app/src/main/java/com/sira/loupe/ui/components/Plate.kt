@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
 import com.sira.loupe.ui.theme.GlassInk
+import com.sira.loupe.ui.theme.LocalSkin
 
 /** Plain, nearly solid pills with thin icons, in place of glass. */
 @Immutable
@@ -22,7 +23,7 @@ val LocalPlate = compositionLocalOf<Plate?> { null }
 /** Text and icons on a pill: on glass, a plate or a [fill] of its own. */
 @Composable
 fun pillInk(fill: Color? = null): Color =
-    if (fill == null) LocalPlate.current?.ink ?: GlassInk else GlassInk
+    if (fill == null) LocalPlate.current?.ink ?: LocalSkin.current.glassInk else GlassInk
 
 /** The same drawing with lines [width] wide. */
 internal fun ImageVector.withLines(width: Float): ImageVector = ImageVector.Builder(

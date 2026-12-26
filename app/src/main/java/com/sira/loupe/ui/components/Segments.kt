@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
 
 /** A choice between a few options, with one pill that springs to the selected one. */
@@ -32,7 +33,7 @@ fun Segments(
     modifier: Modifier = Modifier,
     /** Flat color for a control on a card; null for glass on a photo. */
     track: Color? = null,
-    /** The selected option on a flat [track]; on glass it is always white. */
+    /** The selected option on a flat [track]; on glass it is the theme's own. */
     pill: Color = Color.White,
     label: (Int) -> String,
     cell: @Composable (index: Int, selected: Boolean) -> Unit,
@@ -54,7 +55,7 @@ fun Segments(
                 .size(cellWidth, 44.dp)
                 .then(
                     if (track == null) {
-                        Modifier.selectedOnGlass()
+                        Modifier.selectedOnGlass(LocalSkin.current.glassSelected)
                     } else {
                         Modifier.background(pill, PillShape)
                     },
