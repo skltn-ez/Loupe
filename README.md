@@ -26,17 +26,19 @@ Android 13 or newer · [Build it yourself](#build)
   to jump through months and years, or tap the pill above the tabs to go back to the top.
 - **Photo strip.** Small pictures under the one you are viewing show what comes before and after. Drag
   or tap them to go further.
-- **Play.** Hold anywhere on a video for 2x, or pick 0.5x, 1x, 1.5x or 2x. Skip 10 seconds, or
-  hold the skip buttons for the previous or next video. Mute, and lock the rotation.
+- **Play.** Hold anywhere on a video for 2x. Skip 10 seconds, or hold the skip buttons for the previous
+  or next video. Mute, and lock the rotation.
 - **Lock the frame.** Keep a video on one part of the picture, in the shape you want. Loupe remembers it
   for that video and never changes the file. Double-tap to see the whole picture.
-- **Save a frame.** Turn the part of the video you see into a photo, at the video's own resolution.
-- **Crop and straighten.** Crop, turn or tilt a photo and save it as a copy. The original never changes.
+- **Save what you see.** Zoom in on a photo or video and tap crop. That part is saved as a new photo at
+  full resolution.
+- **Crop and straighten.** Crop, turn or tilt a photo or a video and save it as a copy. The original never
+  changes. While zoomed, hold crop to get here.
 - **Copy text from photos.** Hold a word in a photo, drag to choose more, then copy or share it. Works
   with Latin letters and Devanagari.
 - **QR codes.** Hold a QR code in a photo to see its full link, then open or copy it.
-- **Miniplayer.** Swipe a video up and it keeps playing while you browse the rest of the app. Swipe down
-  to close it.
+- **Miniplayer.** Tap its button beside the seek bar and the video keeps playing while you browse the rest
+  of the app. Pull its corner or pinch it to resize.
 - **Float over other apps.** Leave Loupe while a video plays and it carries on in a small window. Allow
   "Float over other apps" in Settings for Loupe's own window, or Android's picture-in-picture is used.
 - **Pick several.** Long-press and drag, then share, favorite or trash them together.

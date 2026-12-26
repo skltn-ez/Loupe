@@ -50,6 +50,9 @@ class Opening(
     /** The viewer has a picture of its own in place. */
     var isShown by mutableStateOf(false)
 
+    /** The dark ground hides all that is below. Until then the viewer would show through it. */
+    var isCovering by mutableStateOf(false)
+
     companion object {
         /** Null if there is nothing to show on the way. */
         fun of(context: Context, item: MediaItem, tile: Rect?, part: FrameRect?): Opening? {
@@ -78,7 +81,8 @@ fun OpeningOverlay(opening: Opening, onDone: () -> Unit) {
     LaunchedEffect(opening) {
         // The frame that builds the viewer takes long. Starting after it skips nothing.
         withFrameNanos {}
-        grown.animateTo(1f, Motion.open)
+        grown.animateTo(1f, Motion.open) { if (value >= DARK_AT) opening.isCovering = true }
+        opening.isCovering = true
         withTimeoutOrNull(LONGEST_WAIT_MS) { snapshotFlow { opening.isShown }.first { it } }
         alpha.animateTo(0f, Motion.openDone)
         currentOnDone()
@@ -104,7 +108,7 @@ fun OpeningOverlay(opening: Opening, onDone: () -> Unit) {
         val whole = FrameMath.mix(FrameMath.covering(aspect, tile), end, share)
         val seen = FrameMath.mix(tile, FrameMath.part(opening.part, end), share)
 
-        drawRect(Color.Black, alpha = (share * 2f).coerceIn(0f, 1f))
+        drawRect(Color.Black, alpha = (share / DARK_AT).coerceIn(0f, 1f))
         clipRect(seen.left, seen.top, seen.left + seen.width, seen.top + seen.height) {
             withTransform({
                 translate(whole.left, whole.top)
@@ -114,4 +118,6 @@ fun OpeningOverlay(opening: Opening, onDone: () -> Unit) {
     }
 }
 
+/** How far it has grown when the ground is fully dark. */
+private const val DARK_AT = 0.5f
 private const val LONGEST_WAIT_MS = 1_500L
