@@ -35,6 +35,8 @@ object Motion {
     val frame = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
     val open = spring<Float>(dampingRatio = 0.95f, stiffness = 380f, visibilityThreshold = 0.002f)
     val openDone = spring<Float>(dampingRatio = 1f, stiffness = 1100f)
+    val cardAway = spring<Float>(dampingRatio = 1f, stiffness = 260f, visibilityThreshold = 60f)
+    val cardBack = spring<Float>(dampingRatio = 0.82f, stiffness = 480f, visibilityThreshold = 0.002f)
     val cropControls = spring<Float>(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.002f)
 
     // Viewer controls.

@@ -74,6 +74,8 @@ import com.sira.loupe.ui.album.AlbumScreen
 import com.sira.loupe.ui.album.AlbumViewModel
 import com.sira.loupe.ui.albums.AlbumsScreen
 import com.sira.loupe.ui.albums.AlbumsViewModel
+import com.sira.loupe.ui.cleanup.CleanUpScreen
+import com.sira.loupe.ui.cleanup.CleanUpViewModel
 import com.sira.loupe.ui.components.FloatingNavBar
 import com.sira.loupe.ui.components.LocalFrost
 import com.sira.loupe.ui.components.LoupeTabs
@@ -302,6 +304,7 @@ private const val PREVIEW_ITEMS = 13
 private const val SETTINGS_ROUTE = "settings"
 private const val APPEARANCE_ROUTE = "appearance"
 private const val TRASH_ROUTE = "trash"
+private const val CLEAN_UP_ROUTE = "cleanup/{source}"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
@@ -394,6 +397,10 @@ private fun LoupeNavHost(
         navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true }
     }
 
+    fun openCleanUp(source: String) {
+        navController.navigate("cleanup/$source") { launchSingleTop = true }
+    }
+
     fun setPhotoSize(size: PhotoSize) = settingsStore.update { it.copy(photoSize = size) }
     val repository = (context.applicationContext as LoupeApp).repository
 
@@ -433,6 +440,7 @@ private fun LoupeNavHost(
                 onOpenItem = { item, from -> openViewer("all", item, from, viewModel.state.value.items) },
                 onOpenSettings = ::openSettings,
                 onPhotoSize = ::setPhotoSize,
+                onCleanUp = { openCleanUp("all") },
                 returnKey = "all",
                 navFeed = navFeed,
             )
@@ -468,6 +476,7 @@ private fun LoupeNavHost(
                 onOpenItem = { item, from -> openViewer("videos", item, from, viewModel.state.value.items) },
                 onOpenSettings = ::openSettings,
                 onPhotoSize = ::setPhotoSize,
+                onCleanUp = { openCleanUp("videos") },
                 returnKey = "videos",
                 navFeed = navFeed,
             )
@@ -493,6 +502,7 @@ private fun LoupeNavHost(
                     openViewer("album-$albumId", item, from, items)
                 },
                 onPhotoSize = ::setPhotoSize,
+                onCleanUp = { openCleanUp("album-$albumId") },
                 returnKey = "album-$albumId",
             )
         }
@@ -552,6 +562,27 @@ private fun LoupeNavHost(
                 },
             )
             TrashScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+        }
+        composable(
+            route = CLEAN_UP_ROUTE,
+            arguments = listOf(navArgument("source") { type = NavType.StringType }),
+            enterTransition = { Motion.growEnter(GrowOrigin.Center) },
+            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+        ) { backStackEntry ->
+            val source = backStackEntry.arguments?.getString("source") ?: "all"
+            val decisionStore = (context.applicationContext as LoupeApp).decisionStore
+            val viewModel: CleanUpViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry,
+                factory = viewModelFactory {
+                    initializer { CleanUpViewModel(repository, decisionStore, source) }
+                },
+            )
+            CleanUpScreen(
+                viewModel = viewModel,
+                // Only this one, to zoom or play it; the others have their turn here.
+                onOpenItem = { item -> openViewer(source, item, GrowOrigin.Center, listOf(item)) },
+                onBack = { navController.popBackStack() },
+            )
         }
         composable(
             route = VIEWER_ROUTE,

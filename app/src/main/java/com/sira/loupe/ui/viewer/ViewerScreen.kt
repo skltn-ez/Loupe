@@ -1017,7 +1017,7 @@ private fun rememberFittedZoomState(): ZoomableState {
 
 /** The picture itself, with its thumbnail in its place until it has loaded. */
 @Composable
-private fun rememberFullPicture(item: MediaItem): ImageRequest {
+internal fun rememberFullPicture(item: MediaItem): ImageRequest {
     val context = LocalContext.current
     return remember(context, item.contentUri) {
         ImageRequest.Builder(context)

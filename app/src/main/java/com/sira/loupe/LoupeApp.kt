@@ -2,6 +2,7 @@ package com.sira.loupe
 
 import android.app.Application
 import androidx.room.Room
+import com.sira.loupe.data.DecisionStore
 import com.sira.loupe.data.FrameStore
 import com.sira.loupe.data.MediaRepository
 import com.sira.loupe.data.MediaStoreRepository
@@ -23,6 +24,10 @@ class LoupeApp : Application() {
 
     val frameStore: FrameStore by lazy {
         FrameStore(getSharedPreferences("frames", MODE_PRIVATE))
+    }
+
+    val decisionStore: DecisionStore by lazy {
+        DecisionStore(getSharedPreferences("cleanup", MODE_PRIVATE))
     }
 
     val repository: MediaRepository by lazy {

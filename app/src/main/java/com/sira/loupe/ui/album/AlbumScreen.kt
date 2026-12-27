@@ -41,6 +41,7 @@ fun AlbumScreen(
     onBack: () -> Unit,
     onOpenItem: (MediaItem, GrowOrigin) -> Unit,
     onPhotoSize: (PhotoSize) -> Unit,
+    onCleanUp: () -> Unit,
     returnKey: String,
     modifier: Modifier = Modifier,
 ) {
@@ -78,6 +79,7 @@ fun AlbumScreen(
             AlbumTitle(
                 title = album.name,
                 hidden = selection.isActive,
+                onCleanUp = onCleanUp.takeIf { items.isNotEmpty() },
                 summary = when {
                     items.isEmpty() -> ""
                     album.isRecent -> "Last ${MediaGrouper.RECENT_DAYS} days, ${Labels.summary(items)}"
