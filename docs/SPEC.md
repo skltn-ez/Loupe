@@ -20,7 +20,7 @@ Package layout (`com.sira.loupe`):
 - `data/` — `MediaRepository` interface + MediaStore impl, models, pure grouping/sorting/formatting
 - `settings/` — the settings and how they are stored
 - `ui/` — one package per screen (`timeline`, `albums`, `album`, `viewer`, `settings`, `trash`,
-  `open`), plus `grid`, `selection`, `player`, `viewer/frame`, `viewer/text`, `theme` and `components`
+  `open`, `cleanup`), plus `grid`, `selection`, `player`, `viewer/frame`, `viewer/text`, `theme` and `components`
 
 ## Screens
 Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid,
@@ -35,6 +35,7 @@ Viewer, Settings, Appearance and Trash:
 6. Settings — opened by the gear beside each tab's title. See "Settings".
 7. Appearance — opened from settings. See "Settings".
 8. Trash — opened from settings. See "Trash".
+9. Clean up — opened by the cards button beside the title of Pictures, Videos and albums. See "Clean up".
 
 The title of a tab, album or page, with what is in it below, scrolls away with the content.
 The back button stays in place.
@@ -191,6 +192,20 @@ photo at full resolution instead, and holding the button opens this screen. The 
   trash (one system confirmation, up to 2000).
 - Back or close ends it; so does favoriting or trashing. Sharing keeps the picks.
 - The logic is in `ui/selection` and knows nothing about the grid's layout.
+
+## Clean up
+Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`, `ui/cleanup`).
+- One big card with the whole photo, or a still of the video, on it. Swipe right to keep, left to
+  delete. Past a quarter of the width, or with a flick, letting go decides; a flick back takes it back. A
+  "Keep" or "Delete" label shows which it will be. The next card comes up from below.
+- Buttons below do the same: Delete, Undo, Keep. Undo goes back one by one to where this visit began.
+- A tap on the card opens that item in the viewer, to zoom or play it.
+- Nothing moves while swiping. The button at the top right counts what is to be deleted and opens
+  the list; a tap there keeps an item after all. "Move to trash" then asks Android once for all of
+  them (up to 2000). The list also shows after the last card, and on the way out if it isn't empty.
+- Every choice is remembered (SharedPreferences), also for the list when leaving without trashing.
+  Kept items don't come up again, in any tab or album, until "Go through them again" there. An edited
+  file, or another one under the same id, is asked about again.
 
 ## Trash
 Everything Android still has in its trash, last trashed first, in the same grid as an album,

@@ -1,6 +1,7 @@
 package com.sira.loupe.ui.components
 
 import android.provider.Settings
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,6 +79,8 @@ fun TabTitle(
     onOpenSettings: () -> Unit,
     /** While the selection header is in its place. */
     hidden: Boolean = false,
+    /** Null leaves its button out. */
+    onCleanUp: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -95,40 +98,56 @@ fun TabTitle(
             )
             Text(text = summary, style = LoupeType.count, color = LocalSkin.current.quiet)
         }
-        PillIconButton(
-            icon = loupeIcon(R.drawable.ic_gear),
-            contentDescription = "Settings",
-            onClick = onOpenSettings,
-            // Level with the title.
-            modifier = Modifier.offset(y = (-5).dp),
-            size = 48.dp,
-            iconSize = 22.dp,
-            tint = LocalSkin.current.text,
-            fill = Color.Transparent,
-        )
+        if (onCleanUp != null) TitleButton(R.drawable.ic_cards, "Clean up", onCleanUp)
+        TitleButton(R.drawable.ic_gear, "Settings", onOpenSettings)
     }
+}
+
+/** An icon at the end of a title, without a pill of its own. */
+@Composable
+private fun TitleButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    PillIconButton(
+        icon = loupeIcon(icon),
+        contentDescription = label,
+        onClick = onClick,
+        // Level with the title.
+        modifier = Modifier.offset(y = (-5).dp),
+        size = 48.dp,
+        iconSize = 22.dp,
+        tint = LocalSkin.current.text,
+        fill = Color.Transparent,
+    )
 }
 
 /** Title of an album or the trash, beside the floating back button. */
 @Composable
-fun AlbumTitle(title: String, summary: String, hidden: Boolean = false) {
-    Column(
+fun AlbumTitle(
+    title: String,
+    summary: String,
+    hidden: Boolean = false,
+    /** Null leaves its button out. */
+    onCleanUp: (() -> Unit)? = null,
+) {
+    Row(
         modifier = Modifier
             .hiddenIf(hidden)
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 74.dp, end = 16.dp, bottom = 14.dp)
+            .padding(start = 74.dp, end = if (onCleanUp == null) 16.dp else 3.dp, bottom = 14.dp)
             .heightIn(min = 50.dp),
     ) {
-        Text(
-            text = title,
-            style = LoupeType.albumTitle,
-            color = LocalSkin.current.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(text = summary, style = LoupeType.count, color = LocalSkin.current.quiet)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = LoupeType.albumTitle,
+                color = LocalSkin.current.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(text = summary, style = LoupeType.count, color = LocalSkin.current.quiet)
+        }
+        if (onCleanUp != null) TitleButton(R.drawable.ic_cards, "Clean up", onCleanUp)
     }
 }
 

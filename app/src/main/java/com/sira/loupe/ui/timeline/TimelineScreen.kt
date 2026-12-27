@@ -45,6 +45,7 @@ fun TimelineScreen(
     onOpenItem: (MediaItem, GrowOrigin) -> Unit,
     onOpenSettings: () -> Unit,
     onPhotoSize: (PhotoSize) -> Unit,
+    onCleanUp: () -> Unit,
     returnKey: String,
     navFeed: NavScrollFeed,
     modifier: Modifier = Modifier,
@@ -87,7 +88,15 @@ fun TimelineScreen(
             videosOnly -> Labels.videos(state.items.size)
             else -> Labels.summary(state.items)
         }
-        val tabTitle = @Composable { TabTitle(title, summary, onOpenSettings, hidden = selection.isActive) }
+        val tabTitle = @Composable {
+            TabTitle(
+                title = title,
+                summary = summary,
+                onOpenSettings = onOpenSettings,
+                hidden = selection.isActive,
+                onCleanUp = onCleanUp.takeIf { state.items.isNotEmpty() },
+            )
+        }
         when {
             state.isLoading -> tabTitle()
             state.entries.isEmpty() -> {
