@@ -141,15 +141,16 @@ fun CleanUpScreen(
                                 text = if (hasKept) "You kept everything here" else "Nothing here yet",
                                 icon = loupeIcon(if (hasKept) R.drawable.ic_check else R.drawable.ic_image),
                             )
-                        }
-                        if (hasKept) {
-                            PrimaryButton(
-                                text = "Go through them again",
-                                onClick = viewModel::startOver,
-                                modifier = Modifier
-                                    .align(Alignment.CenterHorizontally)
-                                    .padding(bottom = 20.dp),
-                            )
+                            // Away from where Keep was, for the finger that is still tapping it.
+                            if (hasKept) {
+                                PrimaryButton(
+                                    text = "Go through them again",
+                                    onClick = viewModel::startOver,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(top = 210.dp),
+                                )
+                            }
                         }
                     } else {
                         CardStack(
