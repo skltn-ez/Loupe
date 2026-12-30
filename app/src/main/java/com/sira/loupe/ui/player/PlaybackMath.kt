@@ -73,13 +73,6 @@ object PlaybackMath {
         return edge * (1f + (outX * width + outY * height) / diagonal).coerceAtLeast(0f)
     }
 
-    /** How long a thrown miniplayer carries on at the speed it was let go with, in seconds. */
-    private const val CARRY_S = 0.25f
-
-    /** Where a miniplayer let go at [at] with [velocity] per second ends, between 0 and [room]. */
-    fun landing(at: Float, velocity: Float, room: Float): Float =
-        (at + velocity * CARRY_S).coerceIn(0f, room.coerceAtLeast(0f))
-
     /** Tapping the resize button: larger each time, then back to the normal size. */
     fun nextEdge(edge: Float, largest: Float): Float =
         if (edge >= largest * 0.98f) min(MINI_EDGE, largest) else min(edge * 1.4f, largest)
