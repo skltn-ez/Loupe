@@ -23,6 +23,12 @@ object NavBarMath {
     const val TOP_BUTTON_WIDTH_DP = 45f
     const val TOP_BUTTON_HEIGHT_DP = 31f
 
+    /** The bar's size while the tab under it scrolls. */
+    const val SCROLL_SCALE = 0.9f
+
+    /** Stays small this long after a scroll, so quick flicks in a row don't make it pump. */
+    const val GROW_BACK_DELAY_MS = 150L
+
     // ---- layout ----
 
     fun slotForScreenWidth(screenWidthDp: Float, tabCount: Int = TAB_COUNT): Float =
@@ -30,6 +36,10 @@ object NavBarMath {
 
     fun barWidthDp(slot: Float, tabCount: Int = TAB_COUNT): Float =
         slot * tabCount + 2 * PAD_DP
+
+    /** How far the bar's top edge comes down when it shrinks around its middle. */
+    fun topEdgeDropDp(scale: Float, barHeight: Float = HEIGHT_DP): Float =
+        barHeight * (1f - scale) / 2f
 
     // ---- lens geometry ----
 

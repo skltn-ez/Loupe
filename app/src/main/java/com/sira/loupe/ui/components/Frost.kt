@@ -220,14 +220,29 @@ private class FrostedNode(var state: FrostState) :
         return source.localPositionOf(pill, Offset.Zero)
     }
 
+    /** The pill's size in the source against its own, so the blur stays put while the pill shrinks. */
+    private fun pillScaleInSource(offset: Offset): Float {
+        val source = state.coordinates?.takeIf { it.isAttached } ?: return 1f
+        val pill = coordinates?.takeIf { it.isAttached } ?: return 1f
+        val width = pill.size.width.toFloat()
+        if (width == 0f) return 1f
+        val right = source.localPositionOf(pill, Offset(width, 0f)).x - offset.x
+        return (right / width).takeIf { it > 0f } ?: 1f
+    }
+
     override fun ContentDrawScope.draw() {
         val blurred = state.layer
         state.position
         offset = offsetInSource()
         if (blurred != null && offset != Offset.Unspecified) {
+            val pillScale = pillScaleInSource(offset)
             clipRect {
-                translate(-offset.x, -offset.y) {
-                    scale(1f / BLUR_SCALE, 1f / BLUR_SCALE, pivot = Offset.Zero) {
+                translate(-offset.x / pillScale, -offset.y / pillScale) {
+                    scale(
+                        1f / (BLUR_SCALE * pillScale),
+                        1f / (BLUR_SCALE * pillScale),
+                        pivot = Offset.Zero,
+                    ) {
                         drawLayer(blurred)
                     }
                 }

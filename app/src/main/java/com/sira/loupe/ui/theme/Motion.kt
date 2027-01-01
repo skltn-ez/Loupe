@@ -26,6 +26,7 @@ object Motion {
     val switch = spring<Float>(dampingRatio = 0.7f, stiffness = 700f)
     val doubleTapZoom = spring<Float>(dampingRatio = 0.88f, stiffness = 460f)
     val navLens = spring<Float>(dampingRatio = 0.73f, stiffness = 420f)
+    val navShrink = spring<Float>(dampingRatio = 0.75f, stiffness = 380f, visibilityThreshold = 0.001f)
     val photoSize = spring<Float>(dampingRatio = 1f, stiffness = 480f, visibilityThreshold = 0.002f)
     val menu = spring<Float>(dampingRatio = 0.8f, stiffness = 700f)
     val sheet = spring<Float>(dampingRatio = 0.86f, stiffness = 520f)
