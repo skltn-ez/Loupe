@@ -3,54 +3,92 @@ package com.sira.loupe.data
 import android.content.SharedPreferences
 import androidx.core.content.edit
 
+/** What was chosen for one item while cleaning up: keep it, trash it, or move it to an album. */
+sealed interface Choice {
+    data object Keep : Choice
+    data object Trash : Choice
+    data class Move(val to: FolderPlace) : Choice
+}
+
 /**
  * What was chosen for one item while cleaning up. [size] and [modifiedAt] tell its file from
  * another one that Android later gives the same id.
  */
-data class Decision(val keep: Boolean, val size: Long?, val modifiedAt: Long?)
+data class Decision(val choice: Choice, val size: Long?, val modifiedAt: Long?)
 
 /** Items split by what was chosen for them, each in the order they came in. */
 data class Piles(
     val waiting: List<MediaItem> = emptyList(),
     val toTrash: List<MediaItem> = emptyList(),
     val kept: List<MediaItem> = emptyList(),
+    val toMove: Map<FolderPlace, List<MediaItem>> = emptyMap(),
 )
 
-/** Pure logic of cleaning up: going through items one by one, to keep or to trash. */
+/** Pure logic of cleaning up: going through items one by one, to keep, trash or move. */
 object CleanUp {
 
-    fun decision(item: MediaItem, keep: Boolean) =
-        Decision(keep, item.file?.size, item.file?.modifiedAt)
+    fun decision(item: MediaItem, choice: Choice) =
+        Decision(choice, item.file?.size, item.file?.modifiedAt)
 
-    /** [decisions] are by [Favorites.keyFor]. One made for another file, or before an edit, doesn't count. */
+    /**
+     * [decisions] are by [Favorites.keyFor]. One made for another file, or before an edit, doesn't
+     * count. A move to the place the item is in already counts as kept.
+     */
     fun split(items: List<MediaItem>, decisions: Map<Long, Decision>): Piles {
         val waiting = mutableListOf<MediaItem>()
         val toTrash = mutableListOf<MediaItem>()
         val kept = mutableListOf<MediaItem>()
+        val toMove = mutableMapOf<FolderPlace, MutableList<MediaItem>>()
         for (item in items) {
             val made = decisions[Favorites.keyFor(item)]
             when {
-                made == null || made != decision(item, made.keep) -> waiting += item
-                made.keep -> kept += item
-                else -> toTrash += item
+                made == null || made != decision(item, made.choice) -> waiting += item
+                made.choice == Choice.Trash -> toTrash += item
+                made.choice is Choice.Move && made.choice.to != item.place ->
+                    toMove.getOrPut(made.choice.to) { mutableListOf() } += item
+                else -> kept += item
             }
         }
-        return Piles(waiting, toTrash, kept)
+        return Piles(waiting, toTrash, kept, toMove)
     }
 
-    fun encode(decision: Decision): String =
-        listOf(if (decision.keep) KEEP else TRASH, decision.size, decision.modifiedAt)
-            .joinToString(",") { it?.toString().orEmpty() }
+    /** Keep and trash as "keep,size,modified"; a move as "move,size,modified,volume,path". */
+    fun encode(decision: Decision): String {
+        val (kind, place) = when (val choice = decision.choice) {
+            Choice.Keep -> KEEP to emptyList<String>()
+            Choice.Trash -> TRASH to emptyList<String>()
+            is Choice.Move -> MOVE to listOf(choice.to.volume, choice.to.path)
+        }
+        val head = listOf(kind, decision.size?.toString().orEmpty(), decision.modifiedAt?.toString().orEmpty())
+        return (head + place).joinToString(",")
+    }
 
-    /** Null for anything that isn't a decision. */
+    /** Null for anything that isn't a decision. The path of a move may contain commas. */
     fun decode(text: String): Decision? {
-        val parts = text.split(",")
-        if (parts.size != 3 || parts[0] !in setOf(KEEP, TRASH)) return null
-        return Decision(parts[0] == KEEP, parts[1].toLongOrNull(), parts[2].toLongOrNull())
+        val parts = text.split(",", limit = MAX_PARTS)
+        if (parts.size < 3) return null
+        val size = parts[1].toLongOrNull()
+        val modifiedAt = parts[2].toLongOrNull()
+        return when (parts[0]) {
+            KEEP -> if (parts.size == 3) Decision(Choice.Keep, size, modifiedAt) else null
+            TRASH -> if (parts.size == 3) Decision(Choice.Trash, size, modifiedAt) else null
+            MOVE -> {
+                val volume = parts.getOrNull(3).orEmpty()
+                val path = parts.getOrNull(4).orEmpty()
+                if (parts.size != MAX_PARTS || volume.isEmpty() || path.isEmpty()) {
+                    null
+                } else {
+                    Decision(Choice.Move(FolderPlace(volume, path)), size, modifiedAt)
+                }
+            }
+            else -> null
+        }
     }
 
     private const val KEEP = "keep"
     private const val TRASH = "trash"
+    private const val MOVE = "move"
+    private const val MAX_PARTS = 5
 }
 
 /** Remembers the [Decision] for each item, so that cleaning up goes on where it stopped. */

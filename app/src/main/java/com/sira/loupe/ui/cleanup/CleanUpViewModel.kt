@@ -2,6 +2,10 @@ package com.sira.loupe.ui.cleanup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sira.loupe.data.Album
+import com.sira.loupe.data.AlbumMove
+import com.sira.loupe.data.AlbumName
+import com.sira.loupe.data.Choice
 import com.sira.loupe.data.CleanUp
 import com.sira.loupe.data.DecisionStore
 import com.sira.loupe.data.Favorites
@@ -25,7 +29,7 @@ data class CleanUpUiState(
 )
 
 /** An item that is back among the waiting ones, and which way it had gone. */
-class Undone(val key: Long, val wasKept: Boolean)
+class Undone(val key: Long, val went: Direction)
 
 class CleanUpViewModel(
     private val repository: MediaRepository,
@@ -35,10 +39,16 @@ class CleanUpViewModel(
 
     private val source = ViewerSource.decode(sourceKey)
     private var items = emptyList<MediaItem>()
+
+    /** Albums that items can go to, from [refresh]. Recent and Favorites are not albums to move to. */
+    private var albums = emptyList<Album>()
     private val decisions = store.load().toMutableMap()
 
     /** Keys decided since this screen opened, the last one last. */
     private val history = ArrayDeque<Long>()
+
+    /** Which way each key in [history] sent its card, so that undoing brings it back from there. */
+    private val directions = HashMap<Long, Direction>()
 
     private val _state = MutableStateFlow(CleanUpUiState())
     val state: StateFlow<CleanUpUiState> = _state.asStateFlow()
@@ -47,29 +57,32 @@ class CleanUpViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private var refreshJob: Job? = null
+    private var moveJob: Job? = null
 
     /** Reloads the items, keeping the current ones on screen meanwhile. */
     fun refresh() {
+        // A move that is running reloads the items itself when it is done.
+        if (moveJob?.isActive == true) return
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            items = if (source is ViewerSource.Album) {
-                ViewerItems.resolve(source, emptyList(), repository.loadAlbum(source.albumId))
-            } else {
-                ViewerItems.resolve(source, repository.loadAllMedia(), album = null)
-            }
+            items = loadItems()
+            albums = loadRealAlbums()
             val present = items.mapTo(HashSet()) { Favorites.keyFor(it) }
             history.retainAll { it in present }
             publish()
         }
     }
 
-    fun decide(item: MediaItem, keep: Boolean) {
+    /** Sets what is done with [item]. Into the album it is in already counts as keeping it. */
+    fun decide(item: MediaItem, choice: Choice) {
         val key = Favorites.keyFor(item)
-        val decision = CleanUp.decision(item, keep)
+        val made = if (choice is Choice.Move && choice.to == item.place) Choice.Keep else choice
+        val decision = CleanUp.decision(item, made)
         decisions[key] = decision
         store.set(key, decision)
         history.remove(key)
         history += key
+        directions[key] = choice.direction
         publish()
     }
 
@@ -77,9 +90,10 @@ class CleanUpViewModel(
     fun undo(): Undone? {
         val key = history.removeLastOrNull() ?: return null
         val taken = decisions.remove(key)
+        val went = directions.remove(key)
         store.remove(listOf(key))
         publish()
-        return taken?.let { Undone(key, it.keep) }
+        return if (taken != null && went != null) Undone(key, went) else null
     }
 
     /** Asks again about everything that was kept here. */
@@ -98,6 +112,80 @@ class CleanUpViewModel(
         viewModelScope.launch { repository.setFavorites(trashed, false) }
         refresh()
     }
+
+    /**
+     * Moves [items] to the album each was chosen for, one call per album, and keeps the ones that
+     * moved. Those that could not be moved stay in the list. [onDone] gets how many could not.
+     */
+    fun moveNow(items: List<MediaItem>, onDone: (failed: Int) -> Unit) {
+        // A second tap while the files are on their way.
+        if (moveJob?.isActive == true) return
+        // An old list must not come in after the new one.
+        refreshJob?.cancel()
+        moveJob = viewModelScope.launch {
+            val chosen = items.mapNotNull { item ->
+                (decisions[Favorites.keyFor(item)]?.choice as? Choice.Move)?.let { item to it.to }
+            }
+            var failed = 0
+            val moved = mutableListOf<MediaItem>()
+            for ((place, group) in chosen.groupBy(keySelector = { it.second }, valueTransform = { it.first })) {
+                val done = repository.move(group, place)
+                moved += done
+                failed += group.size - done.size
+            }
+
+            // Moved files can come back with other details, so they are read again before being kept.
+            val reloaded = loadItems()
+            val byKey = reloaded.associateBy { Favorites.keyFor(it) }
+            val elsewhere = if (moved.any { Favorites.keyFor(it) !in byKey }) {
+                repository.loadAllMedia().associateBy { Favorites.keyFor(it) }
+            } else {
+                emptyMap()
+            }
+            for (item in moved) {
+                val key = Favorites.keyFor(item)
+                val now = byKey[key] ?: elsewhere[key] ?: item
+                val decision = CleanUp.decision(now, Choice.Keep)
+                decisions[key] = decision
+                store.set(key, decision)
+                history.remove(key)
+                directions.remove(key)
+            }
+            this@CleanUpViewModel.items = reloaded
+            albums = loadRealAlbums()
+            publish()
+            onDone(failed)
+        }
+    }
+
+    /**
+     * Where [item] can go, except the album it is in now: the real albums, then the places that
+     * only collected items go to so far. An album's place is its first item's place.
+     */
+    fun targetsFor(item: MediaItem): List<AlbumTarget> {
+        val targets = mutableListOf<AlbumTarget>()
+        for (album in albums) {
+            val place = album.items.firstOrNull()?.place ?: continue
+            if (place == item.place || !AlbumMove.canMove(item, place)) continue
+            targets += AlbumTarget(place, album.name, album.cover, album.count)
+        }
+        val real = targets.mapTo(HashSet()) { it.place }
+        for ((place, collected) in _state.value.piles.toMove) {
+            if (place in real || place == item.place || !AlbumMove.canMove(item, place)) continue
+            targets += AlbumTarget(place, AlbumName.label(place), collected.first(), collected.size)
+        }
+        return targets
+    }
+
+    private suspend fun loadItems(): List<MediaItem> =
+        if (source is ViewerSource.Album) {
+            ViewerItems.resolve(source, emptyList(), repository.loadAlbum(source.albumId))
+        } else {
+            ViewerItems.resolve(source, repository.loadAllMedia(), album = null)
+        }
+
+    private suspend fun loadRealAlbums() =
+        repository.loadAlbums().filterNot { it.isRecent || it.isFavorites }
 
     private fun forget(items: List<MediaItem>) {
         val keys = items.map { Favorites.keyFor(it) }
