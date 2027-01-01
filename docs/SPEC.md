@@ -188,9 +188,9 @@ photo at full resolution instead, and holding the button opens this screen. The 
 - "Save copy" writes a new JPEG in full size to Pictures/Loupe, dated now. The original is
   never changed. A crop without a tilt keeps the exact pixels (then saved at JPEG quality 95).
 - Videos can have several crop areas. Scrub to a moment and tap + to start a new one there; the frame
-  then moves on its own, and the saved video jumps to the new area at that time. A dot marks each start;
-  on a start, the round button removes that area. All areas share one shape, tilt and quarter turn. Play
-  shows the crop jumping along. Starts are at least 0.1 s apart and from the end.
+  then moves on its own, and the saved video jumps to the new area at that time. From the second area on,
+  a dot marks each start; on a start, the round button removes that area. All areas share one shape,
+  tilt and quarter turn. Play shows the crop jumping along. Starts are at least 0.1 s apart and from the end.
 - Videos: the copy is a new MP4 of the whole length with its sound, encoded again with Media3
   Transformer (`data/VideoCutter.kt`) at about the original's quality, also in Pictures/Loupe.
   A note counts up in the viewer; the copy goes on if the viewer closes, but stops if Android
@@ -243,8 +243,9 @@ Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`,
 - The button at the bottom does the next step. With moves it is "Move N to <album>" (or "Move N to
   albums" for several), which moves the files with Android asking once for all of them (up to 2000).
   Moved items count as kept. Items that couldn't be moved stay in the list, with a notice saying how
-  many. Then "Move N to trash" asks Android once for all deletions, as before. The list stays while
-  deletions are left; otherwise it closes, or leaves when it was opened on the way out.
+  many. While files are moving the button says "Moving…", and those items can't be changed
+  any more. Then "Move N to trash" asks Android once for all deletions (up to 2000), as before. The list
+  stays while deletions are left; otherwise it closes, or leaves when it was opened on the way out.
 - Every choice is remembered (SharedPreferences), also for the list when leaving without trashing.
   Kept and moved items don't come up again, in any tab or album, until "Go through them again" there.
   An edited file, or another one under the same id, is asked about again.

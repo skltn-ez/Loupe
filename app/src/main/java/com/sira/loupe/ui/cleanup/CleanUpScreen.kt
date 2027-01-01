@@ -104,24 +104,24 @@ fun CleanUpScreen(
     val isDone = waiting.isEmpty() && cards.leaving.isEmpty()
     val isReviewing = hasPending && (review != Review.Closed || isDone)
 
-    val requestTrash = rememberTrashRequest(trash = true) { trashed ->
+    // Once nothing is left to move or delete, the list closes, or leaves if it was opened on the way out.
+    fun closeIfDone() {
+        val left = viewModel.state.value.piles
+        if (left.toMove.isNotEmpty() || left.toTrash.isNotEmpty()) return
         val isLeaving = review == Review.OnTheWayOut
         review = Review.Closed
-        viewModel.onTrashed(trashed)
         if (isLeaving) onBack()
+    }
+    val requestTrash = rememberTrashRequest(trash = true) { trashed ->
+        viewModel.onTrashed(trashed)
+        closeIfDone()
     }
     val requestMove = rememberWriteRequest { moved ->
         viewModel.moveNow(moved) { failed ->
             if (failed > 0) {
                 Toast.makeText(context, "${Labels.count(failed)} couldn't be moved", Toast.LENGTH_LONG).show()
             }
-            // Nothing left to move or delete: as after trashing, the list closes or leaves.
-            val left = viewModel.state.value.piles
-            if (left.toMove.isEmpty() && left.toTrash.isEmpty()) {
-                val isLeaving = review == Review.OnTheWayOut
-                review = Review.Closed
-                if (isLeaving) onBack()
-            }
+            closeIfDone()
         }
     }
 
@@ -167,9 +167,12 @@ fun CleanUpScreen(
                 ReviewList(
                     trash = toTrash,
                     moves = toMove,
+                    isMoving = state.isMoving,
                     isFavorite = { Favorites.keyFor(it) in favorites },
                     onKeep = { viewModel.decide(it, Choice.Keep) },
-                    onNext = {
+                    onNext = next@{
+                        // The next step comes when the files have moved.
+                        if (state.isMoving) return@next
                         // Moves come first; the deletions wait for their own step after them.
                         val allMoves = toMove.values.flatten()
                         if (allMoves.isNotEmpty()) {
@@ -342,6 +345,7 @@ private fun Buttons(
 private fun ReviewList(
     trash: List<MediaItem>,
     moves: Map<FolderPlace, List<MediaItem>>,
+    isMoving: Boolean,
     isFavorite: (MediaItem) -> Boolean,
     onKeep: (MediaItem) -> Unit,
     onNext: () -> Unit,
@@ -350,6 +354,7 @@ private fun ReviewList(
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val moving = moves.values.sumOf { it.size }
     val nextLabel = when {
+        isMoving -> "Moving…"
         moves.isEmpty() -> "Move ${Labels.count(trash.size.coerceAtMost(ViewerActions.MAX_TRASHED))} to trash"
         moves.size == 1 -> "Move ${Labels.count(moving.coerceAtMost(AlbumMove.MAX_MOVED))} to " +
             AlbumName.label(moves.keys.single())
