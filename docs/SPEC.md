@@ -100,12 +100,17 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Opened by its button beside the scrubber, never by a swipe; returns to the previous
   screen while the video plays on, uninterrupted, in a floating window
   above all screens.
-- Resizes by pulling the arrows in its free top corner or by pinching; tapping the arrows steps
-  through larger sizes. From 144dp to all the width or height there is, 208dp at first, and
-  remembered. The bottom corner at its side stays put. Too small for the skip buttons, it hides
-  them. Close is in the other top corner.
-- Drag to move (settles on the nearest side), tap to return to the viewer, play/pause and
-  close buttons, progress line.
+- Resizes by pulling the arrows in its free top corner (only while the buttons are shown) or by
+  pinching (always); tapping the arrows steps through larger sizes. From 144dp to all the width or
+  height there is, 208dp at first, and remembered. The bottom corner at its side stays put. Too
+  small for the skip buttons, it hides them. Close is in the other top corner.
+- Buttons (play/pause, 10s, close, resize) fade out 2 s after the last touch while playing (longer
+  if Android's accessibility timeout asks for it). They stay while paused or while a finger is on
+  the video, and are hidden while it is dragged. A tap when they are hidden shows them; a tap when
+  they are shown opens the video. Progress line.
+- Drag to move. Let go with speed and it is thrown: it lands at position + speed x 0.25 s on the
+  nearest side, with a small bounce, and stays on the screen; it can be caught in the air. Let go
+  without speed, it goes to the nearest side at the same height. A throw never closes it.
 - Keeps playing while browsing and viewing photos; opening another video replaces it.
 - Back and forward 10s beside play; holding them plays the previous or next video.
 
@@ -113,7 +118,8 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Leaving Loupe while a video plays, from the viewer or the miniplayer, keeps it playing over
   other apps. Paused videos don't float. Closing it or locking the phone pauses the video.
 - With Android's "Display over other apps" permission it is Loupe's own window
-  (`ui/player/FloatingWindow.kt`): the miniplayer's look and size, drag to move, resize the same way, tap to return to Loupe.
+  (`ui/player/FloatingWindow.kt`): the miniplayer's look, size and gestures (fading buttons, throw,
+  resize as above); a tap when the buttons are shown opens Loupe.
   Its back and forward buttons skip 10s on a tap; held, they play the previous or next video, as
   in the miniplayer and the viewer. Loupe never asks for this by itself: the row is in settings.
 - Without it, Android's picture-in-picture (`ui/player/FloatingVideo.kt`): back 10s, play/pause,
