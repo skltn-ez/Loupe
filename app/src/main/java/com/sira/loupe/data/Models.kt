@@ -28,6 +28,8 @@ data class MediaItem(
     val expiresAt: Long? = null,
     /** Null for a file another app opened. */
     val file: FileDetails? = null,
+    /** Null when Android doesn't say where the file is. */
+    val place: FolderPlace? = null,
 ) {
     /** False for a file another app opened that isn't in the phone's library. */
     val inLibrary: Boolean get() = id != OUTSIDE_LIBRARY_ID
@@ -46,6 +48,9 @@ data class Album(
     val cover: MediaItem? get() = items.firstOrNull()
     val isFavorites: Boolean get() = id == FAVORITES_ID
     val isRecent: Boolean get() = id == RECENT_ID
+    /** The folder of the first item that has one; null for Favorites and Recent. */
+    val place: FolderPlace? get() =
+        if (isFavorites || isRecent) null else items.firstNotNullOfOrNull { it.place }
 
     companion object {
         const val FAVORITES_ID = Long.MIN_VALUE

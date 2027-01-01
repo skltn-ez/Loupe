@@ -29,6 +29,7 @@ Viewer, Settings, Appearance and Trash:
 2. **Albums** — grid of square covers with the name and count inside them. "Recent" (today
    and the 6 days before, four photos as its cover, left out when empty) comes first, then
    "Favorites", then the MediaStore albums (images + videos grouped by bucket), newest first.
+   Picking and merging albums: see "Merging albums".
 3. **Videos** — videos only, same timeline layout as Pictures.
 4. Album — same grid without day headers, newest first.
 5. Viewer — pager over the media source it was opened from.
@@ -192,6 +193,24 @@ photo at full resolution instead, and holding the button opens this screen. The 
   trash (one system confirmation, up to 2000).
 - Back or close ends it; so does favoriting or trashing. Sharing keeps the picks.
 - The logic is in `ui/selection` and knows nothing about the grid's layout.
+
+## Merging albums
+Albums tab only (`ui/albums`, `data/AlbumMerge.kt`).
+- Long-press an album cover to pick it; then a tap picks or unpicks. Unpicking the last one ends
+  picking. No dragging. A long press while picking does the same as a tap.
+- Recent, Favorites and albums without a folder can't be picked: a long press does nothing, and
+  while picking they are dimmed and a tap does nothing.
+- While picking, the header shows "2 selected" in place of the title, the nav bar goes, and picked
+  covers shrink and show the check mark as photos do. Back or the close button ends picking. Albums
+  that no longer exist after a reload are let go.
+- At the bottom: "Merge" with two or more picked; with one, "Pick another album"; "Merging…" while it runs.
+- "Merge" opens "Keep which album?": one row per picked album, in tab order. The album with the most
+  items is chosen first (the first of equal ones). An album can be kept only if every item that
+  would move into its folder can go there (`data/AlbumMove.kt`); others are dimmed with
+  the reason in place of the count.
+- The sheet says how many items move and that the other albums disappear. Android asks once; if the
+  user refuses, picking stays. Then the items move (`MediaRepository.move`), picking ends, the list
+  reloads, and one line says what moved. Only one merge at a time.
 
 ## Clean up
 Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`, `ui/cleanup`).
