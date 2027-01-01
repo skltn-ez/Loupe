@@ -137,7 +137,7 @@ fun MediaCell(
 
 /** Shrinks a picked photo. Costs nothing until something has been picked. */
 @Composable
-private fun selectedScale(selected: Boolean?): Modifier {
+internal fun selectedScale(selected: Boolean?): Modifier {
     var used by remember { mutableStateOf(selected != null) }
     if (selected != null && !used) used = true
     if (!used) return Modifier
@@ -160,7 +160,7 @@ private fun TileText(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
+internal fun SelectionMark(selected: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(24.dp)

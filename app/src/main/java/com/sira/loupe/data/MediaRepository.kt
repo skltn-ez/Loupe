@@ -15,4 +15,6 @@ interface MediaRepository {
     suspend fun setFavorite(item: MediaItem, favorite: Boolean) =
         setFavorites(listOf(item), favorite)
     suspend fun setFavorites(items: List<MediaItem>, favorite: Boolean)
+    /** Moves the files into [to] and returns the ones that moved. Copies and deletes nothing. */
+    suspend fun move(items: List<MediaItem>, to: FolderPlace): List<MediaItem>
 }
