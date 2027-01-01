@@ -404,6 +404,8 @@ Changing files in place, search, cloud sync, trimming.
   from favorites; never permanent delete).
 - **0.5:** DONE — polish, built-in video player with miniplayer, frosted look,
   settings.
-- **0.6 (this phase):** picking several items, trash screen, pinch to resize and date handle,
+- **0.6:** DONE — picking several items, trash screen, pinch to resize and date handle,
   opening from other apps; new look with themes, mixed-size grids, Recent album, details,
   save this frame, frame lock.
+- **0.7:** DONE, first release on GitHub — crop and straighten for photos and videos, clean up,
+  merging albums, text and QR codes in photos, video over other apps, resizable miniplayer.

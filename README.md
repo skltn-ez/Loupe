@@ -3,7 +3,7 @@
 Loupe is a photo and video gallery for Android. Videos zoom exactly like photos: double-tap, pinch
 and pan, even while they play.
 
-Android 13 or newer · [Build it yourself](#build)
+Android 13 or newer · [Download the APK](https://github.com/skltn-ez/Loupe/releases/latest) · [Build it yourself](#build)
 
 <table>
   <tr>
