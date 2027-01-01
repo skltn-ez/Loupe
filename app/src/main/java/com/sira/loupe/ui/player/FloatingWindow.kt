@@ -1,6 +1,5 @@
 package com.sira.loupe.ui.player
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -8,11 +7,14 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -43,6 +47,11 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.sira.loupe.settings.SettingsStore
 import com.sira.loupe.ui.theme.LoupeTheme
 import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Loupe's own small video over other apps, which needs Android's permission for that. Unlike
@@ -136,7 +145,11 @@ private fun WindowVideo(
             .clip(MiniShape)
             .background(Color.Black)
             .border(1.dp, Color.White.copy(alpha = 0.09f), MiniShape)
-            .clickable(onClickLabel = "Open Loupe", onClick = onOpen),
+            .clickable(
+                onClickLabel = if (frame.buttons.areShown) "Open Loupe" else "Show buttons",
+            ) {
+                if (frame.buttons.areShown) onOpen() else frame.buttons.show()
+            },
     ) {
         // The next video lets go of this view, so it gets one of its own.
         key(video.contentUri) {
@@ -145,6 +158,7 @@ private fun WindowVideo(
                 edge = edge,
                 isRight = frame.isRight,
                 playback = playback,
+                buttons = frame.buttons,
                 holdsVideo = { true },
                 onClose = onClose,
                 onNextSize = {
@@ -157,7 +171,7 @@ private fun WindowVideo(
 }
 
 /**
- * Moves its window with the finger, and resizes it by its free top corner or with two fingers.
+ * Moves its window with the finger, lets it be thrown, and resizes it by its free top corner or with two fingers.
  * Fingers that stay put go to the buttons inside.
  */
 private class DragFrame(
@@ -183,7 +197,11 @@ private class DragFrame(
     private var startWidth = 0
     private var startHeight = 0
     private var startSpread = 0f
-    private var settling: ValueAnimator? = null
+    private val flights = CoroutineScope(AndroidUiDispatcher.Main)
+    private var flight: Job? = null
+    private var tracker: VelocityTracker? = null
+
+    val buttons = MiniButtons()
 
     /** The side of the screen it is on. */
     var isRight by mutableStateOf(true)
@@ -241,47 +259,85 @@ private class DragFrame(
         if (isAttachedToWindow) windows.updateViewLayout(this, params)
     }
 
-    /** To the nearest side. */
+    /** Carries on at this speed, in pixels per second on the screen, and lands at a side. */
     @SuppressLint("RtlHardcoded")
-    private fun settle() {
-        settling?.cancel()
-        if (params.x > (margin + roomX()) / 2) {
+    private fun fly(velocityX: Float = 0f, velocityY: Float = 0f) {
+        flight?.cancel()
+        // Away from its own side, the way its place is counted.
+        var outward = velocityX * if (isRight) -1f else 1f
+        val roomX = (roomX() - margin).toFloat()
+        if (PlaybackMath.landing((params.x - margin).toFloat(), outward, roomX) > roomX / 2f) {
             isRight = !isRight
+            outward = -outward
             params.gravity = Gravity.BOTTOM or if (isRight) Gravity.RIGHT else Gravity.LEFT
             params.x = space().first - width - params.x
             update()
         }
-        if (params.x == margin) return
-        settling = ValueAnimator.ofInt(params.x, margin).apply {
-            duration = SETTLE_MS
-            addUpdateListener { moveTo(it.animatedValue as Int, params.y) }
-            start()
+        val from = Offset(params.x.toFloat(), params.y.toFloat())
+        val roomY = (roomY() - margin).toFloat()
+        val to = Offset(
+            margin.toFloat(),
+            margin + PlaybackMath.landing(from.y - margin, -velocityY, roomY),
+        )
+        if (from == to) return
+        flight = flights.launch {
+            animate(
+                typeConverter = Offset.VectorConverter,
+                initialValue = from,
+                targetValue = to,
+                initialVelocity = Offset(outward, -velocityY),
+                animationSpec = MiniFlight,
+            ) { place, _ -> moveTo(place.x.roundToInt(), place.y.roundToInt()) }
         }
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) isTouched = true
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            isTouched = true
+            buttons.isTouched = true
+        }
+        track(event)
         val isHandled = super.dispatchTouchEvent(event)
+        buttons.isMoving = drag == Drag.Move
         // Also after a tap, which may have caught it on its way to a side.
         if (event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
             isTouched = false
+            buttons.isTouched = false
+            buttons.isMoving = false
             if (drag == Drag.Corner || drag == Drag.Pinch || drag == Drag.Over) {
                 playback.saveMiniEdge()
             }
+            val isThrown = drag == Drag.Move && event.actionMasked == MotionEvent.ACTION_UP
             drag = Drag.None
-            stayInside()
+            moveTo(params.x, params.y)
+            val speed = tracker?.takeIf { isThrown }?.apply { computeCurrentVelocity(1000) }
+            fly(speed?.xVelocity ?: 0f, speed?.yVelocity ?: 0f)
+            tracker?.recycle()
+            tracker = null
         }
         return isHandled
+    }
+
+    /** Speed on the screen: inside the window, which moves along, the finger hardly moves. */
+    private fun track(event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            tracker?.recycle()
+            tracker = VelocityTracker.obtain()
+        }
+        val onScreen = MotionEvent.obtain(event)
+        onScreen.offsetLocation(event.rawX - event.x, event.rawY - event.y)
+        tracker?.addMovement(onScreen)
+        onScreen.recycle()
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                settling?.cancel()
+                flight?.cancel()
                 val fromSide = if (isRight) event.x else width - event.x
-                startsInCorner = fromSide < corner && event.y < corner
+                startsInCorner = buttons.areShown && fromSide < corner && event.y < corner
                 start(event)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -363,16 +419,12 @@ private class DragFrame(
 
     private fun stayInside() {
         moveTo(params.x, params.y)
-        if (!isTouched) settle()
+        if (!isTouched && flight?.isActive != true) fly()
     }
 
     override fun onDetachedFromWindow() {
-        settling?.cancel()
+        flights.cancel()
         super.onDetachedFromWindow()
-    }
-
-    private companion object {
-        const val SETTLE_MS = 220L
     }
 }
 
