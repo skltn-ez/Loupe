@@ -6,20 +6,15 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,15 +24,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
 import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.ui.components.PillIconButton
-import com.sira.loupe.ui.components.PillShape
-import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.player.PlaybackMath
@@ -57,14 +54,15 @@ fun PlayControls(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PillIconButton(
-            icon = Icons.Filled.Replay10,
+            icon = loupeIcon(R.drawable.ic_back10),
             contentDescription = "Back 10 seconds",
             onClick = { onSkip(-PlaybackMath.SKIP_MS) },
-            size = 48.dp,
+            size = 56.dp,
+            iconSize = 30.dp,
             onLongClick = onPrevious,
             onLongClickLabel = "Previous video",
         )
@@ -72,13 +70,15 @@ fun PlayControls(
             icon = loupeIcon(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
             contentDescription = if (isPlaying) "Pause" else "Play",
             onClick = onTogglePlay,
-            size = 60.dp,
+            size = 72.dp,
+            iconSize = 44.dp,
         )
         PillIconButton(
-            icon = Icons.Filled.Forward10,
+            icon = loupeIcon(R.drawable.ic_forward10),
             contentDescription = "Forward 10 seconds",
             onClick = { onSkip(PlaybackMath.SKIP_MS) },
-            size = 48.dp,
+            size = 56.dp,
+            iconSize = 30.dp,
             onLongClick = onNext,
             onLongClickLabel = "Next video",
         )
@@ -86,10 +86,11 @@ fun PlayControls(
 }
 
 /**
- * Time, track with a knob, and length. Dragging seeks; [onScrubStart]/[onScrubEnd] bracket the gesture so the host can pause auto-hide.
+ * Track with a knob, and under it the time and length. Dragging seeks; [onScrubStart]/[onScrubEnd]
+ * bracket the gesture so the host can pause auto-hide.
  */
 @Composable
-fun ScrubberPill(
+fun Scrubber(
     position: () -> Long,
     duration: () -> Long,
     onScrubStart: () -> Unit,
@@ -99,19 +100,7 @@ fun ScrubberPill(
 ) {
     val positionMs = position()
     val durationMs = duration()
-    Row(
-        modifier = modifier
-            .height(48.dp)
-            .frosted(PillShape)
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = MediaGrouper.formatDuration(positionMs),
-            style = LoupeType.tile,
-            color = pillInk(),
-        )
+    Column(modifier = modifier) {
         ScrubberTrack(
             positionMs = positionMs,
             durationMs = durationMs,
@@ -119,15 +108,53 @@ fun ScrubberPill(
             onScrub = onScrub,
             onScrubEnd = onScrubEnd,
             modifier = Modifier
-                .weight(1f)
-                .height(44.dp),
+                .fillMaxWidth()
+                .height(36.dp),
         )
-        Text(
-            text = MediaGrouper.formatDuration(durationMs),
-            style = LoupeType.tile,
-            color = pillInk(),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            for (ms in listOf(positionMs, durationMs)) {
+                Text(
+                    text = MediaGrouper.formatDuration(ms),
+                    style = LoupeType.tile,
+                    color = pillInk(),
+                )
+            }
+        }
     }
+}
+
+/** Darkens a video, most at the top and bottom, so that white controls show on bright pictures. */
+fun Modifier.videoDim(amount: () -> Float): Modifier = drawBehind {
+    val alpha = amount()
+    if (alpha <= 0f) return@drawBehind
+    drawRect(Color.Black, alpha = 0.26f * alpha)
+    val top = 170.dp.toPx().coerceAtMost(size.height / 2)
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.62f),
+            0.55f to Color.Black.copy(alpha = 0.34f),
+            1f to Color.Transparent,
+            endY = top,
+        ),
+        size = Size(size.width, top),
+        alpha = alpha,
+    )
+    val bottom = 330.dp.toPx().coerceAtMost(size.height * 0.6f)
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.55f to Color.Black.copy(alpha = 0.68f),
+            1f to Color.Black.copy(alpha = 0.9f),
+            startY = size.height - bottom,
+            endY = size.height,
+        ),
+        topLeft = Offset(0f, size.height - bottom),
+        size = Size(size.width, bottom),
+        alpha = alpha,
+    )
 }
 
 @Composable
@@ -160,7 +187,7 @@ private fun ScrubberTrack(
                 .fillMaxWidth()
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(ink.copy(alpha = 0.25f)),
+                .background(ink.copy(alpha = 0.34f)),
         ) {
             Box(
                 modifier = Modifier

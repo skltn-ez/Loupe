@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -53,7 +55,10 @@ fun ViewerActionBar(
     onEdit: (() -> Unit)? = null,
     /** [onCrop] saves the part on screen at once. */
     savesPart: Boolean = false,
+    onMinimize: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
+    /** Icons without a pill around them, from edge to edge. */
+    spread: Boolean = false,
 ) {
     // The heart settles with a small bounce when turned on.
     val heartScale = animateFloatAsState(
@@ -68,12 +73,17 @@ fun ViewerActionBar(
         selectedFill.copy(alpha = if (isFavorite && !onPlate) 1f else 0f),
         label = "heartFill",
     )
-    val cell = if (onPlate) 66.dp else 64.dp
+    val cell = if (spread) 52.dp else if (onPlate) 66.dp else 64.dp
     Row(
         modifier = modifier
+            .then(if (spread) Modifier.widthIn(max = 480.dp).fillMaxWidth() else Modifier)
             .frosted(PillShape)
-            .padding(horizontal = if (onPlate) 10.dp else 4.dp, vertical = if (onPlate) 6.dp else 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (onPlate) 0.dp else 4.dp),
+            .padding(horizontal = if (spread) 0.dp else if (onPlate) 10.dp else 4.dp, vertical = if (onPlate) 6.dp else 4.dp),
+        horizontalArrangement = when {
+            spread -> Arrangement.SpaceBetween
+            onPlate -> Arrangement.Start
+            else -> Arrangement.spacedBy(4.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onFavorite != null) {
@@ -94,6 +104,9 @@ fun ViewerActionBar(
                 width = cell,
                 onLongClick = onEdit,
             )
+        }
+        if (onMinimize != null) {
+            ActionIcon(loupeIcon(R.drawable.ic_mini), "Open miniplayer", onMinimize, cell)
         }
         if (onDetails != null) {
             ActionIcon(loupeIcon(R.drawable.ic_info), "Details", onDetails, cell)

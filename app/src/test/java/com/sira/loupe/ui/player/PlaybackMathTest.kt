@@ -42,6 +42,15 @@ class PlaybackMathTest {
     }
 
     @Test
+    fun `a clear unzoomed drag up opens when allowed, otherwise stays other`() {
+        assertEquals(Drag.Up, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = false, canOpenUp = true))
+        assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = false))
+        assertEquals(Drag.Other, PlaybackMath.classifyDrag(3f, -30f, 18f, zoomed = true, canOpenUp = true))
+        assertEquals(Drag.Other, PlaybackMath.classifyDrag(25f, -30f, 18f, zoomed = false, canOpenUp = true))
+        assertEquals(Drag.Undecided, PlaybackMath.classifyDrag(2f, -5f, 18f, zoomed = false, canOpenUp = true))
+    }
+
+    @Test
     fun `a swipe counts by distance or a flick onwards`() {
         assertTrue(PlaybackMath.isSwipeDone(300f, 0f, 240f, 1600f))
         assertFalse(PlaybackMath.isSwipeDone(100f, 0f, 240f, 1600f))
