@@ -52,12 +52,14 @@ fun TopControls(
     muted: Boolean = false,
     onToggleMute: (() -> Unit)? = null,
 ) {
+    val onVideo = frame != null
     val canReturn = frame?.locked != null && (zoomed || frame.view == FrameView.Whole)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 3.dp),
+            // Icons without a pill line up with the screen edge by themselves.
+            .padding(horizontal = if (onVideo) 6.dp else 16.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

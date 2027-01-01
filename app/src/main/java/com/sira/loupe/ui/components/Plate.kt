@@ -17,6 +17,9 @@ class Plate(val fill: Color, val ink: Color, /** Text on a pill filled with [ink
 val LightPlate = Plate(Color(0xF5E4E4E7), ink = Color(0xFF111113), onInk = Color.White)
 val DarkPlate = Plate(Color(0xF0252528), ink = Color.White, onInk = Color(0xFF111113))
 
+/** No pill at all: white icons straight on a video, which is dimmed behind them. */
+val BarePlate = Plate(Color.Transparent, ink = Color.White, onInk = Color(0xFF111113))
+
 /** Set by a screen whose pills are plates. Null where they are glass. */
 val LocalPlate = compositionLocalOf<Plate?> { null }
 

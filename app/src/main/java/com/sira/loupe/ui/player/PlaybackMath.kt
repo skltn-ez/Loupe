@@ -22,12 +22,23 @@ object PlaybackMath {
         return if (durationMs > 0) target.coerceAtMost(durationMs) else target
     }
 
-    enum class Drag { Undecided, Down, Other }
+    enum class Drag { Undecided, Down, Up, Other }
 
-    /** Only a clear drag down on an unzoomed photo or video moves it, to close it. */
-    fun classifyDrag(dx: Float, dy: Float, slop: Float, zoomed: Boolean): Drag = when {
+    /**
+     * A clear drag down on an unzoomed photo or video moves it, to close it. A clear drag up
+     * is [Drag.Up] only when [canOpenUp] is set, otherwise it stays [Drag.Other].
+     */
+    fun classifyDrag(
+        dx: Float,
+        dy: Float,
+        slop: Float,
+        zoomed: Boolean,
+        canOpenUp: Boolean = false,
+    ): Drag = when {
         hypot(dx, dy) <= slop -> Drag.Undecided
-        !zoomed && dy > 2f * abs(dx) -> Drag.Down
+        zoomed -> Drag.Other
+        dy > 2f * abs(dx) -> Drag.Down
+        canOpenUp && -dy > 2f * abs(dx) -> Drag.Up
         else -> Drag.Other
     }
 

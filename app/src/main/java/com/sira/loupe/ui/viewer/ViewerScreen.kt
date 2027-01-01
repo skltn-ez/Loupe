@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -94,21 +96,22 @@ import com.sira.loupe.data.PhotoReader
 import com.sira.loupe.data.PhotoSaver
 import com.sira.loupe.data.VideoCutter
 import com.sira.loupe.data.ViewerItems
+import com.sira.loupe.ui.components.BarePlate
 import com.sira.loupe.ui.components.DarkPlate
 import com.sira.loupe.ui.components.GlassScreen
 import com.sira.loupe.ui.components.LightPlate
-import com.sira.loupe.ui.components.PillIconButton
+import com.sira.loupe.ui.components.LocalPlate
 import com.sira.loupe.ui.components.PillLabel
 import com.sira.loupe.ui.components.Plate
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.components.thumbnailKey
+import com.sira.loupe.ui.copyText
+import com.sira.loupe.ui.joinWifi
+import com.sira.loupe.ui.openLink
 import com.sira.loupe.ui.player.MiniVideo
 import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.detectViewerGestures
-import com.sira.loupe.ui.copyText
-import com.sira.loupe.ui.joinWifi
-import com.sira.loupe.ui.openLink
 import com.sira.loupe.ui.settings.rotationIconId
 import com.sira.loupe.ui.shareMedia
 import com.sira.loupe.ui.shareText
@@ -133,6 +136,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -159,6 +163,12 @@ internal val STRIP_MIN_HEIGHT = 480.dp
 /** The viewer's pills: light or dark as the theme is, over a page that is always black. */
 @Composable
 internal fun viewerPlate(): Plate = if (LocalSkin.current.isLight) LightPlate else DarkPlate
+
+/** The viewer has surely faded in by then. */
+private const val FADED_IN_MS = 300L
+
+/** How long a video may take to start before it counts as paused. */
+private const val STRIP_WAIT_MS = 250L
 
 /** Pixels, more than any screen has. */
 private const val HUGE = 100_000f
@@ -256,7 +266,10 @@ private fun ViewerPager(
     val scope = rememberCoroutineScope()
     val strip = rememberPhotoStripState(pagerState)
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
-    var controlsVisible by rememberSaveable { mutableStateOf(true) }
+    // A video starts with nothing over it; a tap brings up its controls.
+    var controlsVisible by rememberSaveable {
+        mutableStateOf(items.getOrNull(pagerState.currentPage)?.isVideo != true)
+    }
 
     val frameStore = (LocalContext.current.applicationContext as LoupeApp).frameStore
     val frames = remember { mutableMapOf<Long, VideoFrameState>() }
@@ -282,11 +295,21 @@ private fun ViewerPager(
 
     val view = LocalView.current
     val activity = remember { view.context.findActivity() }
-    DisposableEffect(controlsVisible, activity) {
+    // Not while the picture still grows out of the grid: that would move up without them.
+    var barsMayHide by rememberSaveable { mutableStateOf(false) }
+    val growOrigins = LocalGrowOrigins.current
+    LaunchedEffect(Unit) {
+        // Without a picture on its way the viewer only fades in.
+        delay(FADED_IN_MS)
+        snapshotFlow { growOrigins.opening }.first { it == null }
+        barsMayHide = true
+    }
+    val barsVisible = controlsVisible || !barsMayHide
+    DisposableEffect(barsVisible, activity) {
         val controller = activity?.let {
             WindowCompat.getInsetsController(it.window, view)
         }
-        if (controlsVisible) {
+        if (barsVisible) {
             controller?.show(WindowInsetsCompat.Type.systemBars())
         } else {
             controller?.hide(WindowInsetsCompat.Type.systemBars())
@@ -461,6 +484,41 @@ private fun ViewerPager(
         autoHide.onInteraction(SystemClock.elapsedRealtime())
         controlsVisible = true
     }
+
+    // Swiped to, a video is bare as when it is opened, and a photo has its controls as it had them
+    // before. Picked in the strip, everything stays, so that the strip can go on.
+    var byStrip by remember { mutableStateOf(false) }
+    var photoControls by rememberSaveable { mutableStateOf(true) }
+    var onVideo by rememberSaveable { mutableStateOf(currentVideo != null) }
+    LaunchedEffect(pagerState.settledPage, items.size) {
+        val isVideo = items.getOrNull(pagerState.settledPage)?.isVideo == true
+        if (isVideo == onVideo) return@LaunchedEffect
+        onVideo = isVideo
+        if (isVideo) photoControls = controlsVisible
+        if (!byStrip) controlsVisible = if (isVideo) false else photoControls
+    }
+
+    // On a video the strip comes with a pause, and leaves on play or with the controls. It stays
+    // while pages slide, as a video stops for that too, and while it is being used.
+    var stripShown by remember { mutableStateOf(currentVideo == null) }
+    LaunchedEffect(
+        controlsVisible, currentVideo == null, playback.wantsToPlay, pagerState.isScrollInProgress,
+    ) {
+        if (!controlsVisible) byStrip = false
+        if (pagerState.isScrollInProgress) return@LaunchedEffect
+        if (currentVideo == null) {
+            stripShown = true
+        } else if (!playback.wantsToPlay) {
+            // A page that just settled starts to play in a moment.
+            delay(STRIP_WAIT_MS)
+            stripShown = true
+        } else if (!byStrip) {
+            stripShown = false
+        }
+    }
+
+    // 1 on a video, whose controls have no pills, and 0 on a photo.
+    val bare = animateFloatAsState(if (currentVideo != null) 1f else 0f, label = "bare")
 
     // ---- rotation lock ----
     LaunchedEffect(rotationMode) {
@@ -782,81 +840,98 @@ private fun ViewerPager(
                 enter = Motion.fadeEnter,
                 exit = Motion.fadeExit,
             ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val hasStrip = items.size > 1 && maxHeight >= STRIP_MIN_HEIGHT
-                    TopControls(
-                        zoomState = zoomStates[pagerState.currentPage],
-                        zoomed = zoomed,
-                        frame = currentFrame,
-                        rotation = rotationMode,
-                        onBack = onBack,
-                        onLock = { currentFrame?.let(::startFraming) },
-                        onOpenLockMenu = {
-                            savedPhoto = null
-                            toast = null
-                            lockMenuOpen = true
-                        },
-                        onBackToFrame = { currentFrame?.let(::showLockedFrame) },
-                        onRotate = {
-                            interactWithControls()
-                            rotationMode = rotationMode.next()
-                            savedPhoto = null
-                            toast = ViewerToast(rotationMode.note, rotationIconId(rotationMode))
-                        },
-                        muted = playback.muted,
-                        onToggleMute = {
-                            interactWithControls()
-                            playback.toggleMute()
-                        }.takeIf { currentVideo != null },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .animateEnterExit(Motion.controlsTopEnter, Motion.controlsTopExit),
-                    )
-
-                    if (currentVideo != null) {
-                        PlayControls(
-                            isPlaying = isPlaying,
-                            onTogglePlay = {
-                                interactWithControls()
-                                playback.togglePlay()
+                CompositionLocalProvider(
+                    LocalPlate provides if (currentVideo != null) BarePlate else viewerPlate(),
+                ) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize().videoDim { bare.value }) {
+                        val hasStrip = items.size > 1 && maxHeight >= STRIP_MIN_HEIGHT
+                        TopControls(
+                            zoomState = zoomStates[pagerState.currentPage],
+                            zoomed = zoomed,
+                            frame = currentFrame,
+                            rotation = rotationMode,
+                            onBack = onBack,
+                            onLock = { currentFrame?.let(::startFraming) },
+                            onOpenLockMenu = {
+                                savedPhoto = null
+                                toast = null
+                                lockMenuOpen = true
                             },
-                            onSkip = { deltaMs ->
+                            onBackToFrame = { currentFrame?.let(::showLockedFrame) },
+                            onRotate = {
                                 interactWithControls()
-                                playback.skip(deltaMs)
+                                rotationMode = rotationMode.next()
+                                savedPhoto = null
+                                toast = ViewerToast(rotationMode.note, rotationIconId(rotationMode))
                             },
-                            onPrevious = {
+                            muted = playback.muted,
+                            onToggleMute = {
                                 interactWithControls()
-                                playback.step(-1)
-                            }.takeIf { playback.hasPrevious },
-                            onNext = {
-                                interactWithControls()
-                                playback.step(1)
-                            }.takeIf { playback.hasNext },
+                                playback.toggleMute()
+                            }.takeIf { currentVideo != null },
                             modifier = Modifier
-                                .align(Alignment.Center)
-                                .animateEnterExit(
-                                    enter = scaleIn(initialScale = 0.9f),
-                                    exit = scaleOut(targetScale = 0.9f),
-                                ),
+                                .align(Alignment.TopCenter)
+                                .animateEnterExit(Motion.controlsTopEnter, Motion.controlsTopExit),
                         )
-                    }
 
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .animateEnterExit(Motion.controlsBottomEnter, Motion.controlsBottomExit)
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(bottom = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
                         if (currentVideo != null) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ScrubberPill(
+                            PlayControls(
+                                isPlaying = isPlaying,
+                                onTogglePlay = {
+                                    interactWithControls()
+                                    byStrip = false
+                                    stripShown = isPlaying
+                                    playback.togglePlay()
+                                },
+                                onSkip = { deltaMs ->
+                                    interactWithControls()
+                                    playback.skip(deltaMs)
+                                },
+                                onPrevious = {
+                                    interactWithControls()
+                                    playback.step(-1)
+                                }.takeIf { playback.hasPrevious },
+                                onNext = {
+                                    interactWithControls()
+                                    playback.step(1)
+                                }.takeIf { playback.hasNext },
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .animateEnterExit(
+                                        enter = scaleIn(initialScale = 0.9f),
+                                        exit = scaleOut(targetScale = 0.9f),
+                                    ),
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .animateEnterExit(Motion.controlsBottomEnter, Motion.controlsBottomExit)
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(bottom = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (hasStrip) {
+                                AnimatedVisibility(
+                                    visible = stripShown,
+                                    enter = Motion.fadeEnter,
+                                    exit = Motion.fadeExit,
+                                ) {
+                                    PhotoStrip(
+                                        items = items,
+                                        state = strip,
+                                        onTouch = {
+                                            byStrip = true
+                                            interactWithControls()
+                                        },
+                                    )
+                                }
+                            }
+                            if (currentVideo != null) {
+                                Scrubber(
                                     position = { positionMs },
                                     duration = { durationMs },
                                     onScrubStart = {
@@ -872,46 +947,41 @@ private fun ViewerPager(
                                         isScrubbing = false
                                         interactWithControls()
                                     },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.padding(horizontal = 20.dp),
                                 )
-                                if (onMinimize != null) {
-                                    PillIconButton(
-                                        icon = loupeIcon(R.drawable.ic_mini),
-                                        contentDescription = "Open miniplayer",
-                                        onClick = { onMinimize(currentVideo) },
-                                        size = 48.dp,
-                                        iconSize = 20.dp,
-                                    )
-                                }
                             }
-                        }
-                        if (hasStrip) {
-                            PhotoStrip(items, strip, onTouch = ::interactWithControls)
-                        }
-                        val shownItem = shownItem()
-                        if (shownItem != null) {
-                            // What is on screen is already a crop: a tap keeps just that.
-                            val savesPart = showsPart(shownItem)
-                            ViewerActionBar(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                isFavorite = isFavorite(shownItem),
-                                onShare = onShown(onShare),
-                                onFavorite = onShown(onFavorite).takeIf { shownItem.inLibrary },
-                                onTrash = onShown(::requestTrash).takeIf { shownItem.inLibrary },
-                                onCrop = onShown { item ->
-                                    when {
-                                        !showsPart(item) -> startCrop(item)
-                                        item.isVideo -> saveFrame(item, frameOf(item))
-                                        else -> savePhotoPart(item)
-                                    }
-                                },
-                                onEdit = onShown(::startCrop),
-                                savesPart = savesPart,
-                                onDetails = onShown { item ->
-                                    savedPhoto = null
-                                    detailsOf = item
-                                },
-                            )
+                            val shownItem = shownItem()
+                            if (shownItem != null) {
+                                // What is on screen is already a crop: a tap keeps just that.
+                                val savesPart = showsPart(shownItem)
+                                ViewerActionBar(
+                                    modifier = Modifier
+                                        .padding(horizontal = if (currentVideo != null) 6.dp else 16.dp),
+                                    spread = currentVideo != null,
+                                    isFavorite = isFavorite(shownItem),
+                                    onShare = onShown(onShare),
+                                    onFavorite = onShown(onFavorite).takeIf { shownItem.inLibrary },
+                                    onTrash = onShown(::requestTrash).takeIf { shownItem.inLibrary },
+                                    onCrop = onShown { item ->
+                                        when {
+                                            !showsPart(item) -> startCrop(item)
+                                            item.isVideo -> saveFrame(item, frameOf(item))
+                                            else -> savePhotoPart(item)
+                                        }
+                                    },
+                                    onEdit = onShown(::startCrop),
+                                    savesPart = savesPart,
+                                    onMinimize = if (currentVideo != null && onMinimize != null) {
+                                        { onMinimize(currentVideo) }
+                                    } else {
+                                        null
+                                    },
+                                    onDetails = onShown { item ->
+                                        savedPhoto = null
+                                        detailsOf = item
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -1016,7 +1086,8 @@ private fun ViewerPager(
                 shownSize = detailsOf?.let(playback::displaySize),
                 onDismiss = {
                     detailsOf = null
-                    interactWithControls()
+                    // Swiped up from a bare video, it goes back to that.
+                    if (controlsVisible) interactWithControls()
                 },
             )
             SavedPhotoPage(viewedPhoto, onClose = { viewedPhoto = null })
@@ -1048,6 +1119,10 @@ private fun ViewerPager(
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
                     onClose = onBack,
+                    onDetails = {
+                        savedPhoto = null
+                        detailsOf = item
+                    },
                     onShown = { onPictureShown(item) },
                 )
             } else {
@@ -1180,6 +1255,7 @@ private fun VideoPage(
     zoomStates: MutableMap<Int, ZoomableState>,
     onSingleTap: () -> Unit,
     onClose: () -> Unit,
+    onDetails: () -> Unit,
     onShown: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -1226,6 +1302,7 @@ private fun VideoPage(
     }
 
     val swipe = rememberCloseSwipe(onClose)
+    val currentOnDetails by rememberUpdatedState(onDetails)
     val gestures = if (isActive) {
         Modifier.pointerInput(playback, zoomableState) {
             detectViewerGestures(
@@ -1235,6 +1312,7 @@ private fun VideoPage(
                     if (on) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     playback.setBoost(on)
                 },
+                onSwipeUp = { currentOnDetails() },
                 onDrag = swipe::drag,
                 onDragEnd = swipe::end,
             )

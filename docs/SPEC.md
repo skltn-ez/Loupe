@@ -59,10 +59,12 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
   down doesn't close it.
 - Swiping away resets that item's zoom. Single tap toggles controls. While zoomed, the top
   row shows how far.
-- Photo strip above the action pill: small pictures (27 x 36dp) of what comes before and after,
+- Photo strip above the actions: small pictures (27 x 36dp) of what comes before and after,
   the one on screen in the middle and a little bigger. It follows the pager. Drag, flick or tap
   it to go further; nothing plays until it is still. Hidden for a single item and on screens
-  under 480dp high (a phone held sideways).
+  under 480dp high (a phone held sideways). On a video it shows only once paused, above the
+  scrubber, and leaves on play or with the controls; used to go to
+  another video, it stays until the controls leave.
 - Video: zooming never pauses playback; play/pause/seek/loop never reset zoom.
 
 ## Video
@@ -71,10 +73,13 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Render with TextureView (Compose transforms don't apply to SurfaceView).
 - Loops and autoplays when the page settles, sound on; each can be changed in settings.
   With looping off, play at the end starts over.
-- Controls (auto-hide 3s while playing): play/pause and back/forward 10s in the middle;
-  at the bottom the scrubber with time and length, and the
-  miniplayer button beside it. Mute is at the top, beside rotation (which
-  makes way while the video is zoomed).
+- Opened or swiped to, a video has nothing over it. A tap shows the controls (auto-hide 3s while playing): white
+  icons without pills in every theme, straight on the video, which is dimmed behind them, most at
+  the top and bottom. Play/pause and back/forward 10s in the middle; at the bottom the scrubber
+  with time and length under it, then favorite, crop, miniplayer, details, share and trash. Mute is at
+  the top, beside rotation (which makes way while the video is zoomed). Photos keep their pills.
+- Swiping up on an unzoomed video opens its details, as the i button does. Details and the other
+  panels can be dragged down to close.
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
@@ -99,7 +104,7 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
-- Opened by its button beside the scrubber, never by a swipe; returns to the previous
+- Opened by its button in the bottom row of the viewer, never by a swipe; returns to the previous
   screen while the video plays on, uninterrupted, in a floating window
   above all screens.
 - Resizes by pulling the arrows in its free top corner (only while the buttons are shown) or by
