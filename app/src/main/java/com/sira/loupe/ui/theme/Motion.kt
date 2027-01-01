@@ -2,6 +2,7 @@ package com.sira.loupe.ui.theme
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -16,7 +17,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.unit.IntOffset
 
-/** Shared motion. Everything is a spring, so an interrupted move carries on smoothly. */
+/** Shared motion. All but [goBack] are springs, so an interrupted move carries on smoothly. */
 object Motion {
     const val THUMBNAIL_FADE_MS = 120
 
@@ -66,17 +67,38 @@ object Motion {
     fun tabExit(shift: Int): ExitTransition =
         fadeOut(tabFade) + slideOutHorizontally(tabSlide) { -shift }
 
+    private const val GO_BACK_MS = 320
+    private val GoBackEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    private val GoBackByHandEasing = CubicBezierEasing(0.3f, 0f, 0.5f, 1f)
+
+    /**
+     * Going back a page. Android's back gesture moves through this by time, so every part of it
+     * takes equally long, without the slow end of a spring. [byGesture] starts gently, to stay
+     * with the finger.
+     */
+    fun <T> goBack(byGesture: Boolean): FiniteAnimationSpec<T> =
+        tween(GO_BACK_MS, easing = if (byGesture) GoBackByHandEasing else GoBackEasing)
+
+    /** Over before the move is, so that two pages don't show through each other for long. */
+    private val backFade = tween<Float>(GO_BACK_MS / 2)
+
+    fun tabBackEnter(shift: Int, byGesture: Boolean): EnterTransition =
+        fadeIn(backFade) + slideInHorizontally(goBack(byGesture)) { shift }
+
+    fun tabBackExit(shift: Int, byGesture: Boolean): ExitTransition =
+        fadeOut(backFade) + slideOutHorizontally(goBack(byGesture)) { -shift }
+
     /** The viewer waits unseen while the tapped picture grows over it. */
     val openEnter: EnterTransition = fadeIn(tween(durationMillis = 40, delayMillis = 240))
 
-    /** A screen grows out of the thumbnail or cover that opened it, and shrinks back. */
+    /** A screen grows out of the thumbnail or cover that opened it. [FlyBack] takes it back. */
     fun growEnter(from: GrowOrigin): EnterTransition =
         fadeIn(spring(stiffness = 900f)) +
             scaleIn(spring(dampingRatio = 0.88f, stiffness = 520f), from.scale, from.origin)
 
-    fun growExit(to: GrowOrigin): ExitTransition =
-        fadeOut(spring(stiffness = 620f)) +
-            scaleOut(spring(dampingRatio = 0.95f, stiffness = 620f), to.scale, to.origin)
+    /** A screen that came from no tile fades back into the middle. */
+    fun sinkExit(byGesture: Boolean): ExitTransition =
+        fadeOut(backFade) + scaleOut(goBack(byGesture), GrowOrigin.Center.scale)
 
     private fun <T> page(threshold: T) = spring(
         dampingRatio = 1f,
@@ -86,9 +108,10 @@ object Motion {
 
     /** A page one level deeper slides in from the right, and the one below gives a little. */
     val pageEnter: EnterTransition = slideInHorizontally(page(IntOffset.VisibilityThreshold)) { it }
-    val pageExit: ExitTransition = slideOutHorizontally(page(IntOffset.VisibilityThreshold)) { it }
-    val pageBelowEnter: EnterTransition =
-        slideInHorizontally(page(IntOffset.VisibilityThreshold)) { -it / 4 }
+    fun pageExit(byGesture: Boolean): ExitTransition =
+        slideOutHorizontally(goBack(byGesture)) { it }
+    fun pageBelowEnter(byGesture: Boolean): EnterTransition =
+        slideInHorizontally(goBack(byGesture)) { -it / 4 }
     val pageBelowExit: ExitTransition =
         slideOutHorizontally(page(IntOffset.VisibilityThreshold)) { -it / 4 }
 

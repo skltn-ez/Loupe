@@ -83,6 +83,7 @@ import com.sira.loupe.ui.components.NavScrollFeed
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.components.PillShape
 import com.sira.loupe.ui.components.PrimaryButton
+import com.sira.loupe.ui.components.headerClearance
 import com.sira.loupe.ui.components.loupeIcon
 import com.sira.loupe.ui.player.FloatingVideoHost
 import com.sira.loupe.ui.player.MiniPlayer
@@ -96,6 +97,8 @@ import com.sira.loupe.ui.theme.LocalGrowOrigins
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
+import com.sira.loupe.ui.theme.flyBack
+import com.sira.loupe.ui.theme.rememberFlyBack
 import com.sira.loupe.ui.timeline.TimelineScreen
 import com.sira.loupe.ui.timeline.TimelineViewModel
 import com.sira.loupe.ui.trash.TrashScreen
@@ -103,6 +106,7 @@ import com.sira.loupe.ui.trash.TrashViewModel
 import com.sira.loupe.ui.viewer.Opening
 import com.sira.loupe.ui.viewer.OpeningOverlay
 import com.sira.loupe.ui.viewer.ViewerScreen
+import com.sira.loupe.ui.viewer.frame.Box4
 import kotlinx.coroutines.launch
 
 // Android 14+ must also be asked for the "selected photos" permission. Without
@@ -404,6 +408,9 @@ private fun LoupeNavHost(
     fun setPhotoSize(size: PhotoSize) = settingsStore.update { it.copy(photoSize = size) }
     val repository = (context.applicationContext as LoupeApp).repository
 
+    /** The back gesture shows the way back before [entry] is gone. */
+    fun isDragged(entry: NavBackStackEntry) = navController.currentBackStackEntry?.id == entry.id
+
     NavHost(
         navController = navController,
         startDestination = "pictures",
@@ -419,12 +426,12 @@ private fun LoupeNavHost(
         },
         popEnterTransition = {
             if (initialState.destination.route in tabRoutes) {
-                Motion.tabEnter(tabStep() * tabShift)
+                Motion.tabBackEnter(tabStep() * tabShift, isDragged(initialState))
             } else {
                 EnterTransition.None
             }
         },
-        popExitTransition = { Motion.tabExit(tabStep() * tabShift) },
+        popExitTransition = { Motion.tabBackExit(tabStep() * tabShift, isDragged(initialState)) },
     ) {
         composable("pictures") { backStackEntry ->
             val viewModel: TimelineViewModel = viewModel(
@@ -485,7 +492,8 @@ private fun LoupeNavHost(
             route = "album/{albumId}",
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
             enterTransition = { Motion.growEnter(growOrigins.album) },
-            popExitTransition = { Motion.growExit(growOrigins.album) },
+            // It flies back by itself, see below.
+            popExitTransition = { ExitTransition.None },
         ) { backStackEntry ->
             val albumId = backStackEntry.arguments?.getLong("albumId") ?: 0L
             val viewModel: AlbumViewModel = viewModel(
@@ -494,8 +502,21 @@ private fun LoupeNavHost(
                     initializer { AlbumViewModel(repository, albumId) }
                 },
             )
+            val flight = rememberFlyBack(
+                isBack = {
+                    isDragged(backStackEntry) ||
+                        navController.currentBackStackEntry?.destination?.route in tabRoutes
+                },
+                byGesture = { isDragged(backStackEntry) },
+                tile = { growOrigins.album.tile },
+            )
+            val header = with(LocalDensity.current) { headerClearance().toPx() }
             AlbumScreen(
                 viewModel = viewModel,
+                modifier = Modifier.flyBack(flight, onlyPicture = false, fadeFrom = 0.7f) { page, tile ->
+                    // Its first photo is the one on the cover.
+                    Box4(0f, header, page.width, page.width * tile.height / tile.width)
+                },
                 onBack = { navController.popBackStack() },
                 onOpenItem = { item, from ->
                     val items = viewModel.state.value.album?.items.orEmpty()
@@ -518,12 +539,12 @@ private fun LoupeNavHost(
             },
             popEnterTransition = {
                 if (initialState.destination.route == APPEARANCE_ROUTE) {
-                    Motion.pageBelowEnter
+                    Motion.pageBelowEnter(isDragged(initialState))
                 } else {
                     EnterTransition.None
                 }
             },
-            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+            popExitTransition = { Motion.sinkExit(isDragged(initialState)) },
         ) {
             val recent by produceState(emptyList<MediaItem>()) {
                 value = repository.loadAllMedia().take(PREVIEW_ITEMS)
@@ -543,7 +564,7 @@ private fun LoupeNavHost(
         composable(
             route = APPEARANCE_ROUTE,
             enterTransition = { Motion.pageEnter },
-            popExitTransition = { Motion.pageExit },
+            popExitTransition = { Motion.pageExit(isDragged(initialState)) },
         ) {
             AppearanceScreen(
                 onChange = settingsStore::update,
@@ -553,7 +574,7 @@ private fun LoupeNavHost(
         composable(
             route = TRASH_ROUTE,
             enterTransition = { Motion.growEnter(GrowOrigin.Center) },
-            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+            popExitTransition = { Motion.sinkExit(isDragged(initialState)) },
         ) { backStackEntry ->
             val viewModel: TrashViewModel = viewModel(
                 viewModelStoreOwner = backStackEntry,
@@ -567,7 +588,7 @@ private fun LoupeNavHost(
             route = CLEAN_UP_ROUTE,
             arguments = listOf(navArgument("source") { type = NavType.StringType }),
             enterTransition = { Motion.growEnter(GrowOrigin.Center) },
-            popExitTransition = { Motion.growExit(GrowOrigin.Center) },
+            popExitTransition = { Motion.sinkExit(isDragged(initialState)) },
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
             val decisionStore = (context.applicationContext as LoupeApp).decisionStore
@@ -597,11 +618,22 @@ private fun LoupeNavHost(
                     Motion.growEnter(growOrigins.viewerEnter)
                 }
             },
-            popExitTransition = { Motion.growExit(growOrigins.viewerExit) },
+            popExitTransition = { ExitTransition.None },
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
             val startKey = backStackEntry.arguments?.getLong("startKey") ?: 0L
+            val flight = rememberFlyBack(
+                // The miniplayer can open a viewer in the place of this one.
+                isBack = {
+                    isDragged(backStackEntry) ||
+                        navController.currentBackStackEntry?.destination?.route != VIEWER_ROUTE
+                },
+                byGesture = { isDragged(backStackEntry) },
+                // A video that goes on in the miniplayer has left the page.
+                tile = { growOrigins.viewedTile.takeIf { playback.mini == null } },
+            )
             ViewerScreen(
+                flyBack = flight,
                 source = source,
                 startKey = startKey,
                 playback = playback,

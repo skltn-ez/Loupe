@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -15,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,9 +40,10 @@ import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 
 /** Space a screen leaves at its top for the row of floating buttons. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun headerClearance(): Dp =
-    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
+    WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 60.dp
 
 /**
  * A plain screen. Glass in [overlay] blurs whatever [content] shows behind it; glass
@@ -54,6 +57,8 @@ fun GlassScreen(
     frost: FrostState = remember { FrostState() },
     /** Plain pills in [overlay] in place of glass. */
     plate: Plate? = null,
+    /** Read while drawing, to fade all of [overlay]. */
+    overlayAlpha: () -> Float = { 1f },
     overlay: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -67,9 +72,25 @@ fun GlassScreen(
                 content = content,
             )
         }
-        CompositionLocalProvider(LocalFrost provides frost, LocalPlate provides plate) { overlay() }
+        CompositionLocalProvider(LocalFrost provides frost, LocalPlate provides plate) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = overlayAlpha() },
+                content = overlay,
+            )
+        }
     }
 }
+
+/**
+ * Room for the status bar, also while a video above hides it. Otherwise a page would jump when
+ * the bar comes back on the way out of the viewer.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Modifier.belowStatusBar(): Modifier =
+    windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
 
 /** Big title of a tab with what is in it; scrolls away with the content. */
 @Composable
@@ -86,7 +107,7 @@ fun TabTitle(
         modifier = Modifier
             .hiddenIf(hidden)
             .fillMaxWidth()
-            .statusBarsPadding()
+            .belowStatusBar()
             .padding(start = 16.dp, top = 9.dp, end = 3.dp, bottom = 6.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -132,7 +153,7 @@ fun AlbumTitle(
         modifier = Modifier
             .hiddenIf(hidden)
             .fillMaxWidth()
-            .statusBarsPadding()
+            .belowStatusBar()
             .padding(start = 74.dp, end = if (onCleanUp == null) 16.dp else 3.dp, bottom = 14.dp)
             .heightIn(min = 50.dp),
     ) {
@@ -173,7 +194,7 @@ fun BoxScope.BackButton(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier
             .align(Alignment.TopStart)
-            .statusBarsPadding()
+            .belowStatusBar()
             .padding(start = 16.dp, top = 3.dp),
         tint = LocalSkin.current.text,
         fill = LocalSkin.current.button,
@@ -186,7 +207,7 @@ fun BoxScope.SelectionHeader(text: String, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .align(Alignment.TopStart)
-            .statusBarsPadding()
+            .belowStatusBar()
             .padding(horizontal = 16.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

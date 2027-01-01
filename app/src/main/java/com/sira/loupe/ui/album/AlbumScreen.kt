@@ -1,8 +1,9 @@
 package com.sira.loupe.ui.album
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +36,7 @@ import com.sira.loupe.ui.selection.rememberSelection
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.viewer.ReturnToViewedItem
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AlbumScreen(
     viewModel: AlbumViewModel,
@@ -61,7 +63,7 @@ fun AlbumScreen(
 
     val dates = remember(rows) { DateScroll.rowDates(rows) }
     val selection = rememberSelection(items)
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     GlassScreen(
         modifier = modifier,
         overlay = {

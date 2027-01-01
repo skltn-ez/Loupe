@@ -7,6 +7,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.toSize
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.viewer.Opening
 
@@ -48,6 +51,7 @@ class GrowOrigins {
     private var viewer = GrowOrigin.Center
     private var openedKey: Long? = null
     private var viewedKey: Long? = null
+    private var viewedCell: LayoutCoordinates? = null
     var album = GrowOrigin.Center
     private var handed: HandedList? = null
 
@@ -74,17 +78,34 @@ class GrowOrigins {
         viewer = origin
         openedKey = key
         viewedKey = key
+        viewedCell = null
     }
 
     fun onViewed(key: Long) {
+        if (key != viewedKey) viewedCell = null
         viewedKey = key
     }
 
     val viewerEnter: GrowOrigin get() = viewer
 
-    /** After a swipe the opening cell is no longer the right one to return to. */
-    val viewerExit: GrowOrigin
-        get() = if (viewedKey == openedKey) viewer else GrowOrigin.Center
+    /** A grid has placed the cell of the item with [key]. */
+    fun onCellPlaced(key: Long, cell: LayoutCoordinates) {
+        if (key == viewedKey) viewedCell = cell
+    }
+
+    /**
+     * Where the item last seen in the viewer is in the grid now, or else where it was when it was
+     * tapped. After a swipe to another one that is no longer the right place to return to.
+     */
+    val viewedTile: Rect?
+        get() {
+            val cell = viewedCell?.takeIf { it.isAttached }
+            return when {
+                cell != null -> Rect(cell.positionInRoot(), cell.size.toSize())
+                viewedKey == openedKey -> viewer.tile
+                else -> null
+            }
+        }
 }
 
 val LocalGrowOrigins = staticCompositionLocalOf { GrowOrigins() }
