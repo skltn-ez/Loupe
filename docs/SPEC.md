@@ -371,9 +371,14 @@ Snappy springs, shared via `ui/theme/Motion.kt`, so an interrupted move carries 
 smoothly. Tabs slide 32dp the way the nav lens moves; albums grow out of the tapped cover.
 A tapped photo or video grows from its tile to its place in the viewer while the grid darkens
 (`ui/viewer/Opening.kt`). Its thumbnail stays on top until the viewer has its own picture there,
-and the viewer uses the grid's list, so no black or spinner shows in between. Both shrink back
-on close (the viewer to the middle if you swiped to another item). Appearance slides in from the right over settings. Pills and
+and the viewer uses the grid's list, so no black or spinner shows in between. Appearance slides in from the right over settings. Pills and
 thumbnails spring down slightly while pressed (nav bar cells excepted).
+
+Going back takes 320 ms on one curve for every part of a page (`Motion.goBack`), because Android's
+back gesture moves through it by time. A photo or video flies from where it is, also when zoomed or
+dragged down, to its tile in the grid, which has scrolled there if you swiped to another item; an
+album flies to its cover (`ui/theme/FlyBack.kt`). Without a tile to go to, pages fade back into the
+middle. Room for the system bars stays the same while the viewer hides them, so grids don't jump.
 
 **Fit rule:** media is always fitted by its own aspect ratio (`ContentScale.Fit` in
 Compose, the decoder's own shape for video) — never cropped or stretched. Applies

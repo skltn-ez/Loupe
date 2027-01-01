@@ -39,10 +39,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.sira.loupe.R
+import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.ui.theme.GlassInk
 import com.sira.loupe.ui.theme.GrowOrigin
+import com.sira.loupe.ui.theme.LocalGrowOrigins
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
@@ -73,9 +75,14 @@ fun MediaCell(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val cell = remember { CellBounds() }
+    val growOrigins = LocalGrowOrigins.current
+    val key = Favorites.keyFor(item)
     Box(
         modifier = modifier
-            .onPlaced { cell.coordinates = it }
+            .onPlaced {
+                cell.coordinates = it
+                growOrigins.onCellPlaced(key, it)
+            }
             .pressScale(interactionSource, pressedScale = 0.96f, clip = TileShape)
             .fillMaxSize()
             .background(LocalSkin.current.card)

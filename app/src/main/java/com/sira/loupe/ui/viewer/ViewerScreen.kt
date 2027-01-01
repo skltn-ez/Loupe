@@ -61,6 +61,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -115,10 +116,12 @@ import com.sira.loupe.ui.player.detectViewerGestures
 import com.sira.loupe.ui.settings.rotationIconId
 import com.sira.loupe.ui.shareMedia
 import com.sira.loupe.ui.shareText
+import com.sira.loupe.ui.theme.FlyBack
 import com.sira.loupe.ui.theme.LocalGrowOrigins
 import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
+import com.sira.loupe.ui.theme.flyBack
 import com.sira.loupe.ui.viewer.crop.CropEditor
 import com.sira.loupe.ui.viewer.crop.CropState
 import com.sira.loupe.ui.viewer.crop.CropVideo
@@ -181,6 +184,7 @@ fun ViewerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     opened: MediaItem? = null,
+    flyBack: FlyBack? = null,
     /** Opens an album from the details. Null where there are no albums to go to. */
     onOpenAlbum: ((Long) -> Unit)? = null,
 ) {
@@ -206,7 +210,7 @@ fun ViewerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .drawBehind { drawRect(Color.Black, alpha = flyBack?.groundAlpha ?: 1f) },
     ) {
         when {
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -218,6 +222,7 @@ fun ViewerScreen(
             else -> ViewerPager(
                 items = state.items,
                 startKey = startKey,
+                flyBack = flyBack,
                 onBack = onBack,
                 onOpenAlbum = onOpenAlbum,
                 playback = playback,
@@ -252,6 +257,7 @@ fun ViewerScreen(
 private fun ViewerPager(
     items: List<MediaItem>,
     startKey: Long,
+    flyBack: FlyBack?,
     onBack: () -> Unit,
     onOpenAlbum: ((Long) -> Unit)?,
     playback: PlaybackViewModel,
@@ -270,6 +276,7 @@ private fun ViewerPager(
     val scope = rememberCoroutineScope()
     val strip = rememberPhotoStripState(pagerState)
     val zoomStates = remember { mutableStateMapOf<Int, ZoomableState>() }
+    val swipes = remember { mutableMapOf<Int, CloseSwipe>() }
     // A video starts with nothing over it; a tap brings up its controls.
     var controlsVisible by rememberSaveable {
         mutableStateOf(items.getOrNull(pagerState.currentPage)?.isVideo != true)
@@ -308,7 +315,8 @@ private fun ViewerPager(
         snapshotFlow { growOrigins.opening }.first { it == null }
         barsMayHide = true
     }
-    val barsVisible = controlsVisible || !barsMayHide
+    val isLeaving by remember(flyBack) { derivedStateOf { (flyBack?.share ?: 0f) > 0f } }
+    val barsVisible = controlsVisible || !barsMayHide || isLeaving
     DisposableEffect(barsVisible, activity) {
         val controller = activity?.let {
             WindowCompat.getInsetsController(it.window, view)
@@ -605,6 +613,22 @@ private fun ViewerPager(
         }
     }
 
+    /** Where the picture is on the screen, moved by a zoom and by a swipe down. */
+    fun pictureOnScreen(page: Size): Box4? {
+        val item = items.getOrNull(pagerState.currentPage) ?: return null
+        val zoom = zoomStates[pagerState.currentPage]
+        val shown = if (item.isVideo) {
+            val frame = frameOf(item)
+            val placed = frame.shown(zoom?.contentTransformation)
+            FrameMath.part(frame.visible(zoom?.contentTransformation), placed)
+        } else {
+            zoom?.transformedContentBounds?.let { Box4(it.left, it.top, it.width, it.height) }
+        } ?: return null
+        if (shown.width <= 0f || shown.height <= 0f) return null
+        val seen = FrameMath.part(FrameMath.visible(shown, page.width, page.height), shown)
+        return swipes[pagerState.currentPage]?.moved(seen, page) ?: seen
+    }
+
     /** Not the settled page's, which lags behind while pages slide. */
     fun shownItem(): MediaItem? = currentItems.getOrNull(strip.page)
 
@@ -822,8 +846,10 @@ private fun ViewerPager(
     BackHandler(enabled = editingFrame) { currentFrame?.let { stopFraming(it, lock = false) } }
 
     GlassScreen(
-        background = Color.Black,
+        // The black ground is below, where it can fade on its own.
+        background = Color.Transparent,
         plate = viewerPlate(),
+        overlayAlpha = { flyBack?.buttonsAlpha ?: 1f },
         overlay = {
             AnimatedVisibility(
                 visible = controlsVisible && !playback.boosted && !editingFrame && !cropping &&
@@ -1093,7 +1119,14 @@ private fun ViewerPager(
             userScrollEnabled = !zoomed && !editingFrame && !cropping,
             beyondViewportPageCount = 1,
             key = { Favorites.keyFor(items[it]) },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .let { pager ->
+                    if (flyBack == null) return@let pager
+                    pager.flyBack(flyBack, onlyPicture = true, fadeFrom = 0.95f) { page, _ ->
+                        pictureOnScreen(page)
+                    }
+                },
         ) { page ->
             val item = items[page]
             val onSingleTap = {
@@ -1116,6 +1149,7 @@ private fun ViewerPager(
                     frame = frameOf(item),
                     playback = playback,
                     zoomStates = zoomStates,
+                    swipes = swipes,
                     onSingleTap = onSingleTap,
                     onClose = onBack,
                     onDetails = onDetails,
@@ -1127,6 +1161,7 @@ private fun ViewerPager(
                     page = page,
                     isActive = page == pagerState.settledPage,
                     zoomStates = zoomStates,
+                    swipes = swipes,
                     reader = reader,
                     onSingleTap = { if (!reader.dismiss()) onSingleTap() },
                     onClose = onBack,
@@ -1181,6 +1216,7 @@ private fun PhotoPage(
     page: Int,
     isActive: Boolean,
     zoomStates: MutableMap<Int, ZoomableState>,
+    swipes: MutableMap<Int, CloseSwipe>,
     reader: ReaderState,
     onSingleTap: () -> Unit,
     onClose: () -> Unit,
@@ -1193,6 +1229,7 @@ private fun PhotoPage(
     val zoomableState = rememberFittedZoomState()
     val imageState = rememberZoomableImageState(zoomableState)
     val swipe = rememberCloseSwipe(onClose)
+    SideEffect { swipes[page] = swipe }
     val currentOnDetails by rememberUpdatedState(onDetails)
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(imageState) {
@@ -1253,6 +1290,7 @@ private fun VideoPage(
     frame: VideoFrameState,
     playback: PlaybackViewModel,
     zoomStates: MutableMap<Int, ZoomableState>,
+    swipes: MutableMap<Int, CloseSwipe>,
     onSingleTap: () -> Unit,
     onClose: () -> Unit,
     onDetails: () -> Unit,
@@ -1302,6 +1340,7 @@ private fun VideoPage(
     }
 
     val swipe = rememberCloseSwipe(onClose)
+    SideEffect { swipes[page] = swipe }
     val currentOnDetails by rememberUpdatedState(onDetails)
     val gestures = if (isActive) {
         Modifier.pointerInput(playback, zoomableState) {

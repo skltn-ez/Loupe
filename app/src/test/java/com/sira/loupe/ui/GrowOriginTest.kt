@@ -37,15 +37,15 @@ class GrowOriginTest {
     }
 
     @Test
-    fun `viewer returns to its cell only while that item is shown`() {
-        val from = GrowOrigin.over(Rect(0f, 0f, 100f, 100f), screen)
+    fun `viewer returns to the tapped tile only while that item is shown`() {
+        val tile = Rect(0f, 0f, 100f, 100f)
         val origins = GrowOrigins()
-        origins.openViewer(7L, from)
-        assertEquals(from, origins.viewerExit)
+        origins.openViewer(7L, GrowOrigin.over(tile, screen).copy(tile = tile))
+        assertEquals(tile, origins.viewedTile)
         origins.onViewed(8L)
-        assertEquals(GrowOrigin.Center, origins.viewerExit)
+        assertEquals(null, origins.viewedTile)
         origins.onViewed(7L)
-        assertEquals(from, origins.viewerExit)
+        assertEquals(tile, origins.viewedTile)
     }
 
     @Test

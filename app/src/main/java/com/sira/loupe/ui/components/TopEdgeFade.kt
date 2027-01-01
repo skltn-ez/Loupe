@@ -1,8 +1,9 @@
 package com.sira.loupe.ui.components
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -26,10 +27,11 @@ object TopEdgeMath {
  * Dissolves scrolling content into the plain background as it reaches the status bar.
  * [scrolled] is read while drawing, so scrolling never recomposes for it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Modifier.topEdgeFade(scrolled: () -> Float): Modifier {
     val background = LocalSkin.current.background
-    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBar = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     return drawWithCache {
         val end = (statusBar + 32.dp).toPx()
         val veil = Brush.verticalGradient(

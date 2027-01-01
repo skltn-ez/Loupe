@@ -1,8 +1,9 @@
 package com.sira.loupe.ui.timeline
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -37,6 +38,7 @@ import com.sira.loupe.ui.selection.rememberSelection
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.viewer.ReturnToViewedItem
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TimelineScreen(
     viewModel: TimelineViewModel,
@@ -51,7 +53,7 @@ fun TimelineScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomInset = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     val (mosaic, rows) = rememberMosaic(state.entries, MosaicLayout::timeline)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     ReturnToViewedItem(returnKey, mosaic, rows) { key ->
