@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 class MediaStoreRepository(
     private val context: Context,
     private val favorites: FavoritesStore,
+    /** Ids of the albums that are switched off now. */
+    private val hiddenAlbums: () -> Set<Long>,
 ) : MediaRepository {
 
     override val favoriteKeys: Flow<Set<Long>> get() = favorites.keys
@@ -38,6 +40,10 @@ class MediaStoreRepository(
 
     override suspend fun loadAllMedia(): List<MediaItem> = withContext(Dispatchers.IO) {
         queryLibrary()
+    }
+
+    override suspend fun loadEssentialMedia(): List<MediaItem> = withContext(Dispatchers.IO) {
+        EssentialAlbums.shown(queryLibrary(), hiddenAlbums())
     }
 
     override suspend fun findMedia(link: MediaLink): MediaItem? = withContext(Dispatchers.IO) {

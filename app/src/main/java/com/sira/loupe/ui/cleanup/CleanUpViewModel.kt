@@ -191,7 +191,7 @@ class CleanUpViewModel(
         if (source is ViewerSource.Album) {
             ViewerItems.resolve(source, emptyList(), repository.loadAlbum(source.albumId))
         } else {
-            ViewerItems.resolve(source, repository.loadAllMedia(), album = null)
+            ViewerItems.resolve(source, repository.loadEssentialMedia(), album = null)
         }
 
     private suspend fun loadRealAlbums() =

@@ -24,6 +24,8 @@ data class LoupeSettings(
     val loop: Boolean = true,
     /** Long edge of the miniplayer in dp, as last resized. Not on the settings screen. */
     val miniEdge: Float = PlaybackMath.MINI_EDGE,
+    /** Ids of the albums left out of Pictures and Videos. */
+    val hiddenAlbums: Set<Long> = emptySet(),
 ) {
     companion object {
         val DOUBLE_TAP_ZOOMS = listOf(1.5f, 2f, 2.5f, 3f)
@@ -41,6 +43,7 @@ object SettingsCodec {
     private const val START_MUTED = "startMuted"
     private const val LOOP = "loop"
     private const val MINI_EDGE = "miniEdge"
+    private const val HIDDEN_ALBUMS = "hiddenAlbums"
 
     fun encode(settings: LoupeSettings): Map<String, String> = mapOf(
         COLORS to settings.colors.name,
@@ -52,6 +55,7 @@ object SettingsCodec {
         START_MUTED to settings.startMuted.toString(),
         LOOP to settings.loop.toString(),
         MINI_EDGE to settings.miniEdge.toString(),
+        HIDDEN_ALBUMS to settings.hiddenAlbums.joinToString(","),
     )
 
     fun decode(stored: Map<String, *>): LoupeSettings {
@@ -71,6 +75,8 @@ object SettingsCodec {
             loop = text(LOOP)?.toBooleanStrictOrNull() ?: defaults.loop,
             miniEdge = text(MINI_EDGE)?.toFloatOrNull()
                 ?.takeIf { it in 1f..10_000f } ?: defaults.miniEdge,
+            hiddenAlbums = text(HIDDEN_ALBUMS)?.split(",")
+                ?.mapNotNullTo(HashSet()) { it.toLongOrNull() } ?: defaults.hiddenAlbums,
         )
     }
 }

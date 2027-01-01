@@ -36,6 +36,7 @@ import com.sira.loupe.ui.grid.scrolledFromTop
 import com.sira.loupe.ui.selection.SelectionActions
 import com.sira.loupe.ui.selection.rememberSelection
 import com.sira.loupe.ui.theme.GrowOrigin
+import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.viewer.ReturnToViewedItem
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -105,7 +106,12 @@ fun TimelineScreen(
             state.entries.isEmpty() -> {
                 tabTitle()
                 EmptyState(
-                    text = if (videosOnly) "No videos yet" else "No photos or videos yet",
+                    text = when {
+                        LocalSettings.current.hiddenAlbums.isNotEmpty() ->
+                            if (videosOnly) "No videos in your essential albums" else "Nothing in your essential albums"
+                        videosOnly -> "No videos yet"
+                        else -> "No photos or videos yet"
+                    },
                     icon = loupeIcon(R.drawable.ic_image),
                 )
             }

@@ -68,6 +68,31 @@ fun IconRow(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     trailing: @Composable () -> Unit = {},
+) = TileRow(
+    title = title,
+    note = note,
+    modifier = modifier,
+    contentPadding = contentPadding,
+    tile = {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = LocalSkin.current.text,
+            modifier = Modifier.size(20.dp),
+        )
+    },
+    trailing = trailing,
+)
+
+/** As [IconRow], with anything in the tile. */
+@Composable
+fun TileRow(
+    title: String,
+    note: String,
+    tile: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    trailing: @Composable () -> Unit = {},
 ) {
     val skin = LocalSkin.current
     Row(
@@ -81,16 +106,10 @@ fun IconRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .background(skin.tile, RoundedCornerShape(13.dp)),
+                .clip(RoundedCornerShape(13.dp))
+                .background(skin.tile),
             contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = skin.text,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        ) { tile() }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

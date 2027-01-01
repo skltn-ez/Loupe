@@ -197,6 +197,7 @@ fun ViewerScreen(
                 ViewerViewModel(
                     repository = repository,
                     sourceKey = source,
+                    startKey = startKey,
                     opened = opened,
                     listed = growOrigins.takeItems(source),
                     onClosed = playback::onViewerClosed,
