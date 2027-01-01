@@ -99,4 +99,38 @@ class LabelsTest {
         assertEquals("1.0 MB", Labels.fileSize(999_500, us))
         assertEquals("100 MB", Labels.fileSize(99_960_000, us))
     }
+
+    @Test
+    fun `moved says how many went and how many did not`() {
+        assertEquals("120 items moved to Camera", Labels.moved(120, 0, "Camera", us))
+        assertEquals("1 item moved to Camera", Labels.moved(1, 0, "Camera", us))
+        assertEquals("118 items moved to Camera, 2 couldn't be moved", Labels.moved(118, 2, "Camera", us))
+        assertEquals("1 item moved to Camera, 1 couldn't be moved", Labels.moved(1, 1, "Camera", us))
+    }
+
+    @Test
+    fun `moved says so when nothing moved`() {
+        assertEquals("Couldn't move anything", Labels.moved(0, 2, "Camera", us))
+        assertEquals("Couldn't move anything", Labels.moved(0, 0, "Camera", us))
+    }
+
+    @Test
+    fun `merge note reads singular for one item and for two albums`() {
+        assertEquals(
+            "1 item moves into Camera. The other album disappears. This can't be undone.",
+            Labels.mergeNote(1, "Camera", 2, us),
+        )
+    }
+
+    @Test
+    fun `merge note reads plural for many items and albums`() {
+        assertEquals(
+            "120 items move into Camera. The other albums disappear. This can't be undone.",
+            Labels.mergeNote(120, "Camera", 3, us),
+        )
+        assertEquals(
+            "2 items move into Camera. The other album disappears. This can't be undone.",
+            Labels.mergeNote(2, "Camera", 2, us),
+        )
+    }
 }
