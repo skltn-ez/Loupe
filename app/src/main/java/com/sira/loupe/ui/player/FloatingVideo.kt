@@ -52,11 +52,12 @@ import kotlinx.coroutines.flow.collectLatest
 data class VideoPlace(val bounds: Rect, val aspect: Float)
 
 /**
- * Lets a playing video float over other apps when Loupe is left: in Loupe's own [FloatingWindow]
- * if Android allows that, otherwise in picture-in-picture.
+ * Lets a playing video float over other apps when Loupe is left, but only one in the
+ * miniplayer: in Loupe's own [FloatingWindow] if Android allows that, otherwise in
+ * picture-in-picture. A video in the full-screen viewer pauses instead.
  *
- * In picture-in-picture an open viewer simply shrinks with the window. A video in the miniplayer fills the window
- * instead, and [content] keeps its size below so that grids stay where they were.
+ * In picture-in-picture the miniplayer fills the window, and [content] keeps its size
+ * below so that grids stay where they were.
  */
 @Composable
 fun FloatingVideoHost(
@@ -211,6 +212,7 @@ private fun FloatingVideoEffects(playback: PlaybackViewModel, settings: Settings
         snapshotFlow {
             FloatingState(
                 wantsToPlay = playback.wantsToPlay,
+                isMini = playback.mini != null,
                 hasOwnWindow = hasOwnWindow,
                 hasNext = playback.hasNext,
                 place = playback.place,
@@ -226,6 +228,7 @@ private fun FloatingVideoEffects(playback: PlaybackViewModel, settings: Settings
 
 private data class FloatingState(
     val wantsToPlay: Boolean,
+    val isMini: Boolean,
     val hasOwnWindow: Boolean,
     val hasNext: Boolean,
     val place: VideoPlace?,
@@ -233,7 +236,7 @@ private data class FloatingState(
 ) {
     fun params(activity: ComponentActivity): PictureInPictureParams =
         PictureInPictureParams.Builder()
-            .setAutoEnterEnabled(wantsToPlay && !hasOwnWindow && place != null)
+            .setAutoEnterEnabled(wantsToPlay && isMini && !hasOwnWindow && place != null)
             .setSeamlessResizeEnabled(true)
             .setActions(
                 FloatingAction.shown(activity.maxNumPictureInPictureActions, wantsToPlay, hasNext)

@@ -185,6 +185,8 @@ fun ViewerScreen(
     modifier: Modifier = Modifier,
     opened: MediaItem? = null,
     flyBack: FlyBack? = null,
+    /** Opens an album from the details. Null where there are no albums to go to. */
+    onOpenAlbum: ((Long) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val growOrigins = LocalGrowOrigins.current
@@ -222,6 +224,7 @@ fun ViewerScreen(
                 startKey = startKey,
                 flyBack = flyBack,
                 onBack = onBack,
+                onOpenAlbum = onOpenAlbum,
                 playback = playback,
                 onOpenVideo = { item -> playback.openInViewer(item, viewModel, state.items) },
                 // An opened file has no other screen for a miniplayer to float over.
@@ -256,6 +259,7 @@ private fun ViewerPager(
     startKey: Long,
     flyBack: FlyBack?,
     onBack: () -> Unit,
+    onOpenAlbum: ((Long) -> Unit)?,
     playback: PlaybackViewModel,
     onOpenVideo: (MediaItem) -> Unit,
     onMinimize: ((MediaItem) -> Unit)?,
@@ -416,14 +420,14 @@ private fun ViewerPager(
             player.pause()
         }
     }
-    // Next or previous, from the controls here, the floating window or the notification.
+    // Next or previous, from the controls here or the notification.
     val currentItems by rememberUpdatedState(items)
     DisposableEffect(playback, pagerState) {
         val onStep = { video: MediaItem ->
             val page = currentItems.indexOfFirst { it.contentUri == video.contentUri }
             if (page >= 0) {
                 scope.launch {
-                    if (abs(page - pagerState.currentPage) == 1 && !playback.isFloating) {
+                    if (abs(page - pagerState.currentPage) == 1) {
                         pagerState.animateScrollToPage(page)
                     } else {
                         pagerState.scrollToPage(page)
@@ -433,17 +437,6 @@ private fun ViewerPager(
         }
         playback.onStep = onStep
         onDispose { if (playback.onStep === onStep) playback.onStep = null }
-    }
-    // Back in Loupe after another video was picked in the window over other apps.
-    LaunchedEffect(playback.returns) {
-        val video = playback.current?.takeIf { playback.hasMovedOutside && playback.mini == null }
-        val page = items.indexOfFirst { it.contentUri == video?.contentUri }
-        if (page < 0) return@LaunchedEffect
-        val wasPlaying = player.playWhenReady
-        pagerState.scrollToPage(page)
-        // Any scroll pauses the video, one frame later.
-        repeat(2) { withFrameNanos {} }
-        if (wasPlaying) player.play()
     }
     var pausedBySwipe by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pagerState.isScrollInProgress) {
@@ -1002,10 +995,6 @@ private fun ViewerPager(
                                     } else {
                                         null
                                     },
-                                    onDetails = onShown { item ->
-                                        savedPhoto = null
-                                        detailsOf = item
-                                    },
                                 )
                             }
                         }
@@ -1115,6 +1104,12 @@ private fun ViewerPager(
                     // Swiped up from a bare video, it goes back to that.
                     if (controlsVisible) interactWithControls()
                 },
+                onOpenAlbum = onOpenAlbum?.let { open ->
+                    { albumId: Long ->
+                        detailsOf = null
+                        open(albumId)
+                    }
+                },
             )
             SavedPhotoPage(viewedPhoto, onClose = { viewedPhoto = null })
         },
@@ -1141,6 +1136,10 @@ private fun ViewerPager(
                     interactWithControls()
                 }
             }
+            val onDetails = {
+                savedPhoto = null
+                detailsOf = item
+            }
             if (item.isVideo) {
                 VideoPage(
                     item = item,
@@ -1153,10 +1152,7 @@ private fun ViewerPager(
                     swipes = swipes,
                     onSingleTap = onSingleTap,
                     onClose = onBack,
-                    onDetails = {
-                        savedPhoto = null
-                        detailsOf = item
-                    },
+                    onDetails = onDetails,
                     onShown = { onPictureShown(item) },
                 )
             } else {
@@ -1169,6 +1165,7 @@ private fun ViewerPager(
                     reader = reader,
                     onSingleTap = { if (!reader.dismiss()) onSingleTap() },
                     onClose = onBack,
+                    onDetails = onDetails,
                     onShown = { onPictureShown(item) },
                 )
             }
@@ -1223,6 +1220,7 @@ private fun PhotoPage(
     reader: ReaderState,
     onSingleTap: () -> Unit,
     onClose: () -> Unit,
+    onDetails: () -> Unit,
     /** There is a picture on the page, if only a small one at first. */
     onShown: () -> Unit,
 ) {
@@ -1232,6 +1230,7 @@ private fun PhotoPage(
     val imageState = rememberZoomableImageState(zoomableState)
     val swipe = rememberCloseSwipe(onClose)
     SideEffect { swipes[page] = swipe }
+    val currentOnDetails by rememberUpdatedState(onDetails)
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(imageState) {
         snapshotFlow { imageState.isImageDisplayed || imageState.isPlaceholderDisplayed }
@@ -1248,6 +1247,7 @@ private fun PhotoPage(
         Modifier.pointerInput(zoomableState, reader) {
             detectViewerGestures(
                 canClose = { (zoomableState.zoomFraction ?: 0f) <= ZOOM_EPSILON && !reader.isActive },
+                onSwipeUp = { currentOnDetails() },
                 onDrag = swipe::drag,
                 onDragEnd = swipe::end,
             )
@@ -1414,8 +1414,7 @@ private fun VideoPage(
                     AndroidView(
                         factory = ::TextureView,
                         update = {
-                            playback.returns
-                            if (isLive && !playback.isInWindow) playback.surface.attach(it)
+                            if (isLive) playback.surface.attach(it)
                         },
                         onRelease = { playback.surface.detach(it) },
                         modifier = Modifier

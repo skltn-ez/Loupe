@@ -243,6 +243,7 @@ fun LoupeRoot(modifier: Modifier = Modifier, isStartingToFloat: Boolean = false)
                                     scope.launch { navFeed.page?.scrollToTop?.invoke() }
                                 },
                                 showTopButton = showTopButton,
+                                isScrolling = navFeed.page?.isScrolling == true,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
                             if (!snapshot.hasFull) {
@@ -310,6 +311,7 @@ private const val APPEARANCE_ROUTE = "appearance"
 private const val TRASH_ROUTE = "trash"
 private const val CLEAN_UP_ROUTE = "cleanup/{source}"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
+private const val ALBUM_ROUTE = "album/{albumId}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
     "viewer/$source/${Favorites.keyFor(item)}"
@@ -489,7 +491,7 @@ private fun LoupeNavHost(
             )
         }
         composable(
-            route = "album/{albumId}",
+            route = ALBUM_ROUTE,
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
             enterTransition = { Motion.growEnter(growOrigins.album) },
             // It flies back by itself, see below.
@@ -503,9 +505,9 @@ private fun LoupeNavHost(
                 },
             )
             val flight = rememberFlyBack(
+                // These two open on top of it.
                 isBack = {
-                    isDragged(backStackEntry) ||
-                        navController.currentBackStackEntry?.destination?.route in tabRoutes
+                    navController.currentBackStackEntry?.destination?.route !in listOf(VIEWER_ROUTE, CLEAN_UP_ROUTE)
                 },
                 byGesture = { isDragged(backStackEntry) },
                 tile = { growOrigins.album.tile },
@@ -622,12 +624,10 @@ private fun LoupeNavHost(
         ) { backStackEntry ->
             val source = backStackEntry.arguments?.getString("source") ?: "all"
             val startKey = backStackEntry.arguments?.getLong("startKey") ?: 0L
+            val below = remember { navController.previousBackStackEntry?.id }
             val flight = rememberFlyBack(
-                // The miniplayer can open a viewer in the place of this one.
-                isBack = {
-                    isDragged(backStackEntry) ||
-                        navController.currentBackStackEntry?.destination?.route != VIEWER_ROUTE
-                },
+                // An album from the details or a video from the miniplayer takes its place instead.
+                isBack = { isDragged(backStackEntry) || navController.currentBackStackEntry?.id == below },
                 byGesture = { isDragged(backStackEntry) },
                 // A video that goes on in the miniplayer has left the page.
                 tile = { growOrigins.viewedTile.takeIf { playback.mini == null } },
@@ -638,6 +638,23 @@ private fun LoupeNavHost(
                 startKey = startKey,
                 playback = playback,
                 onBack = { navController.popBackStack() },
+                onOpenAlbum = { albumId ->
+                    // A second tap while leaving does nothing.
+                    if (navController.currentBackStackEntry?.id == backStackEntry.id) {
+                        val below = navController.previousBackStackEntry
+                        if (below?.destination?.route == ALBUM_ROUTE &&
+                            below.arguments?.getLong("albumId") == albumId
+                        ) {
+                            navController.popBackStack()
+                        } else {
+                            growOrigins.album = GrowOrigin.Center
+                            // Back goes to the grid, not to the viewer.
+                            navController.navigate("album/$albumId") {
+                                popUpTo(VIEWER_ROUTE) { inclusive = true }
+                            }
+                        }
+                    }
+                },
                 // A slow first frame can bring it in while its picture is still at its tile.
                 modifier = Modifier.graphicsLayer {
                     val opening = growOrigins.opening

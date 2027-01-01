@@ -76,9 +76,9 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Opened or swiped to, a video has nothing over it. A tap shows the controls (auto-hide 3s while playing): white
   icons without pills in every theme, straight on the video, which is dimmed behind them, most at
   the top and bottom. Play/pause and back/forward 10s in the middle; at the bottom the scrubber
-  with time and length under it, then favorite, crop, miniplayer, details, share and trash. Mute is at
+  with time and length under it, then favorite, crop, miniplayer, share and trash. Mute is at
   the top, beside rotation (which makes way while the video is zoomed). Photos keep their pills.
-- Swiping up on an unzoomed video opens its details, as the i button does. Details and the other
+- Swiping up on an unzoomed photo or video opens its details. Details and the other
   panels can be dragged down to close.
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
@@ -104,9 +104,8 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
-- Opened by its button in the bottom row of the viewer, never by a swipe; returns to the previous
-  screen while the video plays on, uninterrupted, in a floating window
-  above all screens.
+- Opened only by its button in the bottom row of the viewer, never by a swipe; returns to the
+  previous screen while the video plays on, uninterrupted, in a floating window above all screens.
 - Resizes by pulling the arrows in its free top corner (only while the buttons are shown) or by
   pinching (always); tapping the arrows steps through larger sizes. From 144dp to all the width or
   height there is, 208dp at first, and remembered. The bottom corner at its side stays put. Too
@@ -122,8 +121,9 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Back and forward 10s beside play; holding them plays the previous or next video.
 
 ## Floating over other apps
-- Leaving Loupe while a video plays, from the viewer or the miniplayer, keeps it playing over
-  other apps. Paused videos don't float. Closing it or locking the phone pauses the video.
+- Only a playing video that was put in the miniplayer with its button floats when Loupe is left.
+  One in the full-screen viewer pauses and carries on when Loupe is back. Nothing floats by itself.
+  Closing it or locking the phone pauses the video.
 - With Android's "Display over other apps" permission it is Loupe's own window
   (`ui/player/FloatingWindow.kt`): the miniplayer's look, size and gestures (fading buttons, throw,
   resize as above); a tap when the buttons are shown opens Loupe.
@@ -135,7 +135,7 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
   play/pause, next (`ui/player/MediaControls.kt`). They go when Loupe is back. For Loupe's own
   window a foreground service holds the notification (`PlaybackService.kt`).
 - Next and previous follow the grid the video was opened from, videos only, and stop at its ends.
-  Back in Loupe, the viewer shows the video that was playing last.
+  Back in Loupe, the miniplayer shows the video that was playing last.
 - Not for videos opened from other apps; those still pause in the background.
 
 ## Orientation button (photos + videos)
@@ -153,7 +153,7 @@ One pill at the bottom, the same place for photos and videos.
   its media list anew and gives every file a new id (`data/Favorites.kt`).
 - Crop and rotate: see "Crop and rotate".
 - Details: a sheet with the date and time, file name, size in pixels, file size, length of a
-  video, and album.
+  video, and album. Tapping the album opens it.
 - Trash: MediaStore.createTrashRequest, then remove from pager. Android's own confirmation is
   the only one; Loupe adds none. Recoverable for 30 days.
 
@@ -354,7 +354,9 @@ version; this file is authoritative for look and behaviour). Nav bar behaviour r
 Floating, centred, intrinsic-width pill over tab content; hidden on every other page and
 while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 - slot = clamp((screenWidth − 106) / 3, 56, 88); width = slot*3 + 8; pad 4;
-  height 58; corner radius = height/2. The size never changes.
+  height 58; corner radius = height/2. While the tab under it scrolls, the bar shrinks to 90%
+  around its middle and springs back 150 ms after it stops (dampingRatio 0.75, stiffness 380);
+  the back-to-top button keeps its 8dp gap above the bar.
 - Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
 - Back-to-top button: a 45 x 31dp pill, in the middle, 8dp above the bar. The bar stays where it is. The
   miniplayer and the date handle keep clear of it.

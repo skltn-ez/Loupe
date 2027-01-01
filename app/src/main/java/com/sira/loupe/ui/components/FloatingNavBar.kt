@@ -64,8 +64,9 @@ val LoupeTabs = listOf(
 private val PressEaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f) // CSS ease-out
 
 /**
- * The three tabs on clear glass, always the same size and in the middle. A back-to-top pill
- * floats above it while [showTopButton].
+ * The three tabs on clear glass, in the middle. The bar shrinks to [NavBarMath.SCROLL_SCALE]
+ * around its middle while the tab under it scrolls, and springs back after it stops. A
+ * back-to-top pill floats above it while [showTopButton].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -75,6 +76,7 @@ fun FloatingNavBar(
     onBackToTop: () -> Unit,
     modifier: Modifier = Modifier,
     showTopButton: Boolean = false,
+    isScrolling: Boolean = false,
 ) {
     val selectedIndex = LoupeTabs.indexOfFirst { it.route == selectedRoute }
         .coerceAtLeast(0)
@@ -82,6 +84,17 @@ fun FloatingNavBar(
         targetValue = if (showTopButton) 1f else 0f,
         animationSpec = if (showTopButton) Motion.topButton else Motion.topButtonExit,
         label = "topButton",
+    )
+    var isSmall by remember { mutableStateOf(false) }
+    LaunchedEffect(isScrolling) {
+        if (!isScrolling) delay(NavBarMath.GROW_BACK_DELAY_MS)
+        isSmall = isScrolling
+    }
+    // Read only while drawing, so the bar isn't composed again for every frame of a scroll.
+    val barScale = animateFloatAsState(
+        targetValue = if (isSmall) NavBarMath.SCROLL_SCALE else 1f,
+        animationSpec = Motion.navShrink,
+        label = "barScale",
     )
 
     BoxWithConstraints(
@@ -127,7 +140,8 @@ fun FloatingNavBar(
                         alpha = top.coerceIn(0f, 1f)
                         // Pops up out of the bar, a little too far and back.
                         transformOrigin = TransformOrigin(0.5f, 1f)
-                        translationY = (1f - top) * 28.dp.toPx()
+                        translationY = (1f - top) * 28.dp.toPx() +
+                            NavBarMath.topEdgeDropDp(barScale.value).dp.toPx()
                         scaleX = 0.2f + 0.8f * top
                         scaleY = 0.2f + 0.8f * top
                     },
@@ -140,6 +154,10 @@ fun FloatingNavBar(
             modifier = Modifier
                 .width(barWidth.dp)
                 .height(barHeight.dp)
+                .graphicsLayer {
+                    scaleX = barScale.value
+                    scaleY = barScale.value
+                }
                 .frosted(PillShape)
                 .pointerInput(Unit) {
                     // Tap = select now; long-press 220ms + drag = slide-to-select

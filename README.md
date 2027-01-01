@@ -40,13 +40,15 @@ Android 13 or newer · [Download the APK](https://github.com/skltn-ez/Loupe/rele
 - **QR codes.** Hold a QR code in a photo to see its full link, then open or copy it. A Wi-Fi code can connect your phone.
 - **Miniplayer.** Tap its button beside the seek bar and the video keeps playing while you browse the rest
   of the app. Pull its corner or pinch it to resize.
-- **Float over other apps.** Leave Loupe while a video plays and it carries on in a small window. Allow
-  "Float over other apps" in Settings for Loupe's own window, or Android's picture-in-picture is used.
+- **Float over other apps.** Leave Loupe with the miniplayer open while a video plays and it
+  carries on in a small window. Allow "Float over other apps" in Settings for Loupe's own window,
+  or Android's picture-in-picture is used.
 - **Pick several.** Long-press and drag, then share, favorite or trash them together.
 - **Clean up.** Tap the cards button beside a title and go through your photos one by one: swipe right to
   keep, left to delete, or send one to an album. You see the whole list again before anything
   moves or goes to the trash.
-- **Details.** When it was taken, file name, dimensions, file size and album.
+- **Details.** Swipe up on a photo or video to see when it was taken, file name, dimensions, file
+  size and album. Tap the album to open it.
 - **Trash.** See how many days each item has left, and restore it. Loupe never deletes for good.
 - **Your look.** Six colour sets in light, dark, black, or the same as your phone.
 - **Your way.** Photo size, double-tap zoom, rotation, autoplay, sound and loop are all in Settings.
