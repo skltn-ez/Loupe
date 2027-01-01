@@ -31,10 +31,10 @@ fun Modifier.topEdgeFade(scrolled: () -> Float): Modifier {
     val background = LocalSkin.current.background
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     return drawWithCache {
-        val end = (statusBar + 81.dp).toPx()
+        val end = (statusBar + 32.dp).toPx()
         val veil = Brush.verticalGradient(
             (statusBar / 2).toPx() / end to background.copy(alpha = 0.94f),
-            (statusBar + 25.dp).toPx() / end to background.copy(alpha = 0.6f),
+            (statusBar + 8.dp).toPx() / end to background.copy(alpha = 0.6f),
             1f to background.copy(alpha = 0f),
             endY = end,
         )

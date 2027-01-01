@@ -14,18 +14,19 @@ import com.sira.loupe.ui.player.PlaybackMath.Drag
 private enum class Press { Tapped, Down, Other }
 
 /**
- * Hold for 2x, swipe down to close.
+ * Swipe down to close, and on a video hold for 2x. Photos pass no boost, so that their long
+ * press stays free for text and QR codes.
  *
  * Runs in the initial pass, ahead of the zoom and pager gestures, and consumes
  * nothing until one of its own gestures is certain. A press right after a tap is
  * left alone, because that is a double-tap zoom or a quick zoom.
  */
-internal suspend fun PointerInputScope.detectVideoGestures(
-    isZoomed: () -> Boolean,
-    canBoost: () -> Boolean,
-    onBoost: (Boolean) -> Unit,
+internal suspend fun PointerInputScope.detectViewerGestures(
+    canClose: () -> Boolean,
+    canBoost: () -> Boolean = { false },
+    onBoost: (Boolean) -> Unit = {},
     onDrag: (Float) -> Unit,
-    /** False if the video goes back to its place. */
+    /** False if the photo or video goes back to its place. */
     onDragEnd: (isDone: Boolean) -> Unit,
 ) {
     var lastTapMs = Long.MIN_VALUE / 2
@@ -38,7 +39,7 @@ internal suspend fun PointerInputScope.detectVideoGestures(
 
         // Null means the finger stayed put for the whole long-press timeout.
         val press = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            awaitPress(down, isZoomed) { lastTapMs = it }
+            awaitPress(down, canClose) { lastTapMs = it }
         }
         when (press) {
             null -> if (canBoost()) {
@@ -77,7 +78,7 @@ internal suspend fun PointerInputScope.detectVideoGestures(
 
 private suspend fun AwaitPointerEventScope.awaitPress(
     down: PointerInputChange,
-    isZoomed: () -> Boolean,
+    canClose: () -> Boolean,
     onTap: (uptimeMs: Long) -> Unit,
 ): Press {
     while (true) {
@@ -89,7 +90,10 @@ private suspend fun AwaitPointerEventScope.awaitPress(
             return Press.Tapped
         }
         val moved = change.position - down.position
-        when (PlaybackMath.classifyDrag(moved.x, moved.y, viewConfiguration.touchSlop, isZoomed())) {
+        val drag = PlaybackMath.classifyDrag(
+            moved.x, moved.y, viewConfiguration.touchSlop, zoomed = !canClose(),
+        )
+        when (drag) {
             Drag.Undecided -> Unit
             Drag.Down -> {
                 change.consume()

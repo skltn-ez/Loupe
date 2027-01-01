@@ -2,6 +2,7 @@ package com.sira.loupe.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
@@ -9,8 +10,10 @@ import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem as ExoMediaItem
+import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Crop
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.Composition
@@ -40,6 +43,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
+/** [cut] holds from [fromMs] of the video until the next one starts. */
+data class TimedCut(val fromMs: Long, val cut: PhotoCut)
+
 /** Saves a cropped or turned copy of a video, with its sound. The file itself never changes. */
 @OptIn(UnstableApi::class)
 object VideoCutter {
@@ -50,16 +56,20 @@ object VideoCutter {
     val progress: StateFlow<Int?> = _progress.asStateFlow()
 
     /**
-     * Saves [cut] of the video at [uri], which shows as [width] by [height] pixels. False if that
-     * failed or another copy is still being saved. Call it on the main thread.
+     * Saves [cuts] of the video at [uri], which shows as [width] by [height] pixels. The area jumps
+     * to the next cut at its time. [cuts] must be sorted by time, not empty, and all turned by the
+     * same angle and of the same shape; sizes may differ. The copy has the size of the largest cut.
+     * False if that failed or another copy is still being saved. Call it on the main thread.
      */
     suspend fun saveCopy(
         context: Context,
         uri: Uri,
-        cut: PhotoCut,
+        cuts: List<TimedCut>,
         width: Float,
         height: Float,
     ): Boolean {
+        require(cuts.isNotEmpty())
+        require(cuts.zipWithNext { a, b -> a.fromMs <= b.fromMs }.all { it })
         if (_progress.value != null) return false
         _progress.value = 0
         // Transformer only writes to plain files.
@@ -71,10 +81,11 @@ object VideoCutter {
                 folder.mkdirs()
                 File(folder, "copy.mp4")
             }
-            val share = cut.width * cut.height / (width * height)
+            val biggest = largest(cuts)
+            val share = biggest.width * biggest.height / (width * height)
             val bitrate = withContext(Dispatchers.IO) { bitrate(context, uri) }
                 ?.let { copyBitrate(it, share) }
-            export(context, uri, effects(cut, width, height), bitrate, file) &&
+            export(context, uri, effects(cuts, width, height), bitrate, file) &&
                 withContext(Dispatchers.IO) { addToLibrary(context, file) }
         } finally {
             withContext(Dispatchers.IO) { folder.deleteRecursively() }
@@ -104,6 +115,13 @@ object VideoCutter {
         )
     }
 
+    /** The index of the last start at or before [timeMs], or 0 before the first. [startsMs] is sorted. */
+    fun indexAt(startsMs: List<Long>, timeMs: Long): Int =
+        startsMs.indexOfLast { it <= timeMs }.coerceAtLeast(0)
+
+    /** The cut with the most pixels, which the copy is sized to. [cuts] must not be empty. */
+    fun largest(cuts: List<TimedCut>): PhotoCut = cuts.maxBy { it.cut.width * it.cut.height }.cut
+
     /** Video encoders want even sides. */
     fun evenSide(side: Int): Int = (side / 2 * 2).coerceAtLeast(2)
 
@@ -115,20 +133,44 @@ object VideoCutter {
     private const val MIN_BITRATE = 1_000_000.0
     private const val MAX_BITRATE = 120_000_000.0
 
-    private fun effects(cut: PhotoCut, width: Float, height: Float): List<Effect> = buildList {
+    private fun effects(cuts: List<TimedCut>, width: Float, height: Float): List<Effect> = buildList {
+        val first = cuts.first().cut
         // Ours count clockwise, these the other way.
-        if (cut.angle % 360f != 0f) {
-            add(ScaleAndRotateTransformation.Builder().setRotationDegrees(-cut.angle).build())
+        if (first.angle % 360f != 0f) {
+            add(ScaleAndRotateTransformation.Builder().setRotationDegrees(-first.angle).build())
         }
-        val part = partOf(cut, width, height)
-        add(Crop(part.left, part.right, part.bottom, part.top))
-        add(
-            Presentation.createForWidthAndHeight(
-                evenSide(cut.width),
-                evenSide(cut.height),
-                Presentation.LAYOUT_STRETCH_TO_FIT,
-            ),
-        )
+        if (cuts.size > 1) {
+            add(JumpCrop(cuts, width, height))
+        } else {
+            val part = partOf(first, width, height)
+            add(Crop(part.left, part.right, part.bottom, part.top))
+            add(
+                Presentation.createForWidthAndHeight(
+                    evenSide(first.width),
+                    evenSide(first.height),
+                    Presentation.LAYOUT_STRETCH_TO_FIT,
+                ),
+            )
+        }
+    }
+
+    /** Shows the area that is due at each frame's time. The area jumps at each start, never glides. */
+    private class JumpCrop(cuts: List<TimedCut>, width: Float, height: Float) :
+        MatrixTransformation {
+        private val starts = cuts.map { it.fromMs }
+        private val matrices = cuts.map { matrixOf(partOf(it.cut, width, height)) }
+        private val output = largest(cuts).let { Size(evenSide(it.width), evenSide(it.height)) }
+
+        override fun configure(inputWidth: Int, inputHeight: Int): Size = output
+
+        // Flooring to whole milliseconds changes nothing: a start at fromMs is reached at fromMs * 1000.
+        override fun getMatrix(presentationTimeUs: Long): Matrix =
+            matrices[indexAt(starts, Math.floorDiv(presentationTimeUs, 1000L))]
+    }
+
+    private fun matrixOf(part: Part): Matrix = Matrix().apply {
+        postTranslate(-(part.left + part.right) / 2f, -(part.bottom + part.top) / 2f)
+        postScale(2f / (part.right - part.left), 2f / (part.top - part.bottom))
     }
 
     private fun bitrate(context: Context, uri: Uri): Int? {

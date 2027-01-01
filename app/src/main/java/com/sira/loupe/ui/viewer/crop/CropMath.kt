@@ -10,6 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Shapes a photo can be cropped to. [aspect] is null where it isn't fixed. */
 enum class CropShape(val label: String, val aspect: Float?) {
@@ -93,6 +94,18 @@ class CropMath(private val photoWidth: Float, private val photoHeight: Float) {
             width / height > aspect -> height * aspect to height
             else -> width to width / aspect
         }
+    }
+
+    /** Width and height of [area] at [aspect], before it is fitted to the photo. */
+    fun sizeOf(area: CropArea, aspect: Float): Pair<Float, Float> {
+        val width = sqrt(area.width * area.height * aspect)
+        return width to width / aspect
+    }
+
+    /** [area] at [aspect] and [angle], as large as it keeps its size and still fits the photo. */
+    fun poseOf(area: CropArea, aspect: Float, angle: Float): CropPose {
+        val (width, height) = sizeOf(area, aspect)
+        return fit(CropPose(width = width, height = height, x = area.x, y = area.y, angle = angle))
     }
 
     /** Drags the photo under the frame by a distance on screen. */

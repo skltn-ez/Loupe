@@ -20,6 +20,7 @@ Android 13 or newer · [Build it yourself](#build)
 
 - **Zoom.** Double-tap where you want to look, pinch to 6x or more, and drag around. It works the same
   on photos and videos, and never interrupts a video.
+- **Swipe down to close.** Pull a photo or video down to go back to where you were.
 - **Pictures and Videos.** Grouped by day, in rows of mixed sizes where every photo keeps its shape.
 - **Albums.** Recent and Favorites first, then the albums on your phone.
 - **Move around fast.** Pinch the grid for smaller or larger photos, drag the handle on the right edge
@@ -33,7 +34,7 @@ Android 13 or newer · [Build it yourself](#build)
 - **Save what you see.** Zoom in on a photo or video and tap crop. That part is saved as a new photo at
   full resolution.
 - **Crop and straighten.** Crop, turn or tilt a photo or a video and save it as a copy. The original never
-  changes. While zoomed, hold crop to get here.
+  changes. While zoomed, hold crop to get here. A video can change its crop at several moments: scrub, tap +.
 - **Copy text from photos.** Hold a word in a photo, drag to choose more, then copy or share it. Works
   with Latin letters and Devanagari.
 - **QR codes.** Hold a QR code in a photo to see its full link, then open or copy it. A Wi-Fi code can connect your phone.
