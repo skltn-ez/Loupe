@@ -76,9 +76,9 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Opened or swiped to, a video has nothing over it. A tap shows the controls (auto-hide 3s while playing): white
   icons without pills in every theme, straight on the video, which is dimmed behind them, most at
   the top and bottom. Play/pause and back/forward 10s in the middle; at the bottom the scrubber
-  with time and length under it, then favorite, crop, miniplayer, details, share and trash. Mute is at
+  with time and length under it, then favorite, crop, miniplayer, share and trash. Mute is at
   the top, beside rotation (which makes way while the video is zoomed). Photos keep their pills.
-- Swiping up on an unzoomed video opens its details, as the i button does. Details and the other
+- Swiping up on an unzoomed photo or video opens its details. Details and the other
   panels can be dragged down to close.
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
@@ -153,7 +153,7 @@ One pill at the bottom, the same place for photos and videos.
   its media list anew and gives every file a new id (`data/Favorites.kt`).
 - Crop and rotate: see "Crop and rotate".
 - Details: a sheet with the date and time, file name, size in pixels, file size, length of a
-  video, and album.
+  video, and album. Tapping the album opens it.
 - Trash: MediaStore.createTrashRequest, then remove from pager. Android's own confirmation is
   the only one; Loupe adds none. Recoverable for 30 days.
 

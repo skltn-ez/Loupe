@@ -181,6 +181,8 @@ fun ViewerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     opened: MediaItem? = null,
+    /** Opens an album from the details. Null where there are no albums to go to. */
+    onOpenAlbum: ((Long) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val growOrigins = LocalGrowOrigins.current
@@ -217,6 +219,7 @@ fun ViewerScreen(
                 items = state.items,
                 startKey = startKey,
                 onBack = onBack,
+                onOpenAlbum = onOpenAlbum,
                 playback = playback,
                 onOpenVideo = { item -> playback.openInViewer(item, viewModel, state.items) },
                 // An opened file has no other screen for a miniplayer to float over.
@@ -250,6 +253,7 @@ private fun ViewerPager(
     items: List<MediaItem>,
     startKey: Long,
     onBack: () -> Unit,
+    onOpenAlbum: ((Long) -> Unit)?,
     playback: PlaybackViewModel,
     onOpenVideo: (MediaItem) -> Unit,
     onMinimize: ((MediaItem) -> Unit)?,
@@ -976,10 +980,6 @@ private fun ViewerPager(
                                     } else {
                                         null
                                     },
-                                    onDetails = onShown { item ->
-                                        savedPhoto = null
-                                        detailsOf = item
-                                    },
                                 )
                             }
                         }
@@ -1089,6 +1089,12 @@ private fun ViewerPager(
                     // Swiped up from a bare video, it goes back to that.
                     if (controlsVisible) interactWithControls()
                 },
+                onOpenAlbum = onOpenAlbum?.let { open ->
+                    { albumId: Long ->
+                        detailsOf = null
+                        open(albumId)
+                    }
+                },
             )
             SavedPhotoPage(viewedPhoto, onClose = { viewedPhoto = null })
         },
@@ -1108,6 +1114,10 @@ private fun ViewerPager(
                     interactWithControls()
                 }
             }
+            val onDetails = {
+                savedPhoto = null
+                detailsOf = item
+            }
             if (item.isVideo) {
                 VideoPage(
                     item = item,
@@ -1119,10 +1129,7 @@ private fun ViewerPager(
                     zoomStates = zoomStates,
                     onSingleTap = onSingleTap,
                     onClose = onBack,
-                    onDetails = {
-                        savedPhoto = null
-                        detailsOf = item
-                    },
+                    onDetails = onDetails,
                     onShown = { onPictureShown(item) },
                 )
             } else {
@@ -1134,6 +1141,7 @@ private fun ViewerPager(
                     reader = reader,
                     onSingleTap = { if (!reader.dismiss()) onSingleTap() },
                     onClose = onBack,
+                    onDetails = onDetails,
                     onShown = { onPictureShown(item) },
                 )
             }
@@ -1187,6 +1195,7 @@ private fun PhotoPage(
     reader: ReaderState,
     onSingleTap: () -> Unit,
     onClose: () -> Unit,
+    onDetails: () -> Unit,
     /** There is a picture on the page, if only a small one at first. */
     onShown: () -> Unit,
 ) {
@@ -1195,6 +1204,7 @@ private fun PhotoPage(
     val zoomableState = rememberFittedZoomState()
     val imageState = rememberZoomableImageState(zoomableState)
     val swipe = rememberCloseSwipe(onClose)
+    val currentOnDetails by rememberUpdatedState(onDetails)
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(imageState) {
         snapshotFlow { imageState.isImageDisplayed || imageState.isPlaceholderDisplayed }
@@ -1211,6 +1221,7 @@ private fun PhotoPage(
         Modifier.pointerInput(zoomableState, reader) {
             detectViewerGestures(
                 canClose = { (zoomableState.zoomFraction ?: 0f) <= ZOOM_EPSILON && !reader.isActive },
+                onSwipeUp = { currentOnDetails() },
                 onDrag = swipe::drag,
                 onDragEnd = swipe::end,
             )

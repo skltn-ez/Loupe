@@ -46,7 +46,8 @@ Android 13 or newer · [Download the APK](https://github.com/skltn-ez/Loupe/rele
 - **Clean up.** Tap the cards button beside a title and go through your photos one by one: swipe right to
   keep, left to delete, or send one to an album. You see the whole list again before anything
   moves or goes to the trash.
-- **Details.** When it was taken, file name, dimensions, file size and album.
+- **Details.** Swipe up on a photo or video to see when it was taken, file name, dimensions, file
+  size and album. Tap the album to open it.
 - **Trash.** See how many days each item has left, and restore it. Loupe never deletes for good.
 - **Your look.** Six colour sets in light, dark, black, or the same as your phone.
 - **Your way.** Photo size, double-tap zoom, rotation, autoplay, sound and loop are all in Settings.
