@@ -437,6 +437,7 @@ private fun ViewerPager(
     val isPlaying = playback.isPlaying && playback.mini == null
     var isScrubbing by remember { mutableStateOf(false) }
     var rotationMode by rememberSaveable { mutableStateOf(settings.rotation) }
+    var cropping by remember { mutableStateOf(false) }
     val autoHide = remember { ControlsAutoHide() }
 
     LaunchedEffect(Unit) {
@@ -451,7 +452,7 @@ private fun ViewerPager(
     LaunchedEffect(controlsVisible, isPlaying, isScrubbing) {
         while (controlsVisible) {
             delay(200)
-            val busy = isScrubbing || lockMenuOpen || detailsOf != null
+            val busy = isScrubbing || lockMenuOpen || detailsOf != null || cropping
             if (autoHide.shouldHide(SystemClock.elapsedRealtime(), isPlaying, busy)) {
                 controlsVisible = false
             }
@@ -568,7 +569,6 @@ private fun ViewerPager(
     }
 
     // ---- crop and rotate a photo or video ----
-    var cropping by remember { mutableStateOf(false) }
     var crop by remember { mutableStateOf<CropState?>(null) }
     // The pager may still slide to another page after the tap.
     var cropItem by remember { mutableStateOf<MediaItem?>(null) }
