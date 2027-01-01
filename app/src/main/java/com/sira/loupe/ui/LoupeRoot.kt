@@ -306,6 +306,7 @@ private const val APPEARANCE_ROUTE = "appearance"
 private const val TRASH_ROUTE = "trash"
 private const val CLEAN_UP_ROUTE = "cleanup/{source}"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
+private const val ALBUM_ROUTE = "album/{albumId}"
 
 private fun viewerRoute(source: String, item: MediaItem): String =
     "viewer/$source/${Favorites.keyFor(item)}"
@@ -482,7 +483,7 @@ private fun LoupeNavHost(
             )
         }
         composable(
-            route = "album/{albumId}",
+            route = ALBUM_ROUTE,
             arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
             enterTransition = { Motion.growEnter(growOrigins.album) },
             popExitTransition = { Motion.growExit(growOrigins.album) },
@@ -606,6 +607,23 @@ private fun LoupeNavHost(
                 startKey = startKey,
                 playback = playback,
                 onBack = { navController.popBackStack() },
+                onOpenAlbum = { albumId ->
+                    // A second tap while leaving does nothing.
+                    if (navController.currentBackStackEntry?.id == backStackEntry.id) {
+                        val below = navController.previousBackStackEntry
+                        if (below?.destination?.route == ALBUM_ROUTE &&
+                            below.arguments?.getLong("albumId") == albumId
+                        ) {
+                            navController.popBackStack()
+                        } else {
+                            growOrigins.album = GrowOrigin.Center
+                            // Back goes to the grid, not to the viewer.
+                            navController.navigate("album/$albumId") {
+                                popUpTo(VIEWER_ROUTE) { inclusive = true }
+                            }
+                        }
+                    }
+                },
                 // A slow first frame can bring it in while its picture is still at its tile.
                 modifier = Modifier.graphicsLayer {
                     val opening = growOrigins.opening

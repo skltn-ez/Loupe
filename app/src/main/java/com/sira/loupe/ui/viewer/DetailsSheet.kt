@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -186,6 +188,8 @@ fun DetailsSheet(
     /** The decoder's size for a video, which can be right where the library is not. */
     shownSize: Size?,
     onDismiss: () -> Unit,
+    /** Opens the album by its id. Null where there are no albums to go to. */
+    onOpenAlbum: ((Long) -> Unit)?,
 ) {
     // Stays filled in while the sheet slides away.
     var last by remember { mutableStateOf(item) }
@@ -232,17 +236,51 @@ fun DetailsSheet(
                     ?.let { "${MediaGrouper.formatDuration(it)} long" },
             ).joinToString(", "),
         )
-        shown.bucketName?.let { Fact(R.drawable.ic_albums, it, "Album") }
+        val bucketId = shown.bucketId
+        shown.bucketName?.let { name ->
+            Fact(
+                icon = R.drawable.ic_albums,
+                title = name,
+                note = "Album",
+                onClick = if (onOpenAlbum != null && bucketId != null) {
+                    { onOpenAlbum(bucketId) }
+                } else {
+                    null
+                },
+            )
+        }
     }
 }
 
 @Composable
-private fun Fact(@DrawableRes icon: Int, title: String, note: String) {
+private fun Fact(
+    @DrawableRes icon: Int,
+    title: String,
+    note: String,
+    onClick: (() -> Unit)? = null,
+) {
     IconRow(
         icon = loupeIcon(icon),
         title = title,
         note = note,
+        modifier = if (onClick != null) {
+            Modifier
+                .clip(RoundedCornerShape(13.dp))
+                .clickable(role = Role.Button, onClickLabel = "Open album", onClick = onClick)
+        } else {
+            Modifier
+        },
         contentPadding = PaddingValues(vertical = 8.dp),
+        trailing = {
+            if (onClick != null) {
+                Icon(
+                    imageVector = loupeIcon(R.drawable.ic_next),
+                    contentDescription = null,
+                    tint = LocalSkin.current.quiet,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        },
     )
 }
 

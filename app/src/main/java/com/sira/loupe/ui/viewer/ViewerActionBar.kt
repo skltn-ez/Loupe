@@ -56,7 +56,6 @@ fun ViewerActionBar(
     /** [onCrop] saves the part on screen at once. */
     savesPart: Boolean = false,
     onMinimize: (() -> Unit)? = null,
-    onDetails: (() -> Unit)? = null,
     /** Icons without a pill around them, from edge to edge. */
     spread: Boolean = false,
 ) {
@@ -107,9 +106,6 @@ fun ViewerActionBar(
         }
         if (onMinimize != null) {
             ActionIcon(loupeIcon(R.drawable.ic_mini), "Open miniplayer", onMinimize, cell)
-        }
-        if (onDetails != null) {
-            ActionIcon(loupeIcon(R.drawable.ic_info), "Details", onDetails, cell)
         }
         ActionIcon(loupeIcon(R.drawable.ic_share), "Share", onShare, cell)
         if (onTrash != null) {
