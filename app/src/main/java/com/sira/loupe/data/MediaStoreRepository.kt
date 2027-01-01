@@ -2,6 +2,7 @@ package com.sira.loupe.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
@@ -10,6 +11,7 @@ import android.provider.MediaStore
 import android.util.Log
 import com.sira.loupe.data.favorites.FavoritesStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
@@ -69,6 +71,29 @@ class MediaStoreRepository(
             favorites.setFavorites(items, favorite)
         }
 
+    override suspend fun move(items: List<MediaItem>, to: FolderPlace): List<MediaItem> =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, to.path)
+            }
+            val moved = mutableListOf<MediaItem>()
+            for (item in items) {
+                ensureActive()
+                if (!AlbumMove.canMove(item, to)) continue
+                try {
+                    if (resolver.update(Uri.parse(item.contentUri), values, null, null) >= 1) {
+                        moved += item
+                    }
+                } catch (e: RuntimeException) {
+                    // Whatever MediaStore has against one file, the others still move.
+                    // Only the type is logged: the message may name the file.
+                    Log.w("Loupe", "Could not move a file: ${e::class.simpleName}")
+                }
+            }
+            moved
+        }
+
     private suspend fun favoritesAlbum(library: List<MediaItem>): Album =
         Favorites.album(favorites.keysSnapshot(), library)
 
@@ -95,6 +120,22 @@ class MediaStoreRepository(
                 size = cursor.getLong(size),
                 modifiedAt = cursor.getLong(modified),
                 folder = folder,
+            )
+        }
+    }
+
+    /** Where the file sits. Null if Android doesn't say. */
+    private class PlaceColumns(cursor: Cursor) {
+        private val volume = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
+        private val path = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+
+        fun read(cursor: Cursor): FolderPlace? {
+            if (volume < 0 || path < 0 || cursor.isNull(volume) || cursor.isNull(path)) return null
+            val relative = cursor.getString(path)
+            if (relative.isEmpty()) return null
+            return FolderPlace(
+                volume = cursor.getString(volume),
+                path = if (relative.endsWith("/")) relative else "$relative/",
             )
         }
     }
@@ -127,6 +168,8 @@ class MediaStoreRepository(
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.VOLUME_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
         )
         val items = mutableListOf<MediaItem>()
         val result = queryOrNull(resolver, collection, projection, args) ?: return null
@@ -141,6 +184,7 @@ class MediaStoreRepository(
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME)
             val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
             val file = FileColumns(cursor)
+            val places = PlaceColumns(cursor)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val (width, height) = MediaGrouper.shownSize(
@@ -162,6 +206,7 @@ class MediaStoreRepository(
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
                     expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,
                     file = file.read(cursor, bucketId),
+                    place = places.read(cursor),
                 )
             }
         }
@@ -184,6 +229,8 @@ class MediaStoreRepository(
             MediaStore.MediaColumns.DISPLAY_NAME,
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.VOLUME_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
         )
         val items = mutableListOf<MediaItem>()
         val result = queryOrNull(resolver, collection, projection, args) ?: return null
@@ -199,6 +246,7 @@ class MediaStoreRepository(
             val bucketNameCol = cursor.getColumnIndex(MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME)
             val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
             val file = FileColumns(cursor)
+            val places = PlaceColumns(cursor)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 val (width, height) = MediaGrouper.shownSize(
@@ -220,6 +268,7 @@ class MediaStoreRepository(
                     bucketName = if (bucketNameCol >= 0) cursor.getString(bucketNameCol) else null,
                     expiresAt = if (expiresCol >= 0 && !cursor.isNull(expiresCol)) cursor.getLong(expiresCol) else null,
                     file = file.read(cursor, bucketId),
+                    place = places.read(cursor),
                 )
             }
         }

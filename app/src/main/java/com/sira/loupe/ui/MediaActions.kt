@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.sira.loupe.data.AlbumMove
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.data.ViewerActions
 import com.sira.loupe.data.WifiLogin
@@ -119,6 +120,36 @@ fun rememberTrashRequest(
                     context.contentResolver,
                     items.map { Uri.parse(it.contentUri) },
                     trash,
+                )
+                pending = items
+                launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            }
+        }
+    }
+}
+
+/**
+ * Lets Loupe move items into another folder. Android asks the user once; [onAllowed]
+ * gets the items once they agree, and nothing happens if they refuse.
+ */
+@Composable
+fun rememberWriteRequest(onAllowed: (List<MediaItem>) -> Unit): (List<MediaItem>) -> Unit {
+    val context = LocalContext.current
+    val currentOnAllowed by rememberUpdatedState(onAllowed)
+    var pending by remember { mutableStateOf(emptyList<MediaItem>()) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val items = pending
+        pending = emptyList()
+        if (result.resultCode == Activity.RESULT_OK) currentOnAllowed(items)
+    }
+    return remember(context, launcher) {
+        { items ->
+            if (items.isNotEmpty() && !tooMany(context, items, AlbumMove.MAX_MOVED, "move")) {
+                val request = MediaStore.createWriteRequest(
+                    context.contentResolver,
+                    items.map { Uri.parse(it.contentUri) },
                 )
                 pending = items
                 launcher.launch(IntentSenderRequest.Builder(request.intentSender).build())

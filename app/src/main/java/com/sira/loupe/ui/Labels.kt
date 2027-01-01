@@ -42,6 +42,30 @@ object Labels {
     fun selected(count: Int, locale: Locale = Locale.getDefault()): String =
         "${count(count, locale)} selected"
 
+    /** Result of a merge, e.g. "118 items moved to Camera, 2 couldn't be moved". */
+    fun moved(
+        moved: Int,
+        failed: Int,
+        album: String,
+        locale: Locale = Locale.getDefault(),
+    ): String = when {
+        moved == 0 -> "Couldn't move anything"
+        failed == 0 -> "${items(moved, locale)} moved to $album"
+        else -> "${items(moved, locale)} moved to $album, ${count(failed, locale)} couldn't be moved"
+    }
+
+    /** Merge confirmation, e.g. "120 items move into Camera. The other albums disappear. This can't be undone." */
+    fun mergeNote(
+        count: Int,
+        album: String,
+        albums: Int,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val verb = if (count == 1) "moves" else "move"
+        val other = if (albums == 2) "The other album disappears." else "The other albums disappear."
+        return "${items(count, locale)} $verb into $album. $other This can't be undone."
+    }
+
     /** Time left in the trash, e.g. "12 days"; "Today" once it is due. */
     fun daysLeft(days: Int, locale: Locale = Locale.getDefault()): String =
         if (days <= 0) "Today" else countLabel(days, "day", "days", locale)
