@@ -35,4 +35,11 @@ internal class VideoSurfaceController(private val player: Player) {
     /** The picture on screen right now at [width] by [height], or null before the first one. */
     fun picture(width: Int, height: Int): Bitmap? =
         bound?.takeIf { it.isAvailable }?.getBitmap(width, height)
+
+    /** Copies the picture on screen into [into], at its size. False when no view is showing. */
+    fun copyPicture(into: Bitmap): Boolean {
+        val view = bound?.takeIf { it.isAvailable } ?: return false
+        view.getBitmap(into)
+        return true
+    }
 }

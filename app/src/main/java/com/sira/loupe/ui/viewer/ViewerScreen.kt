@@ -577,21 +577,26 @@ private fun ViewerPager(
     // The video's play and pause, for the crop's own row.
     val cropVideo = remember(playback) {
         object : CropVideo {
-            override val isPlaying: Boolean get() = playback.isPlaying
-            override fun togglePlay() = playback.togglePlay()
+            // Also while it loads for a moment, as when it starts over: a tap then must still pause.
+            override val isPlaying: Boolean get() = playback.wantsToPlay
+            override fun togglePlay() = if (playback.wantsToPlay) playback.pause() else playback.play()
             override fun pause() = playback.pause()
             override fun seekTo(ms: Long) = playback.player.seekTo(ms)
         }
     }
 
-    /** The picture on screen of [item], its longest side at most [side] pixels. */
-    fun framePicture(item: MediaItem, side: Float): Bitmap? {
+    /** The size in pixels of the picture of [item], its longest side at most [side]. */
+    fun frameSize(item: MediaItem, side: Float): Pair<Int, Int>? {
         val size = playback.displaySize(item) ?: return null
         val share = (side / size.maxDimension).coerceAtMost(1f)
-        return playback.surface.picture(
-            (size.width * share).roundToInt().coerceAtLeast(1),
-            (size.height * share).roundToInt().coerceAtLeast(1),
-        )
+        return (size.width * share).roundToInt().coerceAtLeast(1) to
+            (size.height * share).roundToInt().coerceAtLeast(1)
+    }
+
+    /** The picture on screen of [item], its longest side at most [side] pixels. */
+    fun framePicture(item: MediaItem, side: Float): Bitmap? {
+        val (width, height) = frameSize(item, side) ?: return null
+        return playback.surface.picture(width, height)
     }
 
     fun startVideoCrop(item: MediaItem) {
@@ -662,15 +667,31 @@ private fun ViewerPager(
         var stamp = surface.frameStamp()
         var changedAt = 0L
         var settled = true
+        // Two live bitmaps take turns, so the one on screen is never written to.
+        var live: Array<Bitmap>? = null
+        var turn = 0
+        var copiedAt: Long? = null
         while (!state.isClosing) {
             val now = withFrameNanos { it }
             if (player.isPlaying) state.seek(player.currentPosition)
             val frame = surface.frameStamp()
-            if (frame != null && frame != stamp) {
+            val last = copiedAt
+            if (frame != null && frame != stamp && (last == null || now - last >= LIVE_GAP_NANOS)) {
                 stamp = frame
                 changedAt = now
+                copiedAt = now
                 settled = false
-                framePicture(item, CROP_LIVE_SIDE)?.let(state::showPicture)
+                if (live == null) {
+                    live = frameSize(item, CROP_LIVE_SIDE)?.let { (width, height) ->
+                        Array(2) { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) }
+                    }
+                }
+                live?.let { shelf ->
+                    if (surface.copyPicture(shelf[turn])) {
+                        state.showPicture(shelf[turn])
+                        turn = 1 - turn
+                    }
+                }
             } else if (!settled && now - changedAt >= SETTLE_NANOS) {
                 settled = true
                 framePicture(item, CROP_PREVIEW_SIDE)?.let(state::showPicture)
@@ -1303,7 +1324,10 @@ private val TEXT_REACH = 16.dp
 private const val CROP_PREVIEW_SIDE = 2048f
 
 /** Longest side of the picture that a video's crop shows while it plays. */
-private const val CROP_LIVE_SIDE = 1024f
+private const val CROP_LIVE_SIDE = 720f
+
+/** Shortest time between two live pictures: about 30 a second. Frame times jitter, so not 33 ms. */
+private const val LIVE_GAP_NANOS = 30_000_000L
 
 /** How long no new frame must come before the crop shows its picture at full size. */
 private const val SETTLE_NANOS = 200_000_000L
