@@ -27,6 +27,13 @@ class NavBarMathTest {
     }
 
     @Test
+    fun `top edge drops by half the shrink`() {
+        // 58 * (1 - 1) / 2 = 0 at full size; 58 * 0.1 / 2 = 2.9 at 90%
+        assertEquals(0f, NavBarMath.topEdgeDropDp(1f), 0.001f)
+        assertEquals(2.9f, NavBarMath.topEdgeDropDp(0.9f), 0.001f)
+    }
+
+    @Test
     fun `lens geometry rest pressed and max stretch`() {
         val slot = 66f
         // rest: width=slot, height=barHeight-8, center=pad+slot*0.5 for lens 0

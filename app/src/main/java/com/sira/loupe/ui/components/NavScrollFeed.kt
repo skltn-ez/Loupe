@@ -26,9 +26,16 @@ class NavScrollFeed {
 }
 
 /** What the nav bar needs from the tab on screen. */
-class TabPage(private val far: State<Boolean>, val scrollToTop: suspend () -> Unit) {
+class TabPage(
+    private val far: State<Boolean>,
+    private val scrolling: State<Boolean>,
+    val scrollToTop: suspend () -> Unit,
+) {
     /** Scrolled down about half a screen or more. */
     val isFarDown: Boolean get() = far.value
+
+    /** The list is moving, by finger or by itself. */
+    val isScrolling: Boolean get() = scrolling.value
 }
 
 private val FarDown = 420.dp
@@ -38,13 +45,18 @@ private val FarDown = 420.dp
 fun NavScrollFeed.ReportPage(
     frost: FrostState,
     scrolled: () -> Float,
+    isScrolling: () -> Boolean,
     scrollToTop: suspend () -> Unit,
 ) {
     val distance = with(LocalDensity.current) { FarDown.toPx() }
     val currentScrolled by rememberUpdatedState(scrolled)
+    val currentIsScrolling by rememberUpdatedState(isScrolling)
     val currentScrollToTop by rememberUpdatedState(scrollToTop)
     DisposableEffect(this, distance, frost) {
-        val shown = TabPage(derivedStateOf { currentScrolled() > distance }) { currentScrollToTop() }
+        val shown = TabPage(
+            far = derivedStateOf { currentScrolled() > distance },
+            scrolling = derivedStateOf { currentIsScrolling() },
+        ) { currentScrollToTop() }
         page = shown
         this@ReportPage.frost = frost
         onDispose { if (page === shown) page = null }

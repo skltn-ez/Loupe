@@ -100,6 +100,7 @@ fun AlbumsScreen(
     navFeed.ReportPage(
         frost = frost,
         scrolled = { gridState.scrolledFromTop() },
+        isScrolling = { gridState.isScrollInProgress },
         scrollToTop = { gridState.animateScrollToItem(0) },
     )
 

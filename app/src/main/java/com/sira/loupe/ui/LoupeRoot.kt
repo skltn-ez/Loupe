@@ -239,6 +239,7 @@ fun LoupeRoot(modifier: Modifier = Modifier, isStartingToFloat: Boolean = false)
                                     scope.launch { navFeed.page?.scrollToTop?.invoke() }
                                 },
                                 showTopButton = showTopButton,
+                                isScrolling = navFeed.page?.isScrolling == true,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                             )
                             if (!snapshot.hasFull) {

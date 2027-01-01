@@ -354,7 +354,9 @@ version; this file is authoritative for look and behaviour). Nav bar behaviour r
 Floating, centred, intrinsic-width pill over tab content; hidden on every other page and
 while picking items. Loupe values (3 tabs: Pictures | Albums | Videos):
 - slot = clamp((screenWidth − 106) / 3, 56, 88); width = slot*3 + 8; pad 4;
-  height 58; corner radius = height/2. The size never changes.
+  height 58; corner radius = height/2. While the tab under it scrolls, the bar shrinks to 90%
+  around its middle and springs back 150 ms after it stops (dampingRatio 0.75, stiffness 380);
+  the back-to-top button keeps its 8dp gap above the bar.
 - Clear glass (see "UI"). Bottom = navigation-bar inset + 12dp. No edge fade behind it.
 - Back-to-top button: a 45 x 31dp pill, in the middle, 8dp above the bar. The bar stays where it is. The
   miniplayer and the date handle keep clear of it.

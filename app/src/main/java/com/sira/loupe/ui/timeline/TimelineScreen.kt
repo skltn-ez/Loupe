@@ -61,6 +61,7 @@ fun TimelineScreen(
     navFeed.ReportPage(
         frost = frost,
         scrolled = { mosaic.list.scrolledFromTop() },
+        isScrolling = { mosaic.list.isScrollInProgress },
         scrollToTop = { mosaic.list.animateScrollToItem(0) },
     )
 
