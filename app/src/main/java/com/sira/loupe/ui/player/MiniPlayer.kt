@@ -151,12 +151,17 @@ private class MiniSpot {
     /** The side it is on, on its way to, or was on before the finger took it. */
     var isRight by mutableStateOf(true)
 
+    /** In the air, so it may bounce a little past its room. */
+    var isFlying by mutableStateOf(false)
+        private set
+
     private var flight: Job? = null
 
     /** Takes it out of the air. False if it was at rest. */
     fun catch(): Boolean {
         val wasFlying = flight?.isActive == true
         flight?.cancel()
+        isFlying = false
         return wasFlying
     }
 
@@ -170,6 +175,7 @@ private class MiniSpot {
             if (isRight) width else 0f,
             PlaybackMath.landing(from.y, -velocity.y, room.y),
         )
+        isFlying = true
         flight = scope.launch {
             animate(
                 typeConverter = Offset.VectorConverter,
@@ -181,6 +187,8 @@ private class MiniSpot {
                 side = value.x / width
                 lift = value.y
             }
+            // Not in a finally: a cancelled flight must not clear the flag of the next one.
+            isFlying = false
         }
     }
 }
@@ -221,7 +229,7 @@ private fun MiniPlayerBox(
             modifier = Modifier
                 .offset {
                     // A hard throw may bump into the edge of the screen, but not go past it.
-                    val bump = Margin.toPx()
+                    val bump = if (spot.isFlying) Margin.toPx() else 0f
                     IntOffset(
                         (spot.side * room.x).coerceIn(-bump, room.x + bump).roundToInt(),
                         (room.y - spot.lift).coerceIn(-bump, room.y + bump).roundToInt(),
@@ -245,7 +253,8 @@ private fun MiniPlayerBox(
                         onCatch = spot::catch,
                         onMove = { pan ->
                             buttons.isMoving = true
-                            spot.lift = (spot.lift - pan.y).coerceIn(0f, room.y)
+                            spot.lift = (spot.lift.coerceAtMost(room.y) - pan.y)
+                                .coerceIn(0f, room.y)
                             if (room.x > 0f) {
                                 spot.side = (spot.side + pan.x / room.x).coerceIn(0f, 1f)
                             }
@@ -326,6 +335,7 @@ private suspend fun PointerInputScope.detectMoveAndPinch(
     // The video moves along with the finger, so speed is that of all the steps together.
     val tracker = VelocityTracker()
     tracker.addPosition(down.uptimeMillis, moved)
+    var lastAdded = down.uptimeMillis
     try {
         while (true) {
             val event = awaitPointerEvent()
@@ -335,11 +345,14 @@ private suspend fun PointerInputScope.detectMoveAndPinch(
             moved += pan
             zoomed *= zoom
             if (event.changes.size > 1) tracker.resetTracking()
-            tracker.addPosition(event.changes.first().uptimeMillis, moved)
+            val time = event.changes.first().uptimeMillis
             if (event.changes.none { it.pressed }) {
-                if (isPast) velocity = tracker.calculateVelocity()
+                // The lifting event is at the same place again, so it would slow the throw down.
+                if (isPast && time - lastAdded <= 40) velocity = tracker.calculateVelocity()
                 break
             }
+            tracker.addPosition(time, moved)
+            lastAdded = time
             if (!isPast) {
                 val spread = abs(1f - zoomed) * event.calculateCentroidSize()
                 isPast = max(moved.getDistance(), spread) > viewConfiguration.touchSlop

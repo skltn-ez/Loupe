@@ -171,8 +171,8 @@ private fun WindowVideo(
 }
 
 /**
- * Moves its window with the finger, lets it be thrown, and resizes it by its free top corner or with two fingers.
- * Fingers that stay put go to the buttons inside.
+ * Moves its window with the finger, lets it be thrown, and resizes it by its free top corner or
+ * with two fingers. Fingers that stay put go to the buttons inside.
  */
 private class DragFrame(
     context: Context,
@@ -246,9 +246,10 @@ private class DragFrame(
         )
     }
 
-    private fun moveTo(x: Int, y: Int) {
-        val newX = x.coerceIn(margin, roomX())
-        val newY = y.coerceIn(margin, roomY())
+    /** [slack]: how far past the room it may go, for the bounce at the end of a flight. */
+    private fun moveTo(x: Int, y: Int, slack: Int = 0) {
+        val newX = x.coerceIn(margin - slack, roomX() + slack)
+        val newY = y.coerceIn(margin - slack, roomY() + slack)
         if (newX == params.x && newY == params.y) return
         params.x = newX
         params.y = newY
@@ -287,7 +288,9 @@ private class DragFrame(
                 targetValue = to,
                 initialVelocity = Offset(outward, -velocityY),
                 animationSpec = MiniFlight,
-            ) { place, _ -> moveTo(place.x.roundToInt(), place.y.roundToInt()) }
+            ) { place, _ -> moveTo(place.x.roundToInt(), place.y.roundToInt(), margin) }
+            // Back inside the normal limits, in case the screen changed during the flight.
+            moveTo(params.x, params.y)
         }
     }
 
@@ -418,8 +421,10 @@ private class DragFrame(
     }
 
     private fun stayInside() {
+        // A running flight brings it inside by itself.
+        if (flight?.isActive == true) return
         moveTo(params.x, params.y)
-        if (!isTouched && flight?.isActive != true) fly()
+        if (!isTouched) fly()
     }
 
     override fun onDetachedFromWindow() {
