@@ -29,6 +29,9 @@ internal class VideoSurfaceController(private val player: Player) {
         player.setVideoTextureView(null)
     }
 
+    /** When the picture on screen was drawn: it changes with each new frame. Null before the first one. */
+    fun frameStamp(): Long? = bound?.takeIf { it.isAvailable }?.surfaceTexture?.timestamp
+
     /** The picture on screen right now at [width] by [height], or null before the first one. */
     fun picture(width: Int, height: Int): Bitmap? =
         bound?.takeIf { it.isAvailable }?.getBitmap(width, height)

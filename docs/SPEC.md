@@ -178,6 +178,10 @@ photo at full resolution instead, and holding the button opens this screen. The 
 - Reset shows once something changed. Cancel or back leaves everything as it was.
 - "Save copy" writes a new JPEG in full size to Pictures/Loupe, dated now. The original is
   never changed. A crop without a tilt keeps the exact pixels (then saved at JPEG quality 95).
+- Videos can have several crop areas. Scrub to a moment and tap + to start a new one there; the frame
+  then moves on its own, and the saved video jumps to the new area at that time. A dot marks each start;
+  on a start, the round button removes that area. All areas share one shape, tilt and quarter turn. Play
+  shows the crop jumping along. Starts are at least 0.1 s apart and from the end.
 - Videos: the copy is a new MP4 of the whole length with its sound, encoded again with Media3
   Transformer (`data/VideoCutter.kt`) at about the original's quality, also in Pictures/Loupe.
   A note counts up in the viewer; the copy goes on if the viewer closes, but stops if Android

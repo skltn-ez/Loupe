@@ -78,6 +78,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -118,6 +120,7 @@ import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.viewer.crop.CropEditor
 import com.sira.loupe.ui.viewer.crop.CropState
+import com.sira.loupe.ui.viewer.crop.CropVideo
 import com.sira.loupe.ui.viewer.frame.Box4
 import com.sira.loupe.ui.viewer.frame.FrameEditor
 import com.sira.loupe.ui.viewer.frame.FrameMath
@@ -571,6 +574,26 @@ private fun ViewerPager(
     var cropItem by remember { mutableStateOf<MediaItem?>(null) }
     var playAfterCrop by remember { mutableStateOf(false) }
     val copyProgress by VideoCutter.progress.collectAsStateWithLifecycle()
+    // The video's play and pause, for the crop's own row.
+    val cropVideo = remember(playback) {
+        object : CropVideo {
+            override val isPlaying: Boolean get() = playback.isPlaying
+            override fun togglePlay() = playback.togglePlay()
+            override fun pause() = playback.pause()
+            override fun seekTo(ms: Long) = playback.player.seekTo(ms)
+        }
+    }
+
+    /** The picture on screen of [item], its longest side at most [side] pixels. */
+    fun framePicture(item: MediaItem, side: Float): Bitmap? {
+        val size = playback.displaySize(item) ?: return null
+        val share = (side / size.maxDimension).coerceAtMost(1f)
+        return playback.surface.picture(
+            (size.width * share).roundToInt().coerceAtLeast(1),
+            (size.height * share).roundToInt().coerceAtLeast(1),
+        )
+    }
+
     fun startVideoCrop(item: MediaItem) {
         if (cropping) return
         if (copyProgress != null) {
@@ -578,11 +601,7 @@ private fun ViewerPager(
             return
         }
         val size = playback.displaySize(item) ?: return
-        val share = (CROP_PREVIEW_SIDE / size.maxDimension).coerceAtMost(1f)
-        val picture = playback.surface.picture(
-            (size.width * share).roundToInt().coerceAtLeast(1),
-            (size.height * share).roundToInt().coerceAtLeast(1),
-        ) ?: return
+        val picture = framePicture(item, CROP_PREVIEW_SIDE) ?: return
         cropping = true
         savedPhoto = null
         toast = null
@@ -594,6 +613,8 @@ private fun ViewerPager(
         crop = CropState(
             CropPreview(picture, size.width.roundToInt(), size.height.roundToInt()),
             scope,
+            durationMs = player.duration.coerceAtLeast(0L),
+            startMs = player.currentPosition.coerceAtLeast(0L),
         )
     }
 
@@ -619,6 +640,7 @@ private fun ViewerPager(
     fun stopCrop(state: CropState) {
         if (state.isClosing) return
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (state.isTimed) player.pause()
             state.close()
             crop = null
             cropping = false
@@ -628,19 +650,47 @@ private fun ViewerPager(
         }
     }
 
+    // Loupe is left with the video still, or it would go on in a window over other apps.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (cropping) player.pause() }
+
+    // A video's crop follows its playback: each area takes over when the video reaches it.
+    LaunchedEffect(crop) {
+        val state = crop ?: return@LaunchedEffect
+        val item = cropItem ?: return@LaunchedEffect
+        if (!state.isTimed) return@LaunchedEffect
+        val surface = playback.surface
+        var stamp = surface.frameStamp()
+        var changedAt = 0L
+        var settled = true
+        while (!state.isClosing) {
+            val now = withFrameNanos { it }
+            if (player.isPlaying) state.seek(player.currentPosition)
+            val frame = surface.frameStamp()
+            if (frame != null && frame != stamp) {
+                stamp = frame
+                changedAt = now
+                settled = false
+                framePicture(item, CROP_LIVE_SIDE)?.let(state::showPicture)
+            } else if (!settled && now - changedAt >= SETTLE_NANOS) {
+                settled = true
+                framePicture(item, CROP_PREVIEW_SIDE)?.let(state::showPicture)
+            }
+        }
+    }
+
     fun saveCrop(item: MediaItem, state: CropState) {
         if (saving || state.isClosing) return
         saving = true
-        val cut = state.cut()
-        // The phone may not manage to play and save at once.
-        playAfterCrop = false
-        stopCrop(state)
         if (item.isVideo) {
+            val cuts = state.cuts()
+            // The phone may not manage to play and save at once.
+            playAfterCrop = false
+            stopCrop(state)
             scope.launch {
                 // Finishes even if the viewer closes meanwhile.
                 withContext(NonCancellable) {
                     val saved = VideoCutter.saveCopy(
-                        context, Uri.parse(item.contentUri), cut, state.photoWidth, state.photoHeight,
+                        context, Uri.parse(item.contentUri), cuts, state.photoWidth, state.photoHeight,
                     )
                     val note = if (saved) {
                         "Saved as a copy. The original is unchanged"
@@ -658,6 +708,10 @@ private fun ViewerPager(
             }
             return
         }
+        val cut = state.cut()
+        // The phone may not manage to play and save at once.
+        playAfterCrop = false
+        stopCrop(state)
         toast = ViewerToast("Saving a copy", R.drawable.ic_crop)
         scope.launch {
             // Finishes even if the viewer closes right after the tap.
@@ -877,6 +931,7 @@ private fun ViewerPager(
                     state = cropState,
                     onCancel = { stopCrop(cropState) },
                     onSave = { saveCrop(cropped, cropState) },
+                    video = cropVideo.takeIf { cropped.isVideo },
                 )
             }
             ReaderLayer(
@@ -1246,3 +1301,9 @@ private val TEXT_REACH = 16.dp
 
 /** Longest side of the picture that a video is cropped on. */
 private const val CROP_PREVIEW_SIDE = 2048f
+
+/** Longest side of the picture that a video's crop shows while it plays. */
+private const val CROP_LIVE_SIDE = 1024f
+
+/** How long no new frame must come before the crop shows its picture at full size. */
+private const val SETTLE_NANOS = 200_000_000L
