@@ -24,7 +24,7 @@ object PlaybackMath {
 
     enum class Drag { Undecided, Down, Other }
 
-    /** Only a clear drag down on an unzoomed video moves it, to close it. */
+    /** Only a clear drag down on an unzoomed photo or video moves it, to close it. */
     fun classifyDrag(dx: Float, dy: Float, slop: Float, zoomed: Boolean): Drag = when {
         hypot(dx, dy) <= slop -> Drag.Undecided
         !zoomed && dy > 2f * abs(dx) -> Drag.Down
