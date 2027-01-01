@@ -22,6 +22,7 @@ data class ViewerUiState(
 class ViewerViewModel(
     private val repository: MediaRepository,
     sourceKey: String,
+    startKey: Long,
     opened: MediaItem?,
     /** The list of the grid that opened the viewer, if it handed one over. */
     listed: List<MediaItem>?,
@@ -41,7 +42,7 @@ class ViewerViewModel(
 
     init {
         if (_state.value.isLoading) viewModelScope.launch {
-            val all = if (opened == null) repository.loadAllMedia() else emptyList()
+            val all = if (opened == null) mediaWith(startKey) else emptyList()
             val album = if (source is ViewerSource.Album) {
                 repository.loadAlbum(source.albumId)
             } else {
@@ -52,6 +53,12 @@ class ViewerViewModel(
                 isLoading = false,
             )
         }
+    }
+
+    /** What the tabs show, or everything if [key]'s album was switched off while it played on. */
+    private suspend fun mediaWith(key: Long): List<MediaItem> {
+        val shown = repository.loadEssentialMedia()
+        return if (shown.any { Favorites.keyFor(it) == key }) shown else repository.loadAllMedia()
     }
 
     /** Toggle the heart; Room flow updates [favoriteIds] for instant UI. */

@@ -25,6 +25,7 @@ class SettingsCodecTest {
             startMuted = true,
             loop = false,
             miniEdge = 312.5f,
+            hiddenAlbums = setOf(-1739773001L, 42L),
         )
         assertEquals(changed, SettingsCodec.decode(SettingsCodec.encode(changed)))
     }
@@ -48,6 +49,7 @@ class SettingsCodecTest {
             "doubleTapZoom" to "NaN",
             "rotation" to 4,
             "miniEdge" to "NaN",
+            "hiddenAlbums" to "x,",
             "autoplay" to "yes",
             "startMuted" to "true",
         )

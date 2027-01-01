@@ -8,6 +8,12 @@ import org.junit.Test
 class LabelsTest {
 
     @Test
+    fun `hidden albums say where they are missing`() {
+        assertEquals("All show in Pictures and Videos", Labels.hiddenAlbums(0, us))
+        assertEquals("2 hidden from Pictures and Videos", Labels.hiddenAlbums(2, us))
+    }
+
+    @Test
     fun `count groups thousands without a unit`() {
         assertEquals("0", Labels.count(0, Locale.US))
         assertEquals("2,341", Labels.count(2341, Locale.US))

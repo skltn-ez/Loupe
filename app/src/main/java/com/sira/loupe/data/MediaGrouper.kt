@@ -13,6 +13,9 @@ object MediaGrouper {
     private const val UNKNOWN_ALBUM_NAME = "Unknown"
     private const val FAVORITES_NAME = "Favorites"
 
+    /** The [Album.id] of the album that holds [item]. */
+    fun albumId(item: MediaItem): Long = item.bucketId ?: NO_BUCKET_ID
+
     fun effectiveTimestamp(item: MediaItem): Long =
         item.dateTaken ?: item.dateAdded * 1000L
 
@@ -28,7 +31,7 @@ object MediaGrouper {
     ): List<Album> {
         val sorted = sortByNewest(items)
         val albums = sorted
-            .groupBy { it.bucketId ?: NO_BUCKET_ID }
+            .groupBy(::albumId)
             .map { (bucketId, bucketItems) ->
                 Album(
                     id = bucketId,

@@ -31,6 +31,6 @@ class LoupeApp : Application() {
     }
 
     val repository: MediaRepository by lazy {
-        MediaStoreRepository(this, favoritesStore)
+        MediaStoreRepository(this, favoritesStore) { settingsStore.settings.value.hiddenAlbums }
     }
 }

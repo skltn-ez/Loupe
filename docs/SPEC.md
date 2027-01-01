@@ -25,12 +25,13 @@ Package layout (`com.sira.loupe`):
 ## Screens
 Three tabs behind a floating pill nav (Pictures | Albums | Videos), plus Album grid,
 Viewer, Settings, Appearance and Trash:
-1. **Pictures** (start tab) — all images + videos as a timeline grouped by local day.
+1. **Pictures** (start tab) — all images + videos as a timeline grouped by local day, except
+   those in albums switched off under "Essential albums".
 2. **Albums** — grid of square covers with the name and count inside them. "Recent" (today
    and the 6 days before, four photos as its cover, left out when empty) comes first, then
    "Favorites", then the MediaStore albums (images + videos grouped by bucket), newest first.
    Picking and merging albums: see "Merging albums".
-3. **Videos** — videos only, same timeline layout as Pictures.
+3. **Videos** — videos only, same timeline layout and the same albums as Pictures.
 4. Album — same grid without day headers, newest first.
 5. Viewer — pager over the media source it was opened from.
 6. Settings — opened by the gear beside each tab's title. See "Settings".
@@ -229,6 +230,15 @@ Albums tab only (`ui/albums`, `data/AlbumMerge.kt`).
   user refuses, picking stays. Then the items move (`MediaRepository.move`), picking ends, the list
   reloads, and one line says what moved. Only one merge at a time.
 
+## Essential albums
+A page opened from settings, with a switch for every album (`data/EssentialAlbums.kt`).
+- Pictures and Videos leave out what is in an album that is switched off, and so do Clean up opened
+  from them, the viewer and the previews in settings. Nothing is moved or deleted.
+- Albums, Recent and Favorites still show everything.
+- All albums are on at first. "All albums" at the top switches every one. Only the ones switched off
+  are remembered, by folder, so a new album shows until it is switched off.
+- The album's own switch decides, so what is merged or moved into one that is off leaves Pictures.
+
 ## Clean up
 Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`, `ui/cleanup`).
 - One big card with the whole photo, or a still of the video, on it. Swipe right to keep, left to
@@ -294,7 +304,7 @@ values read as the default.
 - Look: opens the Appearance page. Colours: **Aurora** / Sand / Lagoon / Plum / Rose / Ink, each
   shown as a small page in its own colours. Light or dark: Light / Dark / **Black** / Match phone
   (light or dark, as the phone is).
-- Photos: photo size (Small / **Medium** / Large) and double-tap zoom (1.5x / 2x / **2.5x** / 3x),
+- Photos: essential albums (see there), photo size (Small / **Medium** / Large) and double-tap zoom (1.5x / 2x / **2.5x** / 3x),
   both with a preview made of the newest photos; starting rotation (**Auto** / Portrait /
   Landscape).
 - Videos: play automatically (**on**), start muted (**off**), loop (**on**). Start muted

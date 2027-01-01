@@ -39,7 +39,7 @@ class TimelineViewModel(
     fun refresh() {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            val all = repository.loadAllMedia()
+            val all = repository.loadEssentialMedia()
             val filtered = if (videosOnly) TimelineGrouper.videosOnly(all) else all
             val entries = withContext(Dispatchers.Default) {
                 TimelineGrouper.buildTimeline(filtered)

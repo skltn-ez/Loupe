@@ -66,6 +66,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.sira.loupe.LoupeApp
 import com.sira.loupe.R
+import com.sira.loupe.data.Album
+import com.sira.loupe.data.EssentialAlbums
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaItem
 import com.sira.loupe.settings.PhotoSize
@@ -90,10 +92,12 @@ import com.sira.loupe.ui.player.MiniPlayer
 import com.sira.loupe.ui.player.PlaybackViewModel
 import com.sira.loupe.ui.player.rememberPlayback
 import com.sira.loupe.ui.settings.AppearanceScreen
+import com.sira.loupe.ui.settings.EssentialAlbumsScreen
 import com.sira.loupe.ui.settings.SettingsScreen
 import com.sira.loupe.ui.theme.GrowOrigin
 import com.sira.loupe.ui.theme.GrowOrigins
 import com.sira.loupe.ui.theme.LocalGrowOrigins
+import com.sira.loupe.ui.theme.LocalSettings
 import com.sira.loupe.ui.theme.LocalSkin
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
@@ -306,8 +310,12 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabStep(): Int {
 /** Enough photos to fill the previews in settings. */
 private const val PREVIEW_ITEMS = 13
 
+/** Pages that slide in over settings. */
+private val settingsPages = listOf(APPEARANCE_ROUTE, ESSENTIAL_ALBUMS_ROUTE)
+
 private const val SETTINGS_ROUTE = "settings"
 private const val APPEARANCE_ROUTE = "appearance"
+private const val ESSENTIAL_ALBUMS_ROUTE = "essentialalbums"
 private const val TRASH_ROUTE = "trash"
 private const val CLEAN_UP_ROUTE = "cleanup/{source}"
 private const val VIEWER_ROUTE = "viewer/{source}/{startKey}"
@@ -533,14 +541,14 @@ private fun LoupeNavHost(
             route = SETTINGS_ROUTE,
             enterTransition = { Motion.growEnter(GrowOrigin.Center) },
             exitTransition = {
-                if (targetState.destination.route == APPEARANCE_ROUTE) {
+                if (targetState.destination.route in settingsPages) {
                     Motion.pageBelowExit
                 } else {
                     ExitTransition.KeepUntilTransitionsFinished
                 }
             },
             popEnterTransition = {
-                if (initialState.destination.route == APPEARANCE_ROUTE) {
+                if (initialState.destination.route in settingsPages) {
                     Motion.pageBelowEnter(isDragged(initialState))
                 } else {
                     EnterTransition.None
@@ -548,15 +556,24 @@ private fun LoupeNavHost(
             },
             popExitTransition = { Motion.sinkExit(isDragged(initialState)) },
         ) {
+            val settings = LocalSettings.current
             val recent by produceState(emptyList<MediaItem>()) {
-                value = repository.loadAllMedia().take(PREVIEW_ITEMS)
+                value = repository.loadEssentialMedia().take(PREVIEW_ITEMS)
+            }
+            // Albums that are gone don't count; until they are loaded, all do.
+            val hiddenAlbums by produceState(settings.hiddenAlbums.size) {
+                value = EssentialAlbums.choices(repository.loadAlbums()).count { it.id in settings.hiddenAlbums }
             }
             SettingsScreen(
                 recent = recent,
+                hiddenAlbums = hiddenAlbums,
                 hasFullAccess = hasFullAccess,
                 onChange = settingsStore::update,
                 onOpenAppearance = {
                     navController.navigate(APPEARANCE_ROUTE) { launchSingleTop = true }
+                },
+                onOpenEssentialAlbums = {
+                    navController.navigate(ESSENTIAL_ALBUMS_ROUTE) { launchSingleTop = true }
                 },
                 onManageAccess = onManageAccess,
                 onOpenTrash = { navController.navigate(TRASH_ROUTE) { launchSingleTop = true } },
@@ -569,6 +586,20 @@ private fun LoupeNavHost(
             popExitTransition = { Motion.pageExit(isDragged(initialState)) },
         ) {
             AppearanceScreen(
+                onChange = settingsStore::update,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = ESSENTIAL_ALBUMS_ROUTE,
+            enterTransition = { Motion.pageEnter },
+            popExitTransition = { Motion.pageExit(isDragged(initialState)) },
+        ) {
+            val albums by produceState<List<Album>?>(null) {
+                value = EssentialAlbums.choices(repository.loadAlbums())
+            }
+            EssentialAlbumsScreen(
+                albums = albums,
                 onChange = settingsStore::update,
                 onBack = { navController.popBackStack() },
             )

@@ -73,6 +73,10 @@ object Labels {
     fun albums(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "album", "albums", locale)
 
+    /** What is left out of Pictures and Videos, e.g. "3 hidden from Pictures and Videos". */
+    fun hiddenAlbums(count: Int, locale: Locale = Locale.getDefault()): String =
+        if (count == 0) "All show in Pictures and Videos" else "${count(count, locale)} hidden from Pictures and Videos"
+
     fun videos(count: Int, locale: Locale = Locale.getDefault()): String =
         countLabel(count, "video", "videos", locale)
 

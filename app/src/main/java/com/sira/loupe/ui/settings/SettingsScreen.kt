@@ -86,13 +86,18 @@ import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.viewer.ViewerRotation
 
-/** [recent] are the newest photos, for the two previews. */
+/**
+ * [recent] are the newest photos, for the two previews. [hiddenAlbums] is how many albums
+ * Pictures and Videos leave out.
+ */
 @Composable
 fun SettingsScreen(
     recent: List<MediaItem>,
+    hiddenAlbums: Int,
     hasFullAccess: Boolean,
     onChange: ((LoupeSettings) -> LoupeSettings) -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenEssentialAlbums: () -> Unit,
     onManageAccess: () -> Unit,
     onOpenTrash: () -> Unit,
     onBack: () -> Unit,
@@ -113,6 +118,12 @@ fun SettingsScreen(
             )
         }
         RowGroup("Photos") {
+            LinkRow(
+                icon = loupeIcon(R.drawable.ic_image),
+                title = "Essential albums",
+                note = Labels.hiddenAlbums(hiddenAlbums),
+                onClick = onOpenEssentialAlbums,
+            )
             IconRow(loupeIcon(R.drawable.ic_albums), "Photo size", settings.photoSize.label)
             PhotoSizePreview(recent.drop(1), settings.photoSize) { size ->
                 onChange { it.copy(photoSize = size) }
@@ -263,7 +274,7 @@ private fun LinkRow(icon: ImageVector, title: String, note: String, onClick: () 
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     icon: ImageVector,
     title: String,
     note: String,
@@ -284,7 +295,7 @@ private fun SwitchRow(
 
 /** Drawing only; the whole row is the touch target. */
 @Composable
-private fun LoupeSwitch(checked: Boolean) {
+internal fun LoupeSwitch(checked: Boolean) {
     val skin = LocalSkin.current
     val position = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,

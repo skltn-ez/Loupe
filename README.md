@@ -23,6 +23,8 @@ Android 13 or newer · [Download the APK](https://github.com/skltn-ez/Loupe/rele
 - **Swipe down to close.** Pull a photo or video down to go back to where you were.
 - **Pictures and Videos.** Grouped by day, in rows of mixed sizes where every photo keeps its shape.
 - **Albums.** Recent and Favorites first, then the albums on your phone.
+- **Essential albums.** Switch off albums like screenshots or chat images in Settings, and they no longer
+  show in Pictures and Videos. They stay in Albums.
 - **Move around fast.** Pinch the grid for smaller or larger photos, drag the handle on the right edge
   to jump through months and years, or tap the pill above the tabs to go back to the top.
 - **Photo strip.** Small pictures under the one you are viewing show what comes before and after. Drag
