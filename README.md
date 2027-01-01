@@ -20,6 +20,7 @@ Android 13 or newer · [Build it yourself](#build)
 
 - **Zoom.** Double-tap where you want to look, pinch to 6x or more, and drag around. It works the same
   on photos and videos, and never interrupts a video.
+- **Swipe down to close.** Pull a photo or video down to go back to where you were.
 - **Pictures and Videos.** Grouped by day, in rows of mixed sizes where every photo keeps its shape.
 - **Albums.** Recent and Favorites first, then the albums on your phone.
 - **Move around fast.** Pinch the grid for smaller or larger photos, drag the handle on the right edge

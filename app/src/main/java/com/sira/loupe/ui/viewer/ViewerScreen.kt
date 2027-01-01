@@ -16,7 +16,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
@@ -63,7 +62,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -107,7 +105,7 @@ import com.sira.loupe.ui.components.thumbnailKey
 import com.sira.loupe.ui.player.MiniVideo
 import com.sira.loupe.ui.player.PlaybackMath
 import com.sira.loupe.ui.player.PlaybackViewModel
-import com.sira.loupe.ui.player.detectVideoGestures
+import com.sira.loupe.ui.player.detectViewerGestures
 import com.sira.loupe.ui.copyText
 import com.sira.loupe.ui.joinWifi
 import com.sira.loupe.ui.openLink
@@ -1035,9 +1033,11 @@ private fun ViewerPager(
                 PhotoPage(
                     item = item,
                     page = page,
+                    isActive = page == pagerState.settledPage,
                     zoomStates = zoomStates,
                     reader = reader,
                     onSingleTap = { if (!reader.dismiss()) onSingleTap() },
+                    onClose = onBack,
                     onShown = { onPictureShown(item) },
                 )
             }
@@ -1086,9 +1086,11 @@ internal fun rememberFullPicture(item: MediaItem): ImageRequest {
 private fun PhotoPage(
     item: MediaItem,
     page: Int,
+    isActive: Boolean,
     zoomStates: MutableMap<Int, ZoomableState>,
     reader: ReaderState,
     onSingleTap: () -> Unit,
+    onClose: () -> Unit,
     /** There is a picture on the page, if only a small one at first. */
     onShown: () -> Unit,
 ) {
@@ -1096,6 +1098,7 @@ private fun PhotoPage(
     val doubleTapZoom by rememberUpdatedState(LocalSettings.current.doubleTapZoom)
     val zoomableState = rememberFittedZoomState()
     val imageState = rememberZoomableImageState(zoomableState)
+    val swipe = rememberCloseSwipe(onClose)
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(imageState) {
         snapshotFlow { imageState.isImageDisplayed || imageState.isPlaceholderDisplayed }
@@ -1106,6 +1109,20 @@ private fun PhotoPage(
         zoomStates[page] = zoomableState
     }
 
+    // Outside the moving layer, so the finger's position stays put while the photo follows it.
+    // No swipe while text or a code is selected: dragging a handle down must not close the photo.
+    val gestures = if (isActive) {
+        Modifier.pointerInput(zoomableState, reader) {
+            detectViewerGestures(
+                canClose = { (zoomableState.zoomFraction ?: 0f) <= ZOOM_EPSILON && !reader.isActive },
+                onDrag = swipe::drag,
+                onDragEnd = swipe::end,
+            )
+        }
+    } else {
+        Modifier
+    }
+
     val reach = with(LocalDensity.current) { TEXT_REACH.toPx() }
     ZoomableAsyncImage(
         model = rememberFullPicture(item),
@@ -1113,6 +1130,8 @@ private fun PhotoPage(
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
+            .then(gestures)
+            .followsSwipe(swipe)
             .pointerInput(reader) { with(reader) { followFingers() } },
         onClick = { onSingleTap() },
         onLongClick = { at -> reader.press(item.contentUri, at, reach) },
@@ -1185,28 +1204,18 @@ private fun VideoPage(
         }
     }
 
-    val dragY = remember { Animatable(0f) }
-    val currentOnClose by rememberUpdatedState(onClose)
-    // One swipe closes only one screen, also when a second follows while this one fades.
-    var isClosing by remember { mutableStateOf(false) }
+    val swipe = rememberCloseSwipe(onClose)
     val gestures = if (isActive) {
         Modifier.pointerInput(playback, zoomableState) {
-            detectVideoGestures(
-                isZoomed = { (zoomableState.zoomFraction ?: 0f) > ZOOM_EPSILON },
+            detectViewerGestures(
+                canClose = { (zoomableState.zoomFraction ?: 0f) <= ZOOM_EPSILON },
                 canBoost = { playback.isPlaying },
                 onBoost = { on ->
                     if (on) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     playback.setBoost(on)
                 },
-                onDrag = { y -> scope.launch { dragY.snapTo(y) } },
-                onDragEnd = { isDone ->
-                    if (!isDone) {
-                        scope.launch { dragY.animateTo(0f) }
-                    } else if (!isClosing) {
-                        isClosing = true
-                        currentOnClose()
-                    }
-                },
+                onDrag = swipe::drag,
+                onDragEnd = swipe::end,
             )
         }
     } else {
@@ -1228,12 +1237,7 @@ private fun VideoPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    val scale = 1f - 0.5f * (abs(dragY.value) / size.height).coerceIn(0f, 1f)
-                    translationY = dragY.value
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .followsSwipe(swipe)
                 .zoomable(
                     state = zoomableState,
                     onClick = { onSingleTap() },

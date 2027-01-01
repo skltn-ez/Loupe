@@ -54,6 +54,9 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
   (further if full resolution needs it). 1x is the fitted picture, whatever its size. Drag pans when
   zoomed, clamped to edges.
 - Zoomed (>1x): pager swipe disabled. At 1x: swipe to next/previous item.
+- Swipe an unzoomed photo or video down to close it. It follows the finger; let go early, or
+  flick back, and it returns to its place. While text or a code is selected in a photo, a drag
+  down doesn't close it.
 - Swiping away resets that item's zoom. Single tap toggles controls. While zoomed, the top
   row shows how far.
 - Photo strip above the action pill: small pictures (27 x 36dp) of what comes before and after,
@@ -75,7 +78,6 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Holding back or forward 10s plays the previous or next video of the same grid.
 - Hold anywhere on a playing video: 2x until released, zoomed or not. Skipping uses
   buttons, not double-tap, because double-tap is for zoom and the frame lock.
-- Swipe an unzoomed video down to close it. The video follows the finger; let go early, or flick back, and it returns to its place.
 - Size the picture from the decoder, not MediaStore, which can report portrait videos
   with width and height swapped.
 - The screen stays on while a video plays.
