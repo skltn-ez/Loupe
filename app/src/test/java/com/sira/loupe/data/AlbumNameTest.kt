@@ -35,7 +35,7 @@ class AlbumNameTest {
     @Test
     fun `each forbidden character is a problem`() {
         for (char in "/\\:*?\"<>|") {
-            assertEquals("A name can't contain / \\ : * ? \" < > | or control characters.",
+            assertEquals("A name can't contain / \\ : * ? \" < > |.",
                 AlbumName.problem("Trip${char}2027"))
         }
     }
@@ -43,11 +43,11 @@ class AlbumNameTest {
     @Test
     fun `control characters are a problem`() {
         assertEquals(
-            "A name can't contain / \\ : * ? \" < > | or control characters.",
+            "A name can't contain / \\ : * ? \" < > |.",
             AlbumName.problem("Trip\u0007"),
         )
         assertEquals(
-            "A name can't contain / \\ : * ? \" < > | or control characters.",
+            "A name can't contain / \\ : * ? \" < > |.",
             AlbumName.problem("Trip\nTwo"),
         )
     }

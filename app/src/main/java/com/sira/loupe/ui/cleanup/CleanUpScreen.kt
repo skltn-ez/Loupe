@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sira.loupe.R
+import com.sira.loupe.data.AlbumMove
 import com.sira.loupe.data.AlbumName
 import com.sira.loupe.data.Choice
 import com.sira.loupe.data.Favorites
@@ -172,7 +173,7 @@ fun CleanUpScreen(
                         // Moves come first; the deletions wait for their own step after them.
                         val allMoves = toMove.values.flatten()
                         if (allMoves.isNotEmpty()) {
-                            requestMove(allMoves.take(ViewerActions.MAX_TRASHED))
+                            requestMove(allMoves.take(AlbumMove.MAX_MOVED))
                         } else {
                             requestTrash(toTrash.take(ViewerActions.MAX_TRASHED))
                         }
@@ -350,9 +351,9 @@ private fun ReviewList(
     val moving = moves.values.sumOf { it.size }
     val nextLabel = when {
         moves.isEmpty() -> "Move ${Labels.count(trash.size.coerceAtMost(ViewerActions.MAX_TRASHED))} to trash"
-        moves.size == 1 -> "Move ${Labels.count(moving.coerceAtMost(ViewerActions.MAX_TRASHED))} to " +
+        moves.size == 1 -> "Move ${Labels.count(moving.coerceAtMost(AlbumMove.MAX_MOVED))} to " +
             AlbumName.label(moves.keys.single())
-        else -> "Move ${Labels.count(moving.coerceAtMost(ViewerActions.MAX_TRASHED))} to albums"
+        else -> "Move ${Labels.count(moving.coerceAtMost(AlbumMove.MAX_MOVED))} to albums"
     }
     GlassScreen(
         overlay = {

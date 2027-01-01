@@ -15,7 +15,7 @@ object AlbumName {
             trimmed.length > MAX_LENGTH -> "Use $MAX_LENGTH characters or fewer."
             trimmed.startsWith(".") -> "A name can't start with a dot."
             trimmed.any { it in FORBIDDEN || it.isISOControl() } ->
-                "A name can't contain / \\ : * ? \" < > | or control characters."
+                "A name can't contain / \\ : * ? \" < > |."
             else -> null
         }
     }

@@ -101,7 +101,7 @@ fun AlbumSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Move to album",
+                text = if (naming) "New album" else "Move to album",
                 style = LoupeType.sheetTitle,
                 color = skin.text,
                 modifier = Modifier
@@ -110,7 +110,7 @@ fun AlbumSheet(
             )
             PillIconButton(
                 icon = loupeIcon(R.drawable.ic_close),
-                contentDescription = "Close move to album",
+                contentDescription = "Close",
                 onClick = onDismiss,
                 tint = skin.text,
                 iconSize = 18.dp,
@@ -122,7 +122,10 @@ fun AlbumSheet(
             SheetRow(
                 title = "New album",
                 note = null,
-                onClick = { naming = true },
+                onClick = {
+                    name = ""
+                    naming = true
+                },
                 leading = { AlbumTile(cover = null) },
             )
             targets.forEach { target ->
