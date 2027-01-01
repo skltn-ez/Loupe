@@ -63,7 +63,8 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
   the one on screen in the middle and a little bigger. It follows the pager. Drag, flick or tap
   it to go further; nothing plays until it is still. Hidden for a single item and on screens
   under 480dp high (a phone held sideways). On a video it shows only once paused, above the
-  scrubber, and leaves on play or with the controls.
+  scrubber, and leaves on play or with the controls; used to go to
+  another video, it stays until the controls leave.
 - Video: zooming never pauses playback; play/pause/seek/loop never reset zoom.
 
 ## Video
@@ -72,7 +73,7 @@ rotated. Album cover = newest item. Queries off the main thread; reload on app r
 - Render with TextureView (Compose transforms don't apply to SurfaceView).
 - Loops and autoplays when the page settles, sound on; each can be changed in settings.
   With looping off, play at the end starts over.
-- Opens with nothing over the video. A tap shows the controls (auto-hide 3s while playing): white
+- Opened or swiped to, a video has nothing over it. A tap shows the controls (auto-hide 3s while playing): white
   icons without pills in every theme, straight on the video, which is dimmed behind them, most at
   the top and bottom. Play/pause and back/forward 10s in the middle; at the bottom the scrubber
   with time and length under it, then favorite, crop, miniplayer, details, share and trash. Mute is at

@@ -136,6 +136,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,8 +164,8 @@ internal val STRIP_MIN_HEIGHT = 480.dp
 @Composable
 internal fun viewerPlate(): Plate = if (LocalSkin.current.isLight) LightPlate else DarkPlate
 
-/** The picture has surely grown to its place by then. */
-private const val OPENED_MS = 500L
+/** The viewer has surely faded in by then. */
+private const val FADED_IN_MS = 300L
 
 /** How long a video may take to start before it counts as paused. */
 private const val STRIP_WAIT_MS = 250L
@@ -296,8 +297,11 @@ private fun ViewerPager(
     val activity = remember { view.context.findActivity() }
     // Not while the picture still grows out of the grid: that would move up without them.
     var barsMayHide by rememberSaveable { mutableStateOf(false) }
+    val growOrigins = LocalGrowOrigins.current
     LaunchedEffect(Unit) {
-        delay(OPENED_MS)
+        // Without a picture on its way the viewer only fades in.
+        delay(FADED_IN_MS)
+        snapshotFlow { growOrigins.opening }.first { it == null }
         barsMayHide = true
     }
     val barsVisible = controlsVisible || !barsMayHide
@@ -481,12 +485,26 @@ private fun ViewerPager(
         controlsVisible = true
     }
 
-    // On a video the strip comes with a pause, and leaves with the controls or on play. It stays
-    // while pages slide, as a video stops for that too.
+    // Swiped to, a video is bare as when it is opened, and a photo has its controls as it had them
+    // before. Picked in the strip, everything stays, so that the strip can go on.
+    var byStrip by remember { mutableStateOf(false) }
+    var photoControls by rememberSaveable { mutableStateOf(true) }
+    var onVideo by rememberSaveable { mutableStateOf(currentVideo != null) }
+    LaunchedEffect(pagerState.settledPage, items.size) {
+        val isVideo = items.getOrNull(pagerState.settledPage)?.isVideo == true
+        if (isVideo == onVideo) return@LaunchedEffect
+        onVideo = isVideo
+        if (isVideo) photoControls = controlsVisible
+        if (!byStrip) controlsVisible = if (isVideo) false else photoControls
+    }
+
+    // On a video the strip comes with a pause, and leaves on play or with the controls. It stays
+    // while pages slide, as a video stops for that too, and while it is being used.
     var stripShown by remember { mutableStateOf(currentVideo == null) }
     LaunchedEffect(
         controlsVisible, currentVideo == null, playback.wantsToPlay, pagerState.isScrollInProgress,
     ) {
+        if (!controlsVisible) byStrip = false
         if (pagerState.isScrollInProgress) return@LaunchedEffect
         if (currentVideo == null) {
             stripShown = true
@@ -494,7 +512,7 @@ private fun ViewerPager(
             // A page that just settled starts to play in a moment.
             delay(STRIP_WAIT_MS)
             stripShown = true
-        } else if (!controlsVisible) {
+        } else if (!byStrip) {
             stripShown = false
         }
     }
@@ -861,6 +879,7 @@ private fun ViewerPager(
                                 isPlaying = isPlaying,
                                 onTogglePlay = {
                                     interactWithControls()
+                                    byStrip = false
                                     stripShown = isPlaying
                                     playback.togglePlay()
                                 },
@@ -901,7 +920,14 @@ private fun ViewerPager(
                                     enter = Motion.fadeEnter,
                                     exit = Motion.fadeExit,
                                 ) {
-                                    PhotoStrip(items, strip, onTouch = ::interactWithControls)
+                                    PhotoStrip(
+                                        items = items,
+                                        state = strip,
+                                        onTouch = {
+                                            byStrip = true
+                                            interactWithControls()
+                                        },
+                                    )
                                 }
                             }
                             if (currentVideo != null) {

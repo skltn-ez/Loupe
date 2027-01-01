@@ -58,7 +58,7 @@ fun PlayControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PillIconButton(
-            icon = loupeIcon(R.drawable.ic_back10),
+            icon = loupeIcon(R.drawable.ic_back10_line),
             contentDescription = "Back 10 seconds",
             onClick = { onSkip(-PlaybackMath.SKIP_MS) },
             size = 56.dp,
@@ -74,7 +74,7 @@ fun PlayControls(
             iconSize = 44.dp,
         )
         PillIconButton(
-            icon = loupeIcon(R.drawable.ic_forward10),
+            icon = loupeIcon(R.drawable.ic_forward10_line),
             contentDescription = "Forward 10 seconds",
             onClick = { onSkip(PlaybackMath.SKIP_MS) },
             size = 56.dp,
