@@ -77,12 +77,8 @@ class PlaybackViewModel(
     var isInWindow by mutableStateOf(false)
         private set
 
-    /** Goes up when the video comes back from that window, so that its page shows it again. */
+    /** Goes up when the video comes back from that window, so the miniplayer shows it again. */
     var returns by mutableIntStateOf(0)
-        private set
-
-    /** Another video was picked in that window, and the open viewer is still on the old one. */
-    var hasMovedOutside = false
         private set
 
     /** Shows that window if it may; false leaves the video in Loupe. */
@@ -158,10 +154,6 @@ class PlaybackViewModel(
     fun openInViewer(item: MediaItem, viewer: Any, items: List<MediaItem>) {
         owner = viewer
         queue = VideoQueue.of(items)
-        if (hasMovedOutside) {
-            hasMovedOutside = false
-            if (isLoaded(item)) return
-        }
         val fromMini = mini?.item?.contentUri == item.contentUri
         mini = null
         if (fromMini) return
@@ -189,9 +181,6 @@ class PlaybackViewModel(
         if (inMini != null) {
             load(target, play = true)
             mini = inMini.copy(item = target)
-        } else if (isInWindow) {
-            load(target, play = true)
-            hasMovedOutside = true
         } else {
             val move = onStep ?: return
             isStepping = true
@@ -214,11 +203,8 @@ class PlaybackViewModel(
         }
     }
 
-    /** Closed in the window over other apps. An open viewer keeps the video, paused. */
-    fun closeOutside() {
-        pause()
-        if (mini != null) closeMini()
-    }
+    /** Closed from the window over other apps: the miniplayer goes and the video stops. */
+    fun closeOutside() = closeMini()
 
     fun closeMini() {
         mini = null
@@ -233,7 +219,6 @@ class PlaybackViewModel(
     }
 
     private fun unload() {
-        hasMovedOutside = false
         current = null
         place = null
         wantsToPlay = false
@@ -287,10 +272,13 @@ class PlaybackViewModel(
         exoPlayer?.setPlaybackSpeed(if (boosted) PlaybackMath.HOLD_SPEED else 1f)
     }
 
-    /** Pause in background, resume where it left off on return. */
+    /**
+     * Pauses when Loupe is left and resumes where it left off on return. Only the
+     * miniplayer carries on over other apps.
+     */
     fun onAppStop() {
         val player = exoPlayer ?: return
-        if (wantsToPlay && onLeave?.invoke() == true) {
+        if (mini != null && wantsToPlay && onLeave?.invoke() == true) {
             isInWindow = true
             return
         }
