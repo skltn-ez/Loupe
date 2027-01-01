@@ -419,5 +419,7 @@ Changing files in place, search, cloud sync, trimming.
 - **0.6:** DONE — picking several items, trash screen, pinch to resize and date handle,
   opening from other apps; new look with themes, mixed-size grids, Recent album, details,
   save this frame, frame lock.
-- **0.7:** DONE, first release on GitHub — crop and straighten for photos and videos, clean up,
+- **0.7:** DONE — crop and straighten for photos and videos, clean up,
   merging albums, text and QR codes in photos, video over other apps, resizable miniplayer.
+- **0.8:** DONE — smoother going back, album opens from details, tab bar shrinks while scrolling,
+  miniplayer only from its icon.
