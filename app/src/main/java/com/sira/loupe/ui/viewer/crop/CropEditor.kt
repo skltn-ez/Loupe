@@ -3,11 +3,13 @@ package com.sira.loupe.ui.viewer.crop
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,17 +28,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -45,9 +54,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -56,9 +68,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.sira.loupe.R
+import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.ui.components.PillButton
 import com.sira.loupe.ui.components.PillIconButton
+import com.sira.loupe.ui.components.PillShape
+import com.sira.loupe.ui.components.frosted
 import com.sira.loupe.ui.components.loupeIcon
+import com.sira.loupe.ui.components.pillInk
 import com.sira.loupe.ui.theme.LoupeType
 import com.sira.loupe.ui.viewer.frame.Box4
 import com.sira.loupe.ui.viewer.frame.ShapePicker
@@ -67,6 +83,15 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+/** The play and pause of a video behind a crop, and where it is. */
+interface CropVideo {
+    val isPlaying: Boolean
+    fun togglePlay()
+    fun pause()
+    fun seekTo(ms: Long)
+}
 
 /** Crops, turns and straightens a photo, or a video on one of its frames: it moves under a frame, and its corners can be pulled. */
 @Composable
@@ -75,16 +100,25 @@ fun CropEditor(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Null for a photo. */
+    video: CropVideo? = null,
 ) {
     BackHandler(onBack = onCancel)
     LaunchedEffect(state) { state.open() }
     val density = LocalDensity.current
     val statusBar = WindowInsets.statusBars.getTop(density)
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
+    // Any change to the crop stops the video, so that it lands on the picture that was touched.
+    fun pausing(action: () -> Unit): () -> Unit = {
+        video?.pause()
+        action()
+    }
+    val timeline = video.takeIf { state.isTimed }
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
         val isWide = maxWidth > maxHeight
         val above = TopHeight + (if (isWide) 14.dp else 28.dp)
-        val below = 16.dp + ButtonHeight + (if (isWide) 14.dp else 28.dp + DialHeight + 14.dp)
+        val below = 16.dp + ButtonHeight + (if (isWide) 14.dp else 28.dp + DialHeight + 14.dp) +
+            (if (timeline != null) TimeRowHeight + (if (isWide) 8.dp else 14.dp) else 0.dp)
         Box(
             Modifier
                 .fillMaxSize()
@@ -106,7 +140,7 @@ fun CropEditor(
                     )
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
-                .cropGestures(state),
+                .cropGestures(state, video),
         ) {
             Canvas(Modifier.fillMaxSize()) { drawCrop(state) }
             // Pulling a corner near the screen's edge must not go back.
@@ -124,14 +158,14 @@ fun CropEditor(
                 .padding(horizontal = 16.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PillButton("Cancel", onCancel, height = TopButtonHeight, style = LoupeType.group)
+            PillButton("Cancel", pausing(onCancel), height = TopButtonHeight, style = LoupeType.group)
             Spacer(Modifier.weight(1f))
             if (state.hasChanges) {
-                PillButton("Reset", state::reset, height = TopButtonHeight, style = LoupeType.group)
+                PillButton("Reset", pausing(state::reset), height = TopButtonHeight, style = LoupeType.group)
             }
             PillButton(
                 text = "Save copy",
-                onClick = onSave,
+                onClick = pausing(onSave),
                 fill = Color.White,
                 height = TopButtonHeight,
                 style = LoupeType.group,
@@ -144,14 +178,18 @@ fun CropEditor(
             .navigationBarsPadding()
             .padding(bottom = 16.dp)
         if (isWide) {
-            Row(controls, verticalAlignment = Alignment.CenterVertically) {
-                StraightenDial(state, Modifier.weight(1f))
-                CropButtons(state, Modifier.weight(1f))
+            Column(controls, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (timeline != null) TimeRow(state, timeline, Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    StraightenDial(state, video, Modifier.weight(1f))
+                    CropButtons(state, video, Modifier.weight(1f))
+                }
             }
         } else {
             Column(controls, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                StraightenDial(state, Modifier.fillMaxWidth())
-                CropButtons(state, Modifier.fillMaxWidth())
+                StraightenDial(state, video, Modifier.fillMaxWidth())
+                if (timeline != null) TimeRow(state, timeline, Modifier.fillMaxWidth())
+                CropButtons(state, video, Modifier.fillMaxWidth())
             }
         }
     }
@@ -161,6 +199,14 @@ private val TopButtonHeight = 48.dp
 private val TopHeight = 3.dp + TopButtonHeight
 private val ButtonHeight = 52.dp
 private val DialHeight = 58.dp
+private val TimeRowHeight = 48.dp
+private val TrackHeight = 44.dp
+private val KnobRadius = 6.dp
+private val DotRadius = 3.5.dp
+private val TrackLine = 3.dp
+
+/** How near a start the track snaps to, in screen distance. */
+private val SnapReach = 8.dp
 
 /** A corner can be caught this far from its point. */
 private val CornerReach = 28.dp
@@ -168,12 +214,12 @@ private val MinFrame = 60.dp
 private val Sides = listOf(-1, 1)
 
 @Composable
-private fun CropButtons(state: CropState, modifier: Modifier = Modifier) {
+private fun CropButtons(state: CropState, video: CropVideo?, modifier: Modifier = Modifier) {
     Row(modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PillIconButton(
             icon = loupeIcon(R.drawable.ic_turn),
             contentDescription = "Turn left",
-            onClick = state::turnLeft,
+            onClick = { video?.pause(); state.turnLeft() },
             size = ButtonHeight,
             iconSize = 23.dp,
         )
@@ -182,9 +228,134 @@ private fun CropButtons(state: CropState, modifier: Modifier = Modifier) {
             selected = state.shape,
             label = CropShape::label,
             room = { if (it == CropShape.Original) 1.6f else 1f },
-            onSelect = state::choose,
+            onSelect = { video?.pause(); state.choose(it) },
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/** The video's play and pause, its track with a crop start at each dot, and a button to add or remove an area. */
+@Composable
+private fun TimeRow(state: CropState, video: CropVideo, modifier: Modifier = Modifier) {
+    val canRemove = state.isOnStart && state.timeMs > 0
+    val canAdd = state.canAddArea
+    val enabled = canRemove || canAdd
+    Row(
+        modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .height(TimeRowHeight)
+                .frosted(PillShape)
+                .padding(start = 2.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val playing = video.isPlaying
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(PillShape)
+                    .clickable(role = Role.Button, onClick = video::togglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = loupeIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+                    contentDescription = if (playing) "Pause" else "Play",
+                    tint = pillInk(),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            CropTrack(state, video, Modifier.weight(1f).height(TrackHeight))
+            Text(
+                text = MediaGrouper.formatDuration(state.timeMs),
+                style = LoupeType.tile,
+                color = pillInk(),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        PillIconButton(
+            icon = loupeIcon(if (canRemove) R.drawable.ic_minus else R.drawable.ic_plus),
+            contentDescription = if (canRemove) "Remove this crop change" else "Change the crop from here",
+            onClick = {
+                when {
+                    canRemove -> { video.pause(); state.removeArea() }
+                    canAdd -> { video.pause(); state.addArea() }
+                }
+            },
+            size = TimeRowHeight,
+            modifier = Modifier
+                .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+                .semantics { if (!enabled) disabled() },
+        )
+    }
+}
+
+/** A line of the video's length with a knob at the time and a dot at each crop start. Tap or drag to seek. */
+@Composable
+private fun CropTrack(state: CropState, video: CropVideo, modifier: Modifier = Modifier) {
+    val ink = pillInk()
+    val duration = state.durationMs.toFloat()
+    val fraction = (state.timeMs / duration).coerceIn(0f, 1f)
+    val starts = state.startsMs
+    val index = state.activeIndex
+    val reachPx = with(LocalDensity.current) { SnapReach.toPx() }
+    val knobPx = with(LocalDensity.current) { KnobRadius.toPx() }
+    var trackWidth by remember { mutableIntStateOf(0) }
+
+    /** The line is a knob's radius shorter at each end. */
+    fun shareAt(x: Float): Float = (x - knobPx) / (trackWidth - 2 * knobPx).coerceAtLeast(1f)
+
+    fun scrubTo(share: Float) {
+        if (trackWidth <= 0) return
+        val reach = (reachPx / trackWidth * state.durationMs).roundToLong()
+        val wanted = (share.coerceIn(0f, 1f) * state.durationMs).roundToLong()
+        val snapped = CropTimes.snap(state.startsMs, wanted, reach)
+        video.pause()
+        state.seek(snapped)
+        video.seekTo(snapped)
+    }
+
+    Box(
+        modifier
+            .onSizeChanged { trackWidth = it.width }
+            .pointerInput(state, video) {
+                detectTapGestures { offset -> scrubTo(shareAt(offset.x)) }
+            }
+            .pointerInput(state, video) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset -> scrubTo(shareAt(offset.x)) },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        scrubTo(shareAt(change.position.x))
+                    },
+                )
+            }
+            .semantics {
+                contentDescription = "Position"
+                stateDescription = "${MediaGrouper.formatDuration(state.timeMs)}, crop ${index + 1} of ${starts.size}"
+                progressBarRangeInfo = ProgressBarRangeInfo(current = fraction, range = 0f..1f, steps = 0)
+                setProgress { share -> scrubTo(share); true }
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val knob = KnobRadius.toPx()
+            val line = TrackLine.toPx()
+            val middle = size.height / 2
+            val left = knob
+            val span = size.width - 2 * knob
+            val x = left + span * fraction
+            drawLine(ink.copy(alpha = 0.25f), Offset(left, middle), Offset(left + span, middle), line, StrokeCap.Round)
+            drawLine(ink, Offset(left, middle), Offset(x, middle), line, StrokeCap.Round)
+            if (starts.size > 1) {
+                for (start in starts) {
+                    drawCircle(ink, DotRadius.toPx(), Offset(left + span * start / duration, middle))
+                }
+            }
+            drawCircle(ink, knob, Offset(x, middle))
+        }
     }
 }
 
@@ -206,11 +377,12 @@ private fun CornerGuard(state: CropState, sideX: Int, sideY: Int) {
 }
 
 /** One finger drags the photo or a corner of the frame, two zoom. */
-private fun Modifier.cropGestures(state: CropState): Modifier = pointerInput(state) {
+private fun Modifier.cropGestures(state: CropState, video: CropVideo?): Modifier = pointerInput(state, video) {
     awaitEachGesture {
         val down = awaitFirstDown()
         down.consume()
         if (!state.grab()) return@awaitEachGesture
+        video?.pause()
         val start = state.pose ?: return@awaitEachGesture
         val corner = cornerAt(start.frame, down.position, CornerReach.toPx())
         try {
@@ -307,11 +479,11 @@ private fun DrawScope.drawCrop(state: CropState) {
 
 /** A ruler that turns the photo a little, up to 45 degrees each way. */
 @Composable
-private fun StraightenDial(state: CropState, modifier: Modifier = Modifier) {
+private fun StraightenDial(state: CropState, video: CropVideo?, modifier: Modifier = Modifier) {
     Box(
         modifier
             .height(DialHeight)
-            .pointerInput(state) {
+            .pointerInput(state, video) {
                 val step = DegreeWidth.toPx()
                 var from = 0f
                 var moved = 0f
@@ -322,6 +494,7 @@ private fun StraightenDial(state: CropState, modifier: Modifier = Modifier) {
                 detectHorizontalDragGestures(
                     onDragStart = {
                         state.grab()
+                        video?.pause()
                         from = state.tilt
                         moved = 0f
                     },

@@ -29,6 +29,7 @@ Viewer, Settings, Appearance and Trash:
 2. **Albums** — grid of square covers with the name and count inside them. "Recent" (today
    and the 6 days before, four photos as its cover, left out when empty) comes first, then
    "Favorites", then the MediaStore albums (images + videos grouped by bucket), newest first.
+   Picking and merging albums: see "Merging albums".
 3. **Videos** — videos only, same timeline layout as Pictures.
 4. Album — same grid without day headers, newest first.
 5. Viewer — pager over the media source it was opened from.
@@ -101,12 +102,17 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Opened by its button beside the scrubber, never by a swipe; returns to the previous
   screen while the video plays on, uninterrupted, in a floating window
   above all screens.
-- Resizes by pulling the arrows in its free top corner or by pinching; tapping the arrows steps
-  through larger sizes. From 144dp to all the width or height there is, 208dp at first, and
-  remembered. The bottom corner at its side stays put. Too small for the skip buttons, it hides
-  them. Close is in the other top corner.
-- Drag to move (settles on the nearest side), tap to return to the viewer, play/pause and
-  close buttons, progress line.
+- Resizes by pulling the arrows in its free top corner (only while the buttons are shown) or by
+  pinching (always); tapping the arrows steps through larger sizes. From 144dp to all the width or
+  height there is, 208dp at first, and remembered. The bottom corner at its side stays put. Too
+  small for the skip buttons, it hides them. Close is in the other top corner.
+- Buttons (play/pause, 10s, close, resize) fade out 2 s after the last touch while playing (longer
+  if Android's accessibility timeout asks for it). They stay while paused or while a finger is on
+  the video, and are hidden while it is dragged. A tap when they are hidden shows them; a tap when
+  they are shown opens the video. Progress line.
+- Drag to move. Let go with speed and it is thrown: it lands at position + speed x 0.25 s on the
+  nearest side, with a small bounce, and stays on the screen; it can be caught in the air. Let go
+  without speed, it goes to the nearest side at the same height. A throw never closes it.
 - Keeps playing while browsing and viewing photos; opening another video replaces it.
 - Back and forward 10s beside play; holding them plays the previous or next video.
 
@@ -114,7 +120,8 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Leaving Loupe while a video plays, from the viewer or the miniplayer, keeps it playing over
   other apps. Paused videos don't float. Closing it or locking the phone pauses the video.
 - With Android's "Display over other apps" permission it is Loupe's own window
-  (`ui/player/FloatingWindow.kt`): the miniplayer's look and size, drag to move, resize the same way, tap to return to Loupe.
+  (`ui/player/FloatingWindow.kt`): the miniplayer's look, size and gestures (fading buttons, throw,
+  resize as above); a tap when the buttons are shown opens Loupe.
   Its back and forward buttons skip 10s on a tap; held, they play the previous or next video, as
   in the miniplayer and the viewer. Loupe never asks for this by itself: the row is in settings.
 - Without it, Android's picture-in-picture (`ui/player/FloatingVideo.kt`): back 10s, play/pause,
@@ -180,6 +187,10 @@ photo at full resolution instead, and holding the button opens this screen. The 
 - Reset shows once something changed. Cancel or back leaves everything as it was.
 - "Save copy" writes a new JPEG in full size to Pictures/Loupe, dated now. The original is
   never changed. A crop without a tilt keeps the exact pixels (then saved at JPEG quality 95).
+- Videos can have several crop areas. Scrub to a moment and tap + to start a new one there; the frame
+  then moves on its own, and the saved video jumps to the new area at that time. A dot marks each start;
+  on a start, the round button removes that area. All areas share one shape, tilt and quarter turn. Play
+  shows the crop jumping along. Starts are at least 0.1 s apart and from the end.
 - Videos: the copy is a new MP4 of the whole length with its sound, encoded again with Media3
   Transformer (`data/VideoCutter.kt`) at about the original's quality, also in Pictures/Loupe.
   A note counts up in the viewer; the copy goes on if the viewer closes, but stops if Android
@@ -194,6 +205,24 @@ photo at full resolution instead, and holding the button opens this screen. The 
   trash (one system confirmation, up to 2000).
 - Back or close ends it; so does favoriting or trashing. Sharing keeps the picks.
 - The logic is in `ui/selection` and knows nothing about the grid's layout.
+
+## Merging albums
+Albums tab only (`ui/albums`, `data/AlbumMerge.kt`).
+- Long-press an album cover to pick it; then a tap picks or unpicks. Unpicking the last one ends
+  picking. No dragging. A long press while picking does the same as a tap.
+- Recent, Favorites and albums without a folder can't be picked: a long press does nothing, and
+  while picking they are dimmed and a tap does nothing.
+- While picking, the header shows "2 selected" in place of the title, the nav bar goes, and picked
+  covers shrink and show the check mark as photos do. Back or the close button ends picking. Albums
+  that no longer exist after a reload are let go.
+- At the bottom: "Merge" with two or more picked; with one, "Pick another album"; "Merging…" while it runs.
+- "Merge" opens "Keep which album?": one row per picked album, in tab order. The album with the most
+  items is chosen first (the first of equal ones). An album can be kept only if every item that
+  would move into its folder can go there (`data/AlbumMove.kt`); others are dimmed with
+  the reason in place of the count.
+- The sheet says how many items move and that the other albums disappear. Android asks once; if the
+  user refuses, picking stays. Then the items move (`MediaRepository.move`), picking ends, the list
+  reloads, and one line says what moved. Only one merge at a time.
 
 ## Clean up
 Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`, `ui/cleanup`).

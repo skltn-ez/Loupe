@@ -1,5 +1,6 @@
 package com.sira.loupe.ui.viewer.crop
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
@@ -7,11 +8,14 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import com.sira.loupe.data.CropPreview
 import com.sira.loupe.data.PhotoCut
+import com.sira.loupe.data.TimedCut
+import com.sira.loupe.data.VideoCutter
 import com.sira.loupe.ui.theme.Motion
 import com.sira.loupe.ui.viewer.frame.Box4
 import kotlin.math.abs
@@ -21,13 +25,46 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
-/** One photo being cropped, turned and straightened. */
+/**
+ * One photo or video being cropped, turned and straightened. A video has [durationMs] and can have
+ * several crop areas, each from its start on; a photo has none and one area.
+ */
 @Stable
-class CropState(preview: CropPreview, private val scope: CoroutineScope) {
-    val picture = preview.picture.asImageBitmap()
+class CropState(
+    preview: CropPreview,
+    private val scope: CoroutineScope,
+    val durationMs: Long = 0L,
+    startMs: Long = 0L,
+) {
+    var picture by mutableStateOf(preview.picture.asImageBitmap())
+        private set
     val photoWidth = preview.width.toFloat()
     val photoHeight = preview.height.toFloat()
     private val math = CropMath(photoWidth, photoHeight)
+
+    val isTimed: Boolean get() = durationMs > 0
+
+    /** Where the video is. */
+    var timeMs by mutableLongStateOf(startMs.coerceIn(0L, durationMs.coerceAtLeast(0L)))
+        private set
+
+    /** The crop areas, the first from 0. The area being edited is in [goal] until [store]. */
+    var areas by mutableStateOf(listOf(CropArea(0L, photoWidth, photoHeight, 0f, 0f)))
+        private set
+
+    val startsMs: List<Long> get() = areas.map { it.fromMs }
+
+    /** The area the time is in. */
+    val activeIndex: Int get() = VideoCutter.indexAt(startsMs, timeMs)
+
+    /** True where a start is, so that the one area there can be removed. */
+    val isOnStart: Boolean get() = startsMs.contains(timeMs)
+
+    val canAddArea: Boolean
+        get() = isTimed && !isClosing && CropTimes.canAdd(startsMs, timeMs, durationMs)
+
+    /** Every area shares the shape of the frame being edited. */
+    private val aspect: Float get() = goal.width / goal.height
 
     /** What is on screen now. Null until the screen's size is known. */
     var pose by mutableStateOf<CropPose?>(null)
@@ -41,7 +78,7 @@ class CropState(preview: CropPreview, private val scope: CoroutineScope) {
     var tilt by mutableFloatStateOf(0f)
         private set
     val degrees: Int by derivedStateOf { tilt.roundToInt() }
-    val hasChanges: Boolean by derivedStateOf { math.changes(goal) }
+    val hasChanges: Boolean by derivedStateOf { areas.size > 1 || math.changes(goal) }
 
     /** Quarter turns to the left. */
     private var quarters by mutableIntStateOf(0)
@@ -101,7 +138,65 @@ class CropState(preview: CropPreview, private val scope: CoroutineScope) {
         joinAll(back, fade)
     }
 
+    fun showPicture(bitmap: Bitmap) {
+        picture = bitmap.asImageBitmap()
+    }
+
     fun cut(): PhotoCut = math.cut(goal)
+
+    /** What to cut out of each area of a video, with the time each starts at. */
+    fun cuts(): List<TimedCut> {
+        store()
+        val index = activeIndex
+        return areas.mapIndexed { i, area ->
+            val pose = if (i == index) goal else math.poseOf(area, aspect, goal.angle)
+            TimedCut(area.fromMs, math.cut(pose))
+        }
+    }
+
+    /** Moves the video to [ms]. Moving into another area shows that area's crop at once. */
+    fun seek(ms: Long) {
+        if (isClosing) return
+        val next = ms.coerceIn(0L, durationMs.coerceAtLeast(0L))
+        if (VideoCutter.indexAt(startsMs, next) == activeIndex) {
+            timeMs = next
+            return
+        }
+        store()
+        timeMs = next
+        moving?.cancel()
+        val shape = aspect
+        val area = areas[activeIndex]
+        wanted = math.sizeOf(area, shape)
+        show(math.showIn(math.poseOf(area, shape, goal.angle), room))
+    }
+
+    /** Starts a new area at the time, from the one the time is in. The frame stays where it is. */
+    fun addArea() {
+        if (!canAddArea) return
+        store()
+        val index = activeIndex
+        val copy = areas[index].copy(fromMs = timeMs)
+        areas = areas.toMutableList().also { it.add(index + 1, copy) }
+    }
+
+    /** Removes the area that starts at the time, and turns to the area before it. */
+    fun removeArea() {
+        if (isClosing) return
+        val index = areas.indexOfFirst { it.fromMs == timeMs }
+        if (index < 1) return
+        areas = areas.toMutableList().also { it.removeAt(index) }
+        val before = areas[index - 1]
+        wanted = math.sizeOf(before, aspect)
+        moveTo(math.showIn(math.poseOf(before, aspect, goal.angle), room))
+    }
+
+    /** Writes the area being edited back into [areas]. Call it while the time is still in that area. */
+    private fun store() {
+        val index = activeIndex
+        val edited = CropArea(areas[index].fromMs, wanted.first, wanted.second, goal.x, goal.y)
+        areas = areas.toMutableList().also { it[index] = edited }
+    }
 
     /** Ends any move at once, before fingers take over. False if they no longer may. */
     fun grab(): Boolean {
@@ -173,6 +268,7 @@ class CropState(preview: CropPreview, private val scope: CoroutineScope) {
         tilt = 0f
         shape = CropShape.Free
         wanted = photoWidth to photoHeight
+        areas = listOf(CropArea(0L, photoWidth, photoHeight, 0f, 0f))
         moveTo(math.whole(room, quarters * -90f))
     }
 

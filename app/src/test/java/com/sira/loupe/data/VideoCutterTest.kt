@@ -49,4 +49,41 @@ class VideoCutterTest {
         assertEquals(10_000_000, VideoCutter.copyBitrate(16_000_000, 0.5f))
         assertEquals(1_000_000, VideoCutter.copyBitrate(2_000_000, 0.1f))
     }
+
+    @Test
+    fun `before the first start the first area is chosen`() {
+        assertEquals(0, VideoCutter.indexAt(listOf(1000L, 5000L), 0L))
+    }
+
+    @Test
+    fun `exactly on a start the area starting there is chosen`() {
+        assertEquals(0, VideoCutter.indexAt(listOf(0L, 5000L), 0L))
+        assertEquals(1, VideoCutter.indexAt(listOf(0L, 5000L), 5000L))
+    }
+
+    @Test
+    fun `just before a start the area before it is still chosen`() {
+        assertEquals(0, VideoCutter.indexAt(listOf(0L, 5000L), 4999L))
+    }
+
+    @Test
+    fun `after the last start the last area is chosen`() {
+        assertEquals(2, VideoCutter.indexAt(listOf(0L, 5000L, 9000L), 60_000L))
+    }
+
+    @Test
+    fun `a single area is always the first`() {
+        assertEquals(0, VideoCutter.indexAt(listOf(0L), 0L))
+        assertEquals(0, VideoCutter.indexAt(listOf(0L), 12_345L))
+    }
+
+    @Test
+    fun `the copy is sized to the cut with the most pixels, not the widest`() {
+        val cuts = listOf(
+            TimedCut(0, PhotoCut(400, 100, 0f, 0f, 0f)),
+            TimedCut(1000, PhotoCut(300, 200, 0f, 0f, 0f)),
+            TimedCut(2000, PhotoCut(200, 250, 0f, 0f, 0f)),
+        )
+        assertEquals(PhotoCut(300, 200, 0f, 0f, 0f), VideoCutter.largest(cuts))
+    }
 }
