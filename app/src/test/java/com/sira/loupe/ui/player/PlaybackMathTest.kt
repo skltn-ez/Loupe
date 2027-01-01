@@ -82,4 +82,13 @@ class PlaybackMathTest {
         val sizes = generateSequence(208f) { PlaybackMath.nextEdge(it, 360f) }.take(4).toList()
         assertEquals(listOf(208f, 291.2f, 360f, 208f).map { it.toInt() }, sizes.map { it.toInt() })
     }
+
+    @Test
+    fun `thrown miniplayer carries on and stays in its room`() {
+        assertEquals(100f, PlaybackMath.landing(100f, 0f, 500f), 0.01f)
+        assertEquals(350f, PlaybackMath.landing(100f, 1000f, 500f), 0.01f)
+        assertEquals(500f, PlaybackMath.landing(100f, 9000f, 500f), 0.01f)
+        assertEquals(0f, PlaybackMath.landing(100f, -9000f, 500f), 0.01f)
+        assertEquals(0f, PlaybackMath.landing(100f, 1000f, -5f), 0.01f)
+    }
 }
