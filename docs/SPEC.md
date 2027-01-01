@@ -198,14 +198,25 @@ Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`,
 - One big card with the whole photo, or a still of the video, on it. Swipe right to keep, left to
   delete. Past a quarter of the width, or with a flick, letting go decides; a flick back takes it back. A
   "Keep" or "Delete" label shows which it will be. The next card comes up from below.
-- Buttons below do the same: Delete, Undo, Keep. Undo goes back one by one to where this visit began.
+- Buttons below do the same: Delete, Undo, Album, Keep. Undo goes back one by one to where this visit
+  began, and takes back an album choice too.
+- Album opens a sheet, "Move to album", with "New album" first and one row per album below it (cover,
+  name, item count). Albums the item can't go to, and the one it is in now, are left out. Choosing one
+  sends the card up and keeps the album as its place. "New album" asks for a name (1 to 60 characters,
+  none of `/ \ : * ? " < > |`, no control characters, not starting with a dot) and creates
+  "Pictures/<name>/" on the item's volume, or uses an existing album with that name, ignoring case.
 - A tap on the card opens that item in the viewer, to zoom or play it.
-- Nothing moves while swiping. The button at the top right counts what is to be deleted and opens
-  the list; a tap there keeps an item after all. "Move to trash" then asks Android once for all of
-  them (up to 2000). The list also shows after the last card, and on the way out if it isn't empty.
+- Nothing moves while swiping or choosing. The button at the top right counts what is to be deleted
+  and moved (its icon is a check once there are moves) and opens the list; a tap there keeps an item
+  after all. The list has a heading per group: "To delete", then "To <album>" for each album.
+- The button at the bottom does the next step. With moves it is "Move N to <album>" (or "Move N to
+  albums" for several), which moves the files with Android asking once for all of them (up to 2000).
+  Moved items count as kept. Items that couldn't be moved stay in the list, with a notice saying how
+  many. Then "Move N to trash" asks Android once for all deletions, as before. The list stays while
+  deletions are left; otherwise it closes, or leaves when it was opened on the way out.
 - Every choice is remembered (SharedPreferences), also for the list when leaving without trashing.
-  Kept items don't come up again, in any tab or album, until "Go through them again" there. An edited
-  file, or another one under the same id, is asked about again.
+  Kept and moved items don't come up again, in any tab or album, until "Go through them again" there.
+  An edited file, or another one under the same id, is asked about again.
 
 ## Trash
 Everything Android still has in its trash, last trashed first, in the same grid as an album,

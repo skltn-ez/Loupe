@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import com.sira.loupe.R
+import com.sira.loupe.data.Choice
 import com.sira.loupe.data.Favorites
 import com.sira.loupe.data.MediaGrouper
 import com.sira.loupe.data.MediaItem
@@ -67,6 +68,16 @@ private class CardMotion {
     val lift = Animatable(0f)
 }
 
+/** Where a card goes when it is sent: right to keep, left to delete, up to move to an album. */
+enum class Direction { Left, Right, Up }
+
+internal val Choice.direction: Direction
+    get() = when (this) {
+        Choice.Keep -> Direction.Right
+        Choice.Trash -> Direction.Left
+        is Choice.Move -> Direction.Up
+    }
+
 /** Moves the cards. What is decided about them is up to the caller. */
 @Stable
 class CardStackState(private val scope: CoroutineScope) {
@@ -75,12 +86,13 @@ class CardStackState(private val scope: CoroutineScope) {
     val leaving = mutableStateListOf<MediaItem>()
 
     internal var width = 0f
+    internal var height = 0f
     private val motions = HashMap<Long, CardMotion>()
 
     private fun motion(key: Long) = motions.getOrPut(key) { CardMotion() }
 
     /** Sends the front card off. [next] is the one below it. */
-    fun send(item: MediaItem, next: MediaItem?, keep: Boolean, velocity: Float = 0f) {
+    fun send(item: MediaItem, next: MediaItem?, to: Direction, velocity: Float = 0f) {
         val key = Favorites.keyFor(item)
         val card = motion(key)
         if (next != null) {
@@ -90,7 +102,11 @@ class CardStackState(private val scope: CoroutineScope) {
         }
         leaving += item
         now {
-            card.x.animateTo(offScreen(keep), Motion.cardAway, velocity)
+            when (to) {
+                Direction.Up -> card.y.animateTo(offScreenUp(), Motion.cardAway, velocity)
+                Direction.Left, Direction.Right ->
+                    card.x.animateTo(offScreen(to == Direction.Right), Motion.cardAway, velocity)
+            }
             leaving -= item
             motions -= key
         }
@@ -100,11 +116,18 @@ class CardStackState(private val scope: CoroutineScope) {
     fun bringBack(undone: Undone) {
         val card = motion(undone.key)
         val isUnderway = leaving.removeAll { Favorites.keyFor(it) == undone.key }
+        val up = undone.went == Direction.Up
         now {
-            if (!isUnderway) card.x.snapTo(offScreen(undone.wasKept))
+            // One still on its way turns around where it is. One that is gone starts from outside.
+            if (!isUnderway) {
+                card.x.snapTo(if (up) 0f else offScreen(undone.went == Direction.Right))
+            }
             card.x.animateTo(0f, Motion.cardBack)
         }
-        now { card.y.animateTo(0f, Motion.cardBack) }
+        now {
+            if (up && !isUnderway) card.y.snapTo(offScreenUp())
+            card.y.animateTo(0f, Motion.cardBack)
+        }
         now { card.lift.snapTo(1f) }
     }
 
@@ -132,6 +155,9 @@ class CardStackState(private val scope: CoroutineScope) {
 
     /** Far enough that no corner of the tilted card shows. */
     private fun offScreen(keep: Boolean) = width * if (keep) 1.5f else -1.5f
+
+    /** Far enough above the top edge that no part of the card shows. */
+    private fun offScreenUp() = -height * 1.5f
 
     private fun now(block: suspend CoroutineScope.() -> Unit) {
         scope.launch(start = CoroutineStart.UNDISPATCHED, block = block)
@@ -162,7 +188,10 @@ fun CardStack(
     val away = state.leaving.filterNot { it in below }
     Box(
         modifier = modifier
-            .onSizeChanged { state.width = it.width.toFloat() }
+            .onSizeChanged {
+                state.width = it.width.toFloat()
+                state.height = it.height.toFloat()
+            }
             // On the ground below the cards, which stays still while they move.
             .pointerInput(frontKey) {
                 if (frontKey == null) return@pointerInput

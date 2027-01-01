@@ -43,7 +43,8 @@ Android 13 or newer · [Build it yourself](#build)
   "Float over other apps" in Settings for Loupe's own window, or Android's picture-in-picture is used.
 - **Pick several.** Long-press and drag, then share, favorite or trash them together.
 - **Clean up.** Tap the cards button beside a title and go through your photos one by one: swipe right to
-  keep, left to delete. You see the whole list again before anything moves to the trash.
+  keep, left to delete, or send one to an album. You see the whole list again before anything
+  moves or goes to the trash.
 - **Details.** When it was taken, file name, dimensions, file size and album.
 - **Trash.** See how many days each item has left, and restore it. Loupe never deletes for good.
 - **Your look.** Six colour sets in light, dark, black, or the same as your phone.
