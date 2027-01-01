@@ -412,14 +412,14 @@ private fun ViewerPager(
             player.pause()
         }
     }
-    // Next or previous, from the controls here, the floating window or the notification.
+    // Next or previous, from the controls here or the notification.
     val currentItems by rememberUpdatedState(items)
     DisposableEffect(playback, pagerState) {
         val onStep = { video: MediaItem ->
             val page = currentItems.indexOfFirst { it.contentUri == video.contentUri }
             if (page >= 0) {
                 scope.launch {
-                    if (abs(page - pagerState.currentPage) == 1 && !playback.isFloating) {
+                    if (abs(page - pagerState.currentPage) == 1) {
                         pagerState.animateScrollToPage(page)
                     } else {
                         pagerState.scrollToPage(page)
@@ -429,17 +429,6 @@ private fun ViewerPager(
         }
         playback.onStep = onStep
         onDispose { if (playback.onStep === onStep) playback.onStep = null }
-    }
-    // Back in Loupe after another video was picked in the window over other apps.
-    LaunchedEffect(playback.returns) {
-        val video = playback.current?.takeIf { playback.hasMovedOutside && playback.mini == null }
-        val page = items.indexOfFirst { it.contentUri == video?.contentUri }
-        if (page < 0) return@LaunchedEffect
-        val wasPlaying = player.playWhenReady
-        pagerState.scrollToPage(page)
-        // Any scroll pauses the video, one frame later.
-        repeat(2) { withFrameNanos {} }
-        if (wasPlaying) player.play()
     }
     var pausedBySwipe by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pagerState.isScrollInProgress) {
@@ -1386,8 +1375,7 @@ private fun VideoPage(
                     AndroidView(
                         factory = ::TextureView,
                         update = {
-                            playback.returns
-                            if (isLive && !playback.isInWindow) playback.surface.attach(it)
+                            if (isLive) playback.surface.attach(it)
                         },
                         onRelease = { playback.surface.detach(it) },
                         modifier = Modifier

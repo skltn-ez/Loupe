@@ -104,9 +104,8 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Swiping away and back shows the frame again. The miniplayer shows the whole video.
 
 ## Miniplayer
-- Opened by its button in the bottom row of the viewer, never by a swipe; returns to the previous
-  screen while the video plays on, uninterrupted, in a floating window
-  above all screens.
+- Opened only by its button in the bottom row of the viewer, never by a swipe; returns to the
+  previous screen while the video plays on, uninterrupted, in a floating window above all screens.
 - Resizes by pulling the arrows in its free top corner (only while the buttons are shown) or by
   pinching (always); tapping the arrows steps through larger sizes. From 144dp to all the width or
   height there is, 208dp at first, and remembered. The bottom corner at its side stays put. Too
@@ -122,8 +121,9 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
 - Back and forward 10s beside play; holding them plays the previous or next video.
 
 ## Floating over other apps
-- Leaving Loupe while a video plays, from the viewer or the miniplayer, keeps it playing over
-  other apps. Paused videos don't float. Closing it or locking the phone pauses the video.
+- Only a playing video that was put in the miniplayer with its button floats when Loupe is left.
+  One in the full-screen viewer pauses and carries on when Loupe is back. Nothing floats by itself.
+  Closing it or locking the phone pauses the video.
 - With Android's "Display over other apps" permission it is Loupe's own window
   (`ui/player/FloatingWindow.kt`): the miniplayer's look, size and gestures (fading buttons, throw,
   resize as above); a tap when the buttons are shown opens Loupe.
@@ -135,7 +135,7 @@ Keeps a video on one part of the picture. The file is not changed (`data/LockedF
   play/pause, next (`ui/player/MediaControls.kt`). They go when Loupe is back. For Loupe's own
   window a foreground service holds the notification (`PlaybackService.kt`).
 - Next and previous follow the grid the video was opened from, videos only, and stop at its ends.
-  Back in Loupe, the viewer shows the video that was playing last.
+  Back in Loupe, the miniplayer shows the video that was playing last.
 - Not for videos opened from other apps; those still pause in the background.
 
 ## Orientation button (photos + videos)
