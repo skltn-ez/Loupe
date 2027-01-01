@@ -1,5 +1,6 @@
 package com.sira.loupe.data
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -142,5 +143,38 @@ class AlbumMoveTest {
         val recent = Album(Album.RECENT_ID, "Recent", listOf(placed))
         assertNull(favorites.place)
         assertNull(recent.place)
+    }
+
+    @Test
+    fun `moveEach returns every item that was moved`() = runBlocking {
+        val items = listOf(photo(), video())
+        val moved = AlbumMove.moveEach(items, into("DCIM/Camera/"), onError = { throw it }) { 1 }
+        assertEquals(items, moved)
+    }
+
+    @Test
+    fun `moveEach goes on after a file that fails partway`() = runBlocking {
+        val items = (1L..4L).map { item(it, place = FolderPlace(main, "Pictures/")) }
+        val errors = mutableListOf<RuntimeException>()
+        val moved = AlbumMove.moveEach(items, into("DCIM/Camera/"), onError = { errors += it }) { item ->
+            when (item.id) {
+                2L -> throw SecurityException("not allowed")
+                3L -> 0
+                else -> 1
+            }
+        }
+        assertEquals(listOf(1L, 4L), moved.map { it.id })
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `moveEach never touches an item that can't go there`() = runBlocking {
+        val touched = mutableListOf<Long>()
+        val moved = AlbumMove.moveEach(listOf(item(5), photo()), into("DCIM/Camera/"), onError = { throw it }) {
+            touched += it.id
+            1
+        }
+        assertEquals(listOf(1L), touched)
+        assertEquals(listOf(1L), moved.map { it.id })
     }
 }

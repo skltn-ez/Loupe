@@ -11,7 +11,6 @@ import android.provider.MediaStore
 import android.util.Log
 import com.sira.loupe.data.favorites.FavoritesStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
@@ -77,21 +76,12 @@ class MediaStoreRepository(
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, to.path)
             }
-            val moved = mutableListOf<MediaItem>()
-            for (item in items) {
-                ensureActive()
-                if (!AlbumMove.canMove(item, to)) continue
-                try {
-                    if (resolver.update(Uri.parse(item.contentUri), values, null, null) >= 1) {
-                        moved += item
-                    }
-                } catch (e: RuntimeException) {
-                    // Whatever MediaStore has against one file, the others still move.
-                    // Only the type is logged: the message may name the file.
-                    Log.w("Loupe", "Could not move a file: ${e::class.simpleName}")
-                }
-            }
-            moved
+            AlbumMove.moveEach(
+                items = items,
+                to = to,
+                // Only the type is logged: the message may name the file.
+                onError = { Log.w("Loupe", "Could not move a file: ${it::class.simpleName}") },
+            ) { item -> resolver.update(Uri.parse(item.contentUri), values, null, null) }
         }
 
     private suspend fun favoritesAlbum(library: List<MediaItem>): Album =

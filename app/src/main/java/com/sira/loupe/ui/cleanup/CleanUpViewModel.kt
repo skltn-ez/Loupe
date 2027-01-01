@@ -26,6 +26,8 @@ data class CleanUpUiState(
     val piles: Piles = Piles(),
     val canUndo: Boolean = false,
     val isLoading: Boolean = true,
+    /** True while files are on their way to their albums. */
+    val isMoving: Boolean = false,
 )
 
 /** An item that is back among the waiting ones, and which way it had gone. */
@@ -59,6 +61,9 @@ class CleanUpViewModel(
     private var refreshJob: Job? = null
     private var moveJob: Job? = null
 
+    /** Keys of the items [moveNow] is moving: too late to choose something else for them. */
+    private var movingKeys = emptySet<Long>()
+
     /** Reloads the items, keeping the current ones on screen meanwhile. */
     fun refresh() {
         // A move that is running reloads the items itself when it is done.
@@ -76,6 +81,7 @@ class CleanUpViewModel(
     /** Sets what is done with [item]. Into the album it is in already counts as keeping it. */
     fun decide(item: MediaItem, choice: Choice) {
         val key = Favorites.keyFor(item)
+        if (key in movingKeys) return
         val made = if (choice is Choice.Move && choice.to == item.place) Choice.Keep else choice
         val decision = CleanUp.decision(item, made)
         decisions[key] = decision
@@ -86,8 +92,9 @@ class CleanUpViewModel(
         publish()
     }
 
-    /** Takes back the last decision. */
+    /** Takes back the last decision, unless its item is being moved right now. */
     fun undo(): Undone? {
+        if (!canUndo()) return null
         val key = history.removeLastOrNull() ?: return null
         val taken = decisions.remove(key)
         val went = directions.remove(key)
@@ -122,10 +129,12 @@ class CleanUpViewModel(
         if (moveJob?.isActive == true) return
         // An old list must not come in after the new one.
         refreshJob?.cancel()
+        val chosen = items.mapNotNull { item ->
+            (decisions[Favorites.keyFor(item)]?.choice as? Choice.Move)?.let { item to it.to }
+        }
+        movingKeys = chosen.mapTo(HashSet()) { (item, _) -> Favorites.keyFor(item) }
+        publish()
         moveJob = viewModelScope.launch {
-            val chosen = items.mapNotNull { item ->
-                (decisions[Favorites.keyFor(item)]?.choice as? Choice.Move)?.let { item to it.to }
-            }
             var failed = 0
             val moved = mutableListOf<MediaItem>()
             for ((place, group) in chosen.groupBy(keySelector = { it.second }, valueTransform = { it.first })) {
@@ -153,6 +162,7 @@ class CleanUpViewModel(
             }
             this@CleanUpViewModel.items = reloaded
             albums = loadRealAlbums()
+            movingKeys = emptySet()
             publish()
             onDone(failed)
         }
@@ -160,12 +170,12 @@ class CleanUpViewModel(
 
     /**
      * Where [item] can go, except the album it is in now: the real albums, then the places that
-     * only collected items go to so far. An album's place is its first item's place.
+     * only collected items go to so far.
      */
     fun targetsFor(item: MediaItem): List<AlbumTarget> {
         val targets = mutableListOf<AlbumTarget>()
         for (album in albums) {
-            val place = album.items.firstOrNull()?.place ?: continue
+            val place = album.place ?: continue
             if (place == item.place || !AlbumMove.canMove(item, place)) continue
             targets += AlbumTarget(place, album.name, album.cover, album.count)
         }
@@ -193,11 +203,14 @@ class CleanUpViewModel(
         store.remove(keys)
     }
 
+    private fun canUndo() = history.isNotEmpty() && history.last() !in movingKeys
+
     private fun publish() {
         _state.value = CleanUpUiState(
             piles = CleanUp.split(items, decisions),
-            canUndo = history.isNotEmpty(),
+            canUndo = canUndo(),
             isLoading = false,
+            isMoving = movingKeys.isNotEmpty(),
         )
     }
 }
