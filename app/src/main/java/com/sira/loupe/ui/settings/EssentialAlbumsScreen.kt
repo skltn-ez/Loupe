@@ -44,7 +44,7 @@ fun EssentialAlbumsScreen(
             SwitchRow(
                 icon = loupeIcon(R.drawable.ic_albums),
                 title = "All albums",
-                note = Labels.hiddenAlbums(hiddenCount),
+                note = if (hiddenCount == 0) "All switched on" else "${Labels.count(hiddenCount)} switched off",
                 checked = hiddenCount == 0,
             ) { on ->
                 onChange { it.copy(hiddenAlbums = EssentialAlbums.setAll(it.hiddenAlbums, albums, on)) }
