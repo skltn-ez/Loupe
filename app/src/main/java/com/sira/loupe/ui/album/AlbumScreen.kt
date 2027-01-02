@@ -68,7 +68,11 @@ fun AlbumScreen(
         modifier = modifier,
         overlay = {
             if (selection.isActive) {
-                SelectionHeader(Labels.selected(selection.keys.size), selection::clear)
+                SelectionHeader(
+                    text = Labels.selected(selection.keys.size),
+                    onAll = { selection.toggleAll(items) }.takeIf { selection.keys.size < items.size },
+                    onClose = selection::clear,
+                )
             } else {
                 BackButton(onBack)
             }

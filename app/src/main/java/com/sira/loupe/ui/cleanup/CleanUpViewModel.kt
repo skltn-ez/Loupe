@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 data class CleanUpUiState(
     val piles: Piles = Piles(),
@@ -40,11 +41,15 @@ class CleanUpViewModel(
 ) : ViewModel() {
 
     private val source = ViewerSource.decode(sourceKey)
+
+    /** In a random order, the same one for as long as [seed] stays. */
     private var items = emptyList<MediaItem>()
+    private var seed = Random.nextLong()
 
     /** Albums that items can go to, from [refresh]. Recent and Favorites are not albums to move to. */
     private var albums = emptyList<Album>()
     private val decisions = store.load().toMutableMap()
+    private var hasFollowed = false
 
     /** Keys decided since this screen opened, the last one last. */
     private val history = ArrayDeque<Long>()
@@ -70,12 +75,24 @@ class CleanUpViewModel(
         if (moveJob?.isActive == true) return
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
+            if (!hasFollowed) followFiles()
             items = loadItems()
             albums = loadRealAlbums()
             val present = items.mapTo(HashSet()) { Favorites.keyFor(it) }
             history.retainAll { it in present }
             publish()
         }
+    }
+
+    /** Once per visit, before anything is shown: finds files again that Android gave new ids. */
+    private suspend fun followFiles() {
+        if (decisions.isNotEmpty()) {
+            val now = CleanUp.follow(decisions, repository.loadAllMedia())
+            store.update(decisions, now)
+            decisions.clear()
+            decisions += now
+        }
+        hasFollowed = true
     }
 
     /** Sets what is done with [item]. Into the album it is in already counts as keeping it. */
@@ -103,9 +120,11 @@ class CleanUpViewModel(
         return if (taken != null && went != null) Undone(key, went) else null
     }
 
-    /** Asks again about everything that was kept here. */
+    /** Asks again about everything that was kept here, in a new order. */
     fun startOver() {
         forget(_state.value.piles.kept)
+        seed = Random.nextLong()
+        items = CleanUp.shuffle(items, seed)
         history.clear()
         publish()
     }
@@ -187,12 +206,14 @@ class CleanUpViewModel(
         return targets
     }
 
-    private suspend fun loadItems(): List<MediaItem> =
-        if (source is ViewerSource.Album) {
+    private suspend fun loadItems(): List<MediaItem> {
+        val loaded = if (source is ViewerSource.Album) {
             ViewerItems.resolve(source, emptyList(), repository.loadAlbum(source.albumId))
         } else {
             ViewerItems.resolve(source, repository.loadEssentialMedia(), album = null)
         }
+        return CleanUp.shuffle(loaded, seed)
+    }
 
     private suspend fun loadRealAlbums() =
         repository.loadAlbums().filterNot { it.isRecent || it.isFavorites }

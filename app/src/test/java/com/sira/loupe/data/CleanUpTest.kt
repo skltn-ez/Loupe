@@ -1,6 +1,8 @@
 package com.sira.loupe.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CleanUpTest {
@@ -26,6 +28,25 @@ class CleanUpTest {
 
     private fun decided(vararg choices: Pair<MediaItem, Choice>) =
         choices.associate { (item, choice) -> Favorites.keyFor(item) to CleanUp.decision(item, choice) }
+
+    @Test
+    fun `shuffling keeps every item and mixes old and new ones`() {
+        val items = (1L..1000L).map { item(it) }
+        val shuffled = CleanUp.shuffle(items, seed = 3L)
+        assertEquals(items.toSet(), shuffled.toSet())
+        assertEquals(items.size, shuffled.size)
+        // Half of the first hundred would come from each half of the library.
+        assertTrue(shuffled.take(100).count { it.id <= 500L } in 30..70)
+        assertNotEquals(shuffled, CleanUp.shuffle(items, seed = 4L))
+    }
+
+    @Test
+    fun `a shuffled order stays when items come or go`() {
+        val items = (1L..50L).map { item(it, isVideo = it % 3 == 0L) }
+        val shuffled = CleanUp.shuffle(items, seed = 3L)
+        val without = items.filterNot { it.id == 10L }.reversed()
+        assertEquals(shuffled.filterNot { it.id == 10L }, CleanUp.shuffle(without, seed = 3L))
+    }
 
     @Test
     fun `items are split by what was chosen, in their own order`() {
@@ -93,6 +114,40 @@ class CleanUpTest {
     }
 
     @Test
+    fun `an edited file stays kept, but one to delete is asked about again`() {
+        val before = item(1, size = 100L)
+        val after = item(1, size = 200L)
+        assertEquals(listOf(after), CleanUp.split(listOf(after), decided(before to Choice.Keep)).kept)
+        assertEquals(listOf(after), CleanUp.split(listOf(after), decided(before to Choice.Trash)).waiting)
+    }
+
+    @Test
+    fun `decisions follow files that got new ids`() {
+        val (a, b) = item(1, size = 10L) to item(2, size = 20L)
+        // Swapped, as after Android built its list anew.
+        val now = listOf(b.copy(id = 1), a.copy(id = 2), item(3, size = 30L))
+        val followed = CleanUp.follow(decided(a to Choice.Trash, b to Choice.Keep), now)
+        val piles = CleanUp.split(now, followed)
+        assertEquals(listOf(now[1]), piles.toTrash)
+        assertEquals(listOf(now[0]), piles.kept)
+        assertEquals(listOf(now[2]), piles.waiting)
+    }
+
+    @Test
+    fun `decisions from before names were kept follow too, and learn the name`() {
+        val old = mapOf(Favorites.keyFor(item(1)) to Decision(Choice.Keep, 100L, 7L))
+        val now = item(9)
+        assertEquals(decided(now to Choice.Keep), CleanUp.follow(old, listOf(now)))
+    }
+
+    @Test
+    fun `lookalikes are not guessed at, and missing files are not forgotten`() {
+        val old = mapOf(Favorites.keyFor(item(1)) to Decision(Choice.Trash, 100L, 7L))
+        assertEquals(old, CleanUp.follow(old, listOf(item(8), item(9))))
+        assertEquals(old, CleanUp.follow(old, emptyList()))
+    }
+
+    @Test
     fun `decisions survive being stored`() {
         val made = listOf(
             Decision(Choice.Keep, 5L, 6L),
@@ -103,6 +158,8 @@ class CleanUpTest {
         )
         for (decision in made) {
             assertEquals(decision, CleanUp.decode(CleanUp.encode(decision)))
+            val named = decision.copy(name = "a, b.jpg", folder = -4L)
+            assertEquals(named, CleanUp.decode(CleanUp.encode(named)))
         }
     }
 

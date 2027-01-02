@@ -117,8 +117,15 @@ private class PinchDrawing(
             frame.titleTop?.let { translate(top = it) { drawLayer(title) } }
             for (day in frame.days) {
                 if (!onScreen(layer, day.top, day.top + 48.dp.toPx())) continue
+                val label = text(day.label, LoupeType.day, skin.text)
                 val topLeft = Offset(16.dp.toPx(), day.top + DayTop.roundToPx())
-                drawText(text(day.label, LoupeType.day, skin.text), topLeft = topLeft)
+                val selected = selection.allSelectedOrNull(day.items)
+                if (selected == null) {
+                    drawText(label, topLeft = topLeft)
+                } else {
+                    mark(topLeft + Offset(0f, label.size.height / 2 - 12.dp.toPx()), selected)
+                    drawText(label, topLeft = topLeft + Offset(DayIndent.toPx(), 0f))
+                }
             }
             for (tile in frame.tiles) {
                 if (onScreen(layer, tile.bounds.top, tile.bounds.bottom)) {

@@ -80,7 +80,11 @@ fun TimelineScreen(
         frost = frost,
         overlay = {
             if (selection.isActive) {
-                SelectionHeader(Labels.selected(selection.keys.size), selection::clear)
+                SelectionHeader(
+                    text = Labels.selected(selection.keys.size),
+                    onAll = { selection.toggleAll(state.items) }.takeIf { selection.keys.size < state.items.size },
+                    onClose = selection::clear,
+                )
             }
             // Its month label stays clear of the back-to-top button.
             DateHandle(mosaic.list, dates, bottomSpace = 134.dp + bottomInset)

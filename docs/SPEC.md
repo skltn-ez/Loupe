@@ -206,7 +206,9 @@ photo at full resolution instead, and holding the button opens this screen. The 
 - Long-press a thumbnail in any grid to pick it; keep the finger down and drag to pick
   everything in between, dragging back lets go again. Holding near the top or bottom
   scrolls on. Then taps pick and unpick.
-- A close button and the count show at the top, the nav bar makes way for the action group:
+- While picking, each day in Pictures and Videos has a round mark beside its name: a tap picks the
+  whole day, or lets go of it if all of it was picked. A long press on a day starts picking with it.
+- A close button, the count and "Select all" (until everything is picked) show at the top, the nav bar makes way for the action group:
   share (up to 500, `ACTION_SEND_MULTIPLE`), favorite (removes the heart if all have one),
   trash (one system confirmation, up to 2000).
 - Back or close ends it; so does favoriting or trashing. Sharing keeps the picks.
@@ -240,7 +242,9 @@ A page opened from settings, with a switch for every album (`data/EssentialAlbum
 - The album's own switch decides, so what is merged or moved into one that is off leaves Pictures.
 
 ## Clean up
-Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`, `ui/cleanup`).
+Goes through a tab or album one item at a time, in a random order (`data/CleanUp.kt`, `ui/cleanup`).
+The order stays the same during a visit, also after Undo or a look in the viewer. Each visit, and
+"Go through them again", makes a new one.
 - One big card with the whole photo, or a still of the video, on it. Swipe right to keep, left to
   delete. Past a quarter of the width, or with a flick, letting go decides; a flick back takes it back. A
   "Keep" or "Delete" label shows which it will be. The next card comes up from below.
@@ -263,7 +267,8 @@ Goes through a tab or album one item at a time, newest first (`data/CleanUp.kt`,
   stays while deletions are left; otherwise it closes, or leaves when it was opened on the way out.
 - Every choice is remembered (SharedPreferences), also for the list when leaving without trashing.
   Kept and moved items don't come up again, in any tab or album, until "Go through them again" there.
-  An edited file, or another one under the same id, is asked about again.
+  Choices stay on files that were edited, and follow files that Android gave new ids (same size and
+  time). Only an edited file that was marked for deleting, or another file under the same id, is asked about again.
 
 ## Trash
 Everything Android still has in its trash, last trashed first, in the same grid as an album,
