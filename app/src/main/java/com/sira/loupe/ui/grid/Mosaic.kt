@@ -1,11 +1,13 @@
 package com.sira.loupe.ui.grid
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -19,23 +21,32 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -45,6 +56,7 @@ import com.sira.loupe.data.MediaItem
 import com.sira.loupe.settings.PhotoSize
 import com.sira.loupe.ui.components.LocalIsScrolling
 import com.sira.loupe.ui.components.MediaCell
+import com.sira.loupe.ui.components.SelectionMark
 import com.sira.loupe.ui.components.topEdgeFade
 import com.sira.loupe.ui.selection.SelectionViewModel
 import com.sira.loupe.ui.selection.dragToSelect
@@ -252,7 +264,7 @@ fun PhotoMosaic(
             // The new rows are where a pinch left the photos: they appear without a fade.
             val motion = if (pinch.isActive) Modifier else Modifier.animateItem()
             when (row) {
-                is MosaicRow.Day -> DayHeader(row.label, motion)
+                is MosaicRow.Day -> DayHeader(row, selection, motion)
                 is MosaicRow.Photos -> TileRow(row, motion) { tile ->
                     CompositionLocalProvider(LocalIsScrolling provides isMoving) {
                         MediaCell(
@@ -277,6 +289,9 @@ fun LazyListState.scrolledFromTop(): Float =
 internal val DayTop = 12.dp
 private val DayBottom = 9.dp
 
+/** How far a day's label makes way for its mark. */
+internal val DayIndent = 34.dp
+
 @Composable
 private fun rememberGridPinch(mosaic: MosaicState): GridPinch {
     val scope = rememberCoroutineScope()
@@ -297,17 +312,54 @@ private fun mosaicPixels(): MosaicPixels {
 }
 
 @Composable
-private fun DayHeader(label: String, modifier: Modifier = Modifier) {
+private fun DayHeader(day: MosaicRow.Day, selection: SelectionViewModel, modifier: Modifier = Modifier) {
+    val selected by remember(day, selection) {
+        derivedStateOf { selection.allSelectedOrNull(day.items) }
+    }
+    val haptics = LocalHapticFeedback.current
+    val isPicking = selected != null
     Box(
+        contentAlignment = Alignment.CenterStart,
         modifier = modifier
             .fillMaxWidth()
+            // A long press picks the day, as it picks a photo; then taps do.
+            .pointerInput(day, selection, isPicking) {
+                detectTapGestures(
+                    onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        selection.toggleAll(day.items)
+                    },
+                    onTap = { if (isPicking) selection.toggleAll(day.items) },
+                )
+            }
+            .semantics(mergeDescendants = true) {
+                selected?.let { toggleableState = ToggleableState(it) }
+                onLongClick("Select day") {
+                    selection.toggleAll(day.items)
+                    true
+                }
+                if (isPicking) {
+                    onClick {
+                        selection.toggleAll(day.items)
+                        true
+                    }
+                }
+            }
             .padding(start = 16.dp, top = DayTop, end = 16.dp, bottom = DayBottom),
     ) {
+        // Taller than the text, but it doesn't make the row taller: a pinch draws it at this height.
+        selected?.let {
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
+                SelectionMark(it, Modifier.wrapContentHeight(unbounded = true))
+            }
+        }
         Text(
-            text = label,
+            text = day.label,
             style = LoupeType.day,
             color = LocalSkin.current.text,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier
+                .padding(start = if (isPicking) DayIndent else 0.dp)
+                .semantics { heading() },
         )
     }
 }

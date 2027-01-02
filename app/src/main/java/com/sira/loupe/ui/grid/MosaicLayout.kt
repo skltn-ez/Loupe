@@ -11,7 +11,12 @@ import kotlin.math.min
 sealed interface MosaicRow {
     val key: String
 
-    data class Day(val date: LocalDate, val label: String) : MosaicRow {
+    /** [items] are all of that day's. */
+    data class Day(
+        val date: LocalDate,
+        val label: String,
+        val items: List<MediaItem> = emptyList(),
+    ) : MosaicRow {
         override val key: String get() = "day-$date"
     }
 
@@ -54,14 +59,15 @@ object MosaicLayout {
             var end = first
             while (end < entries.size && entries[end] is TimelineEntry.Media) end++
             val media = entries.subList(first, end).map { it as TimelineEntry.Media }
-            if (header != null) rows += MosaicRow.Day(header.date, header.label)
+            val items = media.map { it.item }
+            if (header != null) rows += MosaicRow.Day(header.date, header.label, items)
             if (media.isNotEmpty()) {
                 val lead = when {
                     day == 0 -> Lead.Big
                     day % 2 == 1 -> Lead.Side
                     else -> Lead.None
                 }
-                val photos = place(media.map { it.item }, media.first().index, lead, width, size)
+                val photos = place(items, media.first().index, lead, width, size)
                 rows += photos.dropLast(1)
                 rows += photos.last().copy(endsDay = true)
                 day++

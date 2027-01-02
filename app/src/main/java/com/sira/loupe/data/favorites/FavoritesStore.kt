@@ -17,7 +17,8 @@ class FavoritesStore(private val dao: FavoritesDao) {
             val now = System.currentTimeMillis()
             dao.upsertAll(items.map { FavoriteEntity(Favorites.keyFor(it), addedAt = now, it.file) })
         } else if (items.isNotEmpty()) {
-            dao.deleteAll(items.map(Favorites::keyFor).distinct())
+            // SQLite takes only so many values at once.
+            items.map(Favorites::keyFor).distinct().chunked(10_000).forEach { dao.deleteAll(it) }
         }
     }
 

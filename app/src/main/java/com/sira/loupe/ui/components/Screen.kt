@@ -201,9 +201,9 @@ fun BoxScope.BackButton(onClick: () -> Unit) {
     )
 }
 
-/** While items are picked: a way out, and how many there are. */
+/** While items are picked: a way out, how many there are, and a button for all unless [onAll] is null. */
 @Composable
-fun BoxScope.SelectionHeader(text: String, onClose: () -> Unit) {
+fun BoxScope.SelectionHeader(text: String, onAll: (() -> Unit)? = null, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .align(Alignment.TopStart)
@@ -218,5 +218,15 @@ fun BoxScope.SelectionHeader(text: String, onClose: () -> Unit) {
             onClick = onClose,
         )
         PillLabel(text = text)
+    }
+    if (onAll != null) {
+        PillButton(
+            text = "Select all",
+            onClick = onAll,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .belowStatusBar()
+                .padding(horizontal = 16.dp, vertical = 3.dp),
+        )
     }
 }

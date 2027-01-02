@@ -39,6 +39,16 @@ class SelectionViewModel(private val repository: MediaRepository) : ViewModel() 
         keys = picked
     }
 
+    /** Whether all of [items] are picked, or null while nothing is. */
+    fun allSelectedOrNull(items: List<MediaItem>): Boolean? =
+        if (isActive) items.all { Favorites.keyFor(it) in keys } else null
+
+    /** Picks all of [items], or lets go of them if they all were picked. */
+    fun toggleAll(items: List<MediaItem>) {
+        val these = items.mapTo(HashSet()) { Favorites.keyFor(it) }
+        keys = if (keys.containsAll(these)) keys - these else keys + these
+    }
+
     fun clear() {
         keys = emptySet()
     }

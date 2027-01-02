@@ -69,7 +69,7 @@ class PinchFrame private constructor(
 ) {
     class Tile(val item: MediaItem, val bounds: Rect)
 
-    class Day(val label: String, val top: Float)
+    class Day(val label: String, val top: Float, val items: List<MediaItem>)
 
     /** Where the anchor point ends up for a finger at [y], as a list stops at both ends. */
     fun place(y: Float, viewport: Float): Float {
@@ -105,7 +105,7 @@ class PinchFrame private constructor(
             while (next < rows.size && (next <= row || y < reach)) {
                 val at = rows[next++]
                 when (at) {
-                    is MosaicRow.Day -> days += Day(at.label, y)
+                    is MosaicRow.Day -> days += Day(at.label, y, at.items)
                     is MosaicRow.Photos -> at.tiles.forEach { tile ->
                         val b = pixels.bounds(tile)
                         val bounds =
